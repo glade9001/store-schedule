@@ -206,11 +206,18 @@ exports.promoSaveCampaign = onCall({ region: REGION }, async (request) => {
   };
   if (doc.endAt.toMillis() <= doc.startAt.toMillis()) throw new HttpsError("invalid-argument", "截止時間要晚於開始時間");
   if (!old) { doc.ticketCounter = 0; doc.createdAt = FieldValue.serverTimestamp(); }
+  const cur = {};
+  if (d.makeCurrent || !(await currentCampaignId())) cur.campaignId = cid;
+  if (typeof d.liffId === "string") {
+    const lid = d.liffId.trim();
+    if (lid && !/^\d{10}-[A-Za-z0-9]{8}$/.test(lid)) throw new HttpsError("invalid-argument", "LIFF ID 格式不正確（例：2001234567-AbCdEfGh）");
+    cur.liffId = lid;
+  }
   await campRef(cid).set(doc, { merge: true });
   if (!old || JSON.stringify(old.prizePlan || []) !== JSON.stringify(plan)) {
     await db().collection("promo_plan_logs").add({ campaignId: cid, storeName: doc.storeName, before: (old && old.prizePlan) || [], after: plan, changedBy: who.uid, changedByName: who.name, changedAt: FieldValue.serverTimestamp() });
   }
-  if (d.makeCurrent || !(await currentCampaignId())) await db().collection("promo_settings").doc("current").set({ campaignId: cid }, { merge: true });
+  if (Object.keys(cur).length) await db().collection("promo_settings").doc("current").set(cur, { merge: true });
   return { ok: true };
 });
 
@@ -424,6 +431,7 @@ async function buildAnnouncement(cid, camp, link) {
   const lines = ws.docs.map((x) => x.data()).sort((a, b) => a.i - b.i).map((w) => `${w.prizeName}｜券號 ${pad(w.ticketNo, 4)}｜${w.masked}`);
   return `【${STORE_NAME[camp.storeId] || ""}門市 ${camp.name || "聖誕歡樂抽"} 得獎名單】\n` +
     `本次共 ${d.totalTickets} 張摸彩券參加（名單雜湊值 ${String(d.listHash || "").slice(0, 8)}）\n` +
+    `開獎種子：${d.seedText || ""}\n` +
     lines.join("\n") + "\n" +
     (expired ? `領獎已於 ${dl} 截止，謝謝參加` : `請於 ${dl} 前到${STORE_NAME[camp.storeId] || ""}門市報 LINE 名稱領獎`) + link;
 }

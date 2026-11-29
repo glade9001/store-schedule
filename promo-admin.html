@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#b91c1c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>聖誕歡樂抽 - 莉學商行</title>
+<!-- 聖誕歡樂抽 後台（2026-11-29）：加盟主／admin 全部功能；活動門市店長看首頁、填對帳、看開獎結果。程式在 promo-admin.js -->
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-functions.js"></script>
+<script src="firebase-init.js"></script>
+<script>window.db.settings({ experimentalForceLongPolling: true });</script>
+<script src="auth.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{--red:#b91c1c;--red-dark:#7f1d1d;--green:#15803d;--bg:#fdf6ec;--card:#fff;--text:#1e293b;--muted:#64748b;--border:#e7e0d4;--warn:#fef2f2;--warn-b:#fca5a5;}
+html,body{min-height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;color:var(--text);-webkit-text-size-adjust:100%;}
+[hidden]{display:none!important;}
+button,input,select,textarea{font-family:inherit;font-size:15px;}
+.header{background:linear-gradient(135deg,var(--red),var(--red-dark));color:#fff;padding:0 16px;height:52px;display:flex;align-items:center;gap:10px;}
+.header-back{background:rgba(255,255,255,.2);border:none;color:#fff;height:32px;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;padding:0 12px;}
+.header-title{font-size:16px;font-weight:800;flex:1;}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:10px 12px 4px;max-width:900px;margin:0 auto;scrollbar-width:none;}
+.tab{flex-shrink:0;padding:7px 14px;border-radius:18px;border:1.5px solid var(--border);background:#fff;color:var(--muted);font-size:14px;font-weight:800;cursor:pointer;}
+.tab.active{background:var(--red);border-color:var(--red);color:#fff;}
+.content{max-width:900px;margin:0 auto;padding:8px 12px 60px;}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px;}
+.card h3{font-size:15px;margin-bottom:8px;}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;}
+.stat{background:#fff;border:1px solid var(--border);border-radius:12px;padding:10px 12px;}
+.stat small{display:block;color:var(--muted);font-size:12.5px;}
+.stat b{font-size:24px;}
+.alert{background:var(--warn);border:1px solid var(--warn-b);color:#991b1b;border-radius:10px;padding:8px 10px;margin:6px 0;font-size:14px;}
+.ok{background:#f0fdf4;border:1px solid #86efac;color:#166534;border-radius:10px;padding:8px 10px;margin:6px 0;font-size:14px;}
+.note{font-size:12.5px;color:var(--muted);line-height:1.6;margin:4px 0;}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0;}
+.row label{min-width:96px;font-size:14px;color:var(--muted);}
+.row input[type=text],.row input[type=number],.row input[type=datetime-local],.row input[type=date],.row select{flex:1;min-width:140px;padding:9px 10px;border:1.5px solid var(--border);border-radius:10px;background:#fff;}
+.btn{border:0;border-radius:10px;padding:10px 14px;font-weight:800;cursor:pointer;background:#f1f5f9;color:var(--text);}
+.btn.red{background:var(--red);color:#fff;}
+.btn.green{background:var(--green);color:#fff;}
+.btn.small{padding:6px 10px;font-size:13px;}
+.btn:disabled{opacity:.5;cursor:default;}
+table{width:100%;border-collapse:collapse;font-size:14px;}
+th,td{border-bottom:1px solid var(--border);padding:7px 6px;text-align:left;vertical-align:top;}
+th{color:var(--muted);font-weight:700;font-size:12.5px;}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;}
+tr.bad td{background:var(--warn);}
+textarea{width:100%;min-height:150px;padding:10px;border:1.5px solid var(--border);border-radius:10px;font-size:14px;line-height:1.6;}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:13px;word-break:break-all;}
+.badge{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:800;background:#f1f5f9;color:var(--muted);}
+.badge.on{background:#dcfce7;color:#166534;}
+.badge.off{background:#fee2e2;color:#991b1b;}
+.state{text-align:center;color:var(--muted);padding:40px 12px;}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1e293b;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:99;max-width:90vw;}
+details summary{cursor:pointer;font-weight:800;font-size:14px;padding:4px 0;}
+</style>
+</head>
+<body>
+<div class="header"><button class="header-back" onclick="location.href='home.html'">← 首頁</button><div class="header-title">🎄 聖誕歡樂抽</div></div>
+<div class="tabs" id="paTabs"></div>
+<div class="content" id="paBody"><div class="state">載入中…</div></div>
+<script src="promo-admin.js?v=20261129a"></script>
+</body>
+</html>
