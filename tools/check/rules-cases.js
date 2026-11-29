@@ -7,12 +7,49 @@ const F=o=>({fields:Object.fromEntries(Object.entries(o).map(([k,v])=>[k,tv(v)])
 const enc=p=>p.split('/').map(encodeURIComponent).join('/');
 async function call(method,path,uid,body,mask){const h={'Content-Type':'application/json'};h.Authorization=uid==='ADMIN'?'Bearer owner':'Bearer '+jwt(uid);
  const u=B+'/'+enc(path)+(mask?'?'+mask.map(m=>'updateMask.fieldPaths='+encodeURIComponent(m)).join('&'):'');const r=await fetch(u,{method,headers:h,body:body?JSON.stringify(body):undefined});return r.status;}
-const seed=async()=>{await call('PATCH','users/pre1','ADMIN',{fields:{permission:{stringValue:'employee'},store:{stringValue:'美德'},preStartUntil:{timestampValue:'2099-01-01T00:00:00Z'}}});await call('PATCH','users/pre2','ADMIN',{fields:{permission:{stringValue:'employee'},store:{stringValue:'美德'},preStartUntil:{timestampValue:'2020-01-01T00:00:00Z'}}});await call('PATCH','storeMemos/m1','ADMIN',F({store:'美德',status:0}));await call('PATCH','cityRecipes/r1','ADMIN',F({x:'1'}));await call('PATCH','gb_orders/o1','ADMIN',F({store:'x'}));await call('PATCH','users/emp1/notifications/n1','ADMIN',F({title:'t',read:false}));for(const [uid,perm,store] of [['emp1','employee','美德'],['mgr1','manager','美德'],['own1','owner','美德']])await call('PATCH',`users/${uid}`,'ADMIN',F({permission:perm,store,empName:uid}));
+const seed=async()=>{await call('PATCH','users/pre1','ADMIN',{fields:{permission:{stringValue:'employee'},store:{stringValue:'美德'},preStartUntil:{timestampValue:'2099-01-01T00:00:00Z'}}});await call('PATCH','users/pre2','ADMIN',{fields:{permission:{stringValue:'employee'},store:{stringValue:'美德'},preStartUntil:{timestampValue:'2020-01-01T00:00:00Z'}}});await call('PATCH','storeMemos/m1','ADMIN',F({store:'美德',status:0}));await call('PATCH','cityRecipes/r1','ADMIN',F({x:'1'}));await call('PATCH','gb_orders/o1','ADMIN',F({store:'x'}));await call('PATCH','users/emp1/notifications/n1','ADMIN',F({title:'t',read:false}));for(const [uid,perm,store] of [['emp1','employee','美德'],['mgr1','manager','美德'],['mgr2','manager','錦花'],['own1','owner','美德']])await call('PATCH',`users/${uid}`,'ADMIN',F({permission:perm,store,empName:uid}));
  await call('PATCH','employees/員工甲/leaveLog/2026-10','ADMIN',F({x:'1'}));await call('PATCH','settings/holidays/years/2026','ADMIN',F({x:'1'}));
  await call('PATCH','settings/globalConfig','ADMIN',F({stores:'美德',clockIn:{geo:{lat:'1'},tolByStore:{美德:5}}}));
  await call('PATCH','salaryAck/emp1_2026-09','ADMIN',F({m:'1'}));await call('PATCH','salaryAck/mgr1_2026-09','ADMIN',F({m:'1'}));await call('PATCH','todos/t1','ADMIN',F({x:'1'}));await call('PATCH','stores/美德/attRelease/2026-10','ADMIN',F({names:{x:{by:'s'}}}));await call('PATCH','stores/美德/attendance/a1','ADMIN',F({x:'1'}));
  await call('PATCH','salaryEditLog/美德__2026-10','ADMIN',F({store:'美德',month:'2026-10'}));await call('PATCH','salaryEditLog/錦花__2026-10','ADMIN',F({store:'錦花',month:'2026-10'}));};
+// 聖誕歡樂抽 promo_*（2026-11-29）
+const seedPromo=async()=>{for(const [p,o] of [['promo_campaigns/x26',{storeName:'美德',status:'active'}],['promo_tickets/x26_0001',{campaignId:'x26',storeName:'美德',userId:'U1',ticketNo:1}],['promo_users/x26_U1',{campaignId:'x26',storeName:'美德',userId:'U1',displayName:'客人'}],['promo_cards/AAAABBBBCCCCDDDD',{campaignId:'x26',storeName:'美德',status:'unused'}],['promo_wins/x26_000',{campaignId:'x26',storeName:'美德',userId:'U1'}],['promo_settings/current',{campaignId:'x26'}],['promo_grp/g1',{at:1}],['promo_daily/x26_2026-12-01',{campaignId:'x26',storeName:'美德',date:'2026-12-01',enteredBy:'mgr1'}]])await call('PATCH',p,'ADMIN',F(o));};
+async function q(uid,coll,filters){const h={'Content-Type':'application/json'};if(uid)h.Authorization='Bearer '+jwt(uid);
+ const where=filters.length?{compositeFilter:{op:'AND',filters:filters.map(([f,v])=>({fieldFilter:{field:{fieldPath:f},op:'EQUAL',value:tv(v)}}))}}:undefined;
+ const r=await fetch(B+':runQuery',{method:'POST',headers:h,body:JSON.stringify({structuredQuery:{from:[{collectionId:coll}],...(where?{where}:{})}})});return r.status;}
+const QT=[ // [說明, uid, collection, 篩選, 預期通過?]
+ ['promo 店長查本店摸彩券(帶storeName)','mgr1','promo_tickets',[['campaignId','x26'],['storeName','美德']],true],
+ ['promo 店長查摸彩券不帶storeName','mgr1','promo_tickets',[['campaignId','x26']],false],
+ ['promo 別店店長查美德摸彩券','mgr2','promo_tickets',[['campaignId','x26'],['storeName','美德']],false],
+ ['promo 員工查摸彩券','emp1','promo_tickets',[['campaignId','x26'],['storeName','美德']],false],
+ ['promo 加盟主查全部參加者','own1','promo_users',[['campaignId','x26']],true],
+ ['promo 加盟主查卡片代碼','own1','promo_cards',[['campaignId','x26']],true],
+ ['promo 店長查卡片代碼','mgr1','promo_cards',[['campaignId','x26'],['storeName','美德']],false],
+ ['promo 未登入查得獎名單',null,'promo_wins',[['campaignId','x26']],false],
+];
 const T=[ // [說明, method, path, uid, body, mask, 預期通過?]
+ ['promo 未登入讀活動代號','GET','promo_settings/current',null,null,null,true],
+ ['promo 未登入讀防洗版紀錄','GET','promo_grp/g1',null,null,null,false],
+ ['promo 員工讀活動','GET','promo_campaigns/x26','emp1',null,null,false],
+ ['promo 店長讀本店活動','GET','promo_campaigns/x26','mgr1',null,null,true],
+ ['promo 別店店長讀活動','GET','promo_campaigns/x26','mgr2',null,null,false],
+ ['promo 加盟主改活動(只能走函式)','PATCH','promo_campaigns/x26','own1',F({storeName:'美德',status:'drawn'}),null,false],
+ ['promo 店長讀卡片代碼','GET','promo_cards/AAAABBBBCCCCDDDD','mgr1',null,null,false],
+ ['promo 員工讀卡片代碼','GET','promo_cards/AAAABBBBCCCCDDDD','emp1',null,null,false],
+ ['promo 加盟主讀卡片代碼','GET','promo_cards/AAAABBBBCCCCDDDD','own1',null,null,true],
+ ['promo 加盟主自己把卡改成已用','PATCH','promo_cards/AAAABBBBCCCCDDDD','own1',F({status:'used'}),null,false],
+ ['promo 員工偽造摸彩券','PATCH','promo_tickets/x26_0099','emp1',F({campaignId:'x26',storeName:'美德',userId:'emp1'}),null,false],
+ ['promo 店長偽造摸彩券','PATCH','promo_tickets/x26_0099','mgr1',F({campaignId:'x26',storeName:'美德',userId:'mgr1'}),null,false],
+ ['promo 店長改得獎紀錄','PATCH','promo_wins/x26_000','mgr1',F({campaignId:'x26',storeName:'美德',userId:'mgr1'}),null,false],
+ ['promo 店長讀得獎紀錄','GET','promo_wins/x26_000','mgr1',null,null,true],
+ ['promo 員工讀參加者','GET','promo_users/x26_U1','emp1',null,null,false],
+ ['promo 店長填本店每日對帳','PATCH','promo_daily/x26_2026-12-02','mgr1',F({campaignId:'x26',storeName:'美德',date:'2026-12-02',enteredBy:'mgr1',cardsGiven:10}),null,true],
+ ['promo 店長代別人名義填對帳','PATCH','promo_daily/x26_2026-12-03','mgr1',F({campaignId:'x26',storeName:'美德',date:'2026-12-03',enteredBy:'own1'}),null,false],
+ ['promo 別店店長填美德對帳','PATCH','promo_daily/x26_2026-12-04','mgr2',F({campaignId:'x26',storeName:'美德',date:'2026-12-04',enteredBy:'mgr2'}),null,false],
+ ['promo 店長填對帳但文件編號不符','PATCH','promo_daily/x26_2026-12-09','mgr1',F({campaignId:'x26',storeName:'美德',date:'2026-12-05',enteredBy:'mgr1'}),null,false],
+ ['promo 員工填對帳','PATCH','promo_daily/x26_2026-12-06','emp1',F({campaignId:'x26',storeName:'美德',date:'2026-12-06',enteredBy:'emp1'}),null,false],
+ ['promo 店長刪對帳','DELETE','promo_daily/x26_2026-12-01','mgr1',null,null,false],
+
  ['到職前讀門市備忘','GET','storeMemos/m1','pre1',null,null,false],
  ['到職後讀門市備忘','GET','storeMemos/m1','pre2',null,null,true],
  ['現有員工讀門市備忘','GET','storeMemos/m1','emp1',null,null,true],
@@ -73,6 +110,7 @@ const T=[ // [說明, method, path, uid, body, mask, 預期通過?]
  ['未登入讀薪資修改紀錄','GET','salaryEditLog/美德__2026-10',null,null,null,false],
  ['未登入讀帳本','GET','employees/員工甲/leaveLog/2026-10',null,null,null,false],
 ];
-(async()=>{await seed();let fail=0;
+(async()=>{await seed();await seedPromo();let fail=0;
+ for(const [d,u,c,f,exp] of QT){const st=await q(u,c,f);const ok=st<300;const pass=ok===exp;if(!pass)fail++;console.log(pass?'✅':'❌',d,'→',ok?'允許':'拒絕',`(${st})`);}
  for(const [d,m,p,u,b,mask,exp] of T){let st;if(u===null){const r=await fetch(B+'/'+enc(p));st=r.status}else st=await call(m,p,u,b,mask);const ok=st<300||st===404; /* 404＝規則放行、只是文件不存在 */const pass=ok===exp;if(!pass)fail++;console.log(pass?'✅':'❌',d,'→',ok?'允許':'拒絕',`(${st})`);}
  console.log(fail?`${fail} 項不符`:'全部符合');process.exit(fail?1:0);})();

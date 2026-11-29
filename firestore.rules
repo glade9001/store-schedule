@@ -336,13 +336,39 @@ service cloud.firestore {
       allow delete: if isOwnerOrAdmin();
     }
 
+    // ── 聖誕歡樂抽 promo_*（2026-11-29，functions/promo.js）──────────────
+    // 客人（LIFF）沒有 Firebase 登入，全部走雲端函式；前端只有後台讀取＋店長填每日對帳。
+    // 店長只看本店活動：每筆資料都帶 storeName，店長查詢要加 where('storeName','==',本店)。
+    // 卡片代碼（promo_cards）只有加盟主／admin 讀得到：店長讀得到代碼就能自己登錄。
+    // ⚠️ 必須被最下面的 catch-all 排除（!coll.matches('promo_.*')），否則任何登入者都能讀寫。
+    function promoStaffOk(st) { return request.auth != null && (isOwnerOrAdmin() || (myPerm() == 'manager' && st != '' && st == myStore())); }
+    match /promo_settings/{id} {
+      allow read: if id == 'current';            // 只有活動代號與 LIFF ID，LIFF 頁要讀
+      allow write: if false;
+    }
+    match /promo_cards/{code} {
+      allow read: if request.auth != null && isOwnerOrAdmin();
+      allow write: if false;
+    }
+    match /promo_daily/{id} {
+      allow read: if promoStaffOk(resource.data.get('storeName', ''));
+      allow create, update: if promoStaffOk(request.resource.data.get('storeName', ''))
+                    && id == request.resource.data.get('campaignId', '') + '_' + request.resource.data.get('date', '')
+                    && request.resource.data.get('enteredBy', '') == request.auth.uid
+                    && (resource == null || resource.data.get('storeName', '') == request.resource.data.get('storeName', ''));
+      allow delete: if request.auth != null && isOwnerOrAdmin();
+    }
+    match /{coll}/{id} {
+      allow read: if coll.matches('promo_(campaigns|batches|tickets|users|plan_logs|draws|wins)') && promoStaffOk(resource.data.get('storeName', ''));
+    }
+
     match /{coll}/{docPath=**} {
-      allow read: if request.auth != null && coll != 'inspectionSheets' && coll != 'pushSubs' && !(coll in ['employees', 'settings', 'salaryAck', 'salaryAckSig']) && coll != 'stores' && !coll.matches('gb_.*') && coll != 'users' && coll != 'account' && coll != 'storeMemos' && !coll.matches('city[A-Z].*') && !coll.matches('schedule(Shares|Changes)') && coll != 'salaryEditLog';
-      allow update, delete: if request.auth != null && coll != 'inspectionSheets' && coll != 'pushSubs' && !(coll in ['employees', 'settings', 'salaryAck', 'salaryAckSig']) && coll != 'stores' && !coll.matches('gb_.*') && coll != 'users' && coll != 'account' && coll != 'storeMemos' && !coll.matches('city[A-Z].*') && !coll.matches('schedule(Shares|Changes)') && coll != 'salaryEditLog';
+      allow read: if request.auth != null && coll != 'inspectionSheets' && coll != 'pushSubs' && !(coll in ['employees', 'settings', 'salaryAck', 'salaryAckSig']) && coll != 'stores' && !coll.matches('gb_.*') && !coll.matches('promo_.*') && coll != 'users' && coll != 'account' && coll != 'storeMemos' && !coll.matches('city[A-Z].*') && !coll.matches('schedule(Shares|Changes)') && coll != 'salaryEditLog';
+      allow update, delete: if request.auth != null && coll != 'inspectionSheets' && coll != 'pushSubs' && !(coll in ['employees', 'settings', 'salaryAck', 'salaryAckSig']) && coll != 'stores' && !coll.matches('gb_.*') && !coll.matches('promo_.*') && coll != 'users' && coll != 'account' && coll != 'storeMemos' && !coll.matches('city[A-Z].*') && !coll.matches('schedule(Shares|Changes)') && coll != 'salaryEditLog';
       // 打卡防偽：source=="app" 的打卡「只能」由 clockPunch callable(Admin SDK 略過規則)建立；
       //          客戶端不可直接寫入假打卡。管理者補登(source=manual)、缺卡(source=system)、其他無 source 的建立照常。
       // ⚠️ 必須用 .get('source','')：直接存取不存在的欄位會讓規則報錯而「拒絕」→ 會擋掉所有沒有 source 欄位的建立(薪資簽收/劃休/綁定…)
-      allow create: if request.auth != null && coll != 'inspectionSheets' && coll != 'pushSubs' && !(coll in ['employees', 'settings', 'salaryAck', 'salaryAckSig']) && coll != 'stores' && !coll.matches('gb_.*') && coll != 'users' && coll != 'account' && coll != 'storeMemos' && !coll.matches('city[A-Z].*') && !coll.matches('schedule(Shares|Changes)') && coll != 'salaryEditLog'
+      allow create: if request.auth != null && coll != 'inspectionSheets' && coll != 'pushSubs' && !(coll in ['employees', 'settings', 'salaryAck', 'salaryAckSig']) && coll != 'stores' && !coll.matches('gb_.*') && !coll.matches('promo_.*') && coll != 'users' && coll != 'account' && coll != 'storeMemos' && !coll.matches('city[A-Z].*') && !coll.matches('schedule(Shares|Changes)') && coll != 'salaryEditLog'
                     && request.resource.data.get('source', '') != 'app';
     }
   }

@@ -461,6 +461,11 @@ async function handleEvent(ev) {
   if (!g || g.status !== "approved" || g.mode !== "store_listen" || !STORES[g.store]) return;   // 白名單外一律丟棄
   const store = g.store;
 
+  // 聖誕歡樂抽「查中獎」（2026-11-29，functions/promo.js）：只有客人主動問才回，不受安靜時段限制（使用者選 A）；reply 不計額度。
+  // 先比對文字才讀資料庫，一般聊天不多花讀取；只回活動門市的群組
+  const promoAns = await require("./promo").promoGroupAnswer(text, store, src.groupId).catch((e) => { console.warn("[promo ask]", e.message); return null; });
+  if (promoAns) { await replyMsgs(ev.replyToken, [{ type: "text", text: promoAns.slice(0, 5000) }]); return; }   // reply() 會截到 1000 字，名單會被切掉
+
   // 下單頁（LIFF）代發的「✅ 已登記 商品 +N」：訂單已經成立，不可再當 +1 建單。
   // 代發文字本身已經帶成團倒數／已訂份數（2026-10-11），機器人不用再回
   if (/^✅\s*已登記/.test(text)) return;

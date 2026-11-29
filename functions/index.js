@@ -27,3 +27,5 @@ Object.assign(exports, require("./push"));
 Object.assign(exports, require("./daily"));
 Object.assign(exports, require("./city"));
 Object.assign(exports, require("./gb-remind"));
+// ===== 聖誕歡樂抽（2026-11-29，functions/promo.js；開獎演算法在 promo-draw.js）=====
+Object.assign(exports, require("./promo"));
