@@ -119,9 +119,9 @@ async function paSettings(body) {
       <div class="note">時間一律是台灣時間。LIFF ID 在 LINE Developers → 團購的 LINE Login channel → LIFF 分頁新增後複製。</div>
     </div>
     <div class="card"><h3>摸彩獎計畫（大獎在前，至少 30 份）</h3>
-      ${c.status === 'active' ? '<div class="note">活動進行中：只能追加獎項或增加數量，不能刪除、改名、減少。</div>' : ''}
+      <div class="note">鎖定名單前都可以增減、改名；對外只說「30 份以上」，獎項名稱開獎公告時才會出現。</div>
       <table id="pPlan"><tr><th>獎項名稱</th><th class="num">數量</th><th></th></tr>
-        ${plan.map((p, k) => paPlanRow(p, k, c.status === 'active' && k < (c.prizePlan || []).length)).join('')}</table>
+        ${plan.map((p, k) => paPlanRow(p, k, false)).join('')}</table>
       <div class="row"><button class="btn small" onclick="paAddPlanRow()" ${locked ? 'disabled' : ''}>＋ 加一項</button><span class="note" id="pPlanTotal"></span></div>
     </div>
     <div class="row">
@@ -148,7 +148,7 @@ function paPlanTotal() { const n = paReadPlan().reduce((s, p) => s + (p.count ||
 async function paSaveCamp(start) {
   const v = (id) => document.getElementById(id).value.trim();
   const tp = (s) => s ? s + (s.length === 16 ? ':00' : '') + '+08:00' : '';
-  if (start && !confirm('開始活動後，摸彩獎只能追加、不能減少。確定開始？')) return;
+  if (start && !confirm('開始活動後客人就能登錄摸彩券（卡片還要另外啟用）。確定開始？')) return;
   const cid = PA.camp ? PA.cid : v('pCid');
   await paCall('promoSaveCampaign', {
     campaignId: cid, name: v('pName'), storeId: v('pStore'), startAt: tp(v('pStart')), endAt: tp(v('pEnd')), claimDeadline: tp(v('pClaim')),

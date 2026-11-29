@@ -186,13 +186,7 @@ exports.promoSaveCampaign = onCall({ region: REGION }, async (request) => {
   if (!STORE_NAME[storeId]) throw new HttpsError("invalid-argument", "門市不正確");
   const plan = cleanPlan(d.prizePlan);
   if (planTotal(plan) < MIN_PRIZES) throw new HttpsError("invalid-argument", `摸彩獎總數至少 ${MIN_PRIZES} 份（目前 ${planTotal(plan)} 份）`);
-  // 活動開始後只能加不能減：每一項的數量不得比原本少、原本的項目不得刪除或改名
-  if (old && old.status === "active" && Array.isArray(old.prizePlan)) {
-    old.prizePlan.forEach((p, k) => {
-      const n = plan[k];
-      if (!n || n.name !== p.name || n.count < p.count) throw new HttpsError("failed-precondition", `活動已開始，摸彩獎只能追加：「${p.name}」不能刪除、改名或減少`);
-    });
-  }
+  // 2026-11-29 使用者：鎖定名單前獎項可以自由增減、改名（對外只說「30 份以上」，不公布獎項名稱）
   const status = d.status === "active" ? "active" : (old ? old.status : "draft");
   if (old && old.status === "active" && status !== "active") throw new HttpsError("failed-precondition", "活動已開始，不能改回草稿");
   const url = String(d.groupInviteUrl || "").trim();

@@ -57,8 +57,9 @@ const iso = (ms) => new Date(ms).toISOString();
   assert.strictEqual((await call("promoScanCard", { idToken: tok("U4", "員工阿弟"), code: cards2[1].id })).result, "blacklisted");
   let my = await call("promoMyStatus", { idToken: tok("U4", "員工阿弟") });
   assert.ok(my.blacklisted && my.tickets[0].valid === false);
-  // 只能加不能減
-  await expectErr(call("promoSaveCampaign", { ...camp, status: "active", prizePlan: [{ name: "頭獎", count: 1 }, { name: "二獎", count: 2 }, { name: "三獎", count: 27 }] }, "own1"), /只能追加/);
+  // 鎖定前可以減少、改名（2026-11-29 改），但總數仍要 ≥ 30
+  await call("promoSaveCampaign", { ...camp, status: "active", prizePlan: [{ name: "好禮A", count: 2 }, { name: "好禮B", count: 28 }] }, "own1");
+  await expectErr(call("promoSaveCampaign", { ...camp, status: "active", prizePlan: [{ name: "好禮A", count: 2 }, { name: "好禮B", count: 27 }] }, "own1"), /至少 30/);
   await call("promoSaveCampaign", { ...camp, status: "active", prizePlan: [...plan, { name: "加碼獎", count: 2 }] }, "own1");
   // 截止前不能鎖
   await expectErr(call("promoLockDraw", { campaignId: "t1" }, "own1"), /截止後/);
