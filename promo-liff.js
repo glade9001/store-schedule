@@ -19,7 +19,18 @@ function pmErr(e) {
 }
 function pmDate(ms) { var d = new Date(ms + 8 * 3600000); return d.getUTCFullYear() + '/' + (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); }
 function pmNo(n) { return String(n).padStart(4, '0'); }
-function pmShow(html) { document.getElementById('app').innerHTML = html; window.scrollTo(0, 0); }
+function pmShow(html) { document.getElementById('app').innerHTML = html + pmRules(); window.scrollTo(0, 0); }
+// 活動辦法（2026-11-29 使用者：放在客人畫面、簡單就好）——每個畫面最下面，點開才看
+function pmRules() {
+  var dl = PM.camp && PM.camp.claimDeadline ? pmDate(PM.camp.claimDeadline) : '2027/1/8';
+  return '<details class="rules"><summary>📜 活動辦法</summary><ol>' +
+    '<li>美德門市單筆消費滿 $200（不含代收、菸、儲值）可抽立即獎 1 次，並且每滿 $200 送 1 張摸彩券卡</li>' +
+    '<li>12/24 23:59 前用 LINE 掃碼登錄，逾期無效；每張卡只能登錄一次，遺失不補發</li>' +
+    '<li>12/25 開獎，摸彩獎 30 份以上；每個 LINE 帳號限中 1 獎，所有參加者都中獎後才從剩下的摸彩券續抽</li>' +
+    '<li>得獎名單公告於美德 LINE 群組及門市，不另行個別通知；請於 ' + dl + ' 前到美德門市報 LINE 名稱領獎，逾期視同放棄</li>' +
+    '<li>員工及其家屬不得參加摸彩；獎品以實物為準，不可兌換現金</li>' +
+    '<li>只收 LINE 名稱與帳號 ID，僅用於本次抽獎與公告（名稱遮罩），領獎期限後 30 天刪除</li></ol></details>';
+}
 function pmLoading(msg) { pmShow('<div class="card"><div class="spin"></div><div class="sub">' + pmEsc(msg || '處理中…') + '</div></div>'); }
 function pmCard(icon, title, sub, extra, cls) {
   return '<div class="card' + (cls ? ' ' + cls : '') + '"><div class="big">' + icon + '</div><div class="title">' + title + '</div>' +
