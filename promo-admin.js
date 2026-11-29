@@ -496,7 +496,7 @@ function paCsv() {
 async function paInstant(body) {
   await paFn('promoInstantRelease')({ campaignId: PA.cid }).catch(() => {});   // 逾時沒確認的先放回籤池
   await paReloadCamp();
-  const inst = PA.camp.instant || { enabled: false, levels: [{ name: '一獎', count: 5 }, { name: '二獎', count: 20 }, { name: '三獎', count: 200 }], left: [], claimMinutes: 10, cooldownMinutes: 10 };
+  const inst = PA.camp.instant || { enabled: false, levels: [{ name: '一獎', count: 5 }, { name: '二獎', count: 20 }, { name: '三獎', count: 200 }], left: [], claimMinutes: 10, cooldownMinutes: 0 };
   const ds = (await paQ('promo_instant_draws').get()).docs.map((d) => d.data());
   const today = paTpDate(Date.now()), now = Date.now();
   const st = (x) => (x.status === 'pending' && paMs(x.expiresAt) < now ? 'expired' : x.status);
@@ -528,7 +528,7 @@ async function paInstant(body) {
       <table id="iLv"><tr><th>等級名稱</th><th class="num">份數</th><th></th></tr>${inst.levels.map((l) => paInstRow(l)).join('')}</table>
       <div class="row"><button class="btn small" onclick="document.getElementById('iLv').insertAdjacentHTML('beforeend',paInstRow({name:'',count:1}))">＋ 加一個等級</button></div>
       <div class="row"><label>抽中後幾分鐘內要領獎</label><input type="number" id="iClaim" min="1" max="120" value="${inst.claimMinutes || 10}"></div>
-      <div class="row"><label>同一帳號幾分鐘抽一次</label><input type="number" id="iCool" min="1" max="120" value="${inst.cooldownMinutes || 10}"></div>
+      <div class="row"><label>同一帳號幾分鐘抽一次</label><input type="number" id="iCool" min="0" max="120" value="${inst.cooldownMinutes || 0}"><span class="note">0＝不限制（有沒領的要先領完才能再抽）</span></div>
       <div class="row"><button class="btn red" onclick="paSaveInstant()">儲存</button></div>
       <div class="note">已經抽出去的份數不能減；某一等抽出過就不能改名或刪除，只能改份數。</div></div>` : ''}
     <div class="card"><h3>櫃台 QR</h3><div class="note">印出來貼在櫃台。網址固定不變；拍回家掃也沒用，抽中要在 ${inst.claimMinutes || 10} 分鐘內滑動領獎，沒領就放回籤池。</div>

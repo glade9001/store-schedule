@@ -398,7 +398,7 @@ exports.promoRunDraw = onCall({ region: REGION }, async (request) => {
 //   1. 籤池制，跟實體抽獎箱一樣：每個等級幾份，抽一次少一份；機率＝該等級剩餘÷全部剩餘；抽完顯示「已送完」
 //   2. 抽中後 claimMinutes（預設 10）分鐘內店員在客人手機按「店員確認」才算給獎；逾時沒確認 → 籤放回籤池
 //      （固定 QR 被拍回家掃也拿不到東西、也抽不光獎）
-//   3. 同一個 LINE 帳號 cooldownMinutes（預設 10）分鐘內只能抽 1 次
+//   3. 同一個 LINE 帳號同時只能有 1 筆還沒領的（2026-11-29 使用者：不限幾分鐘抽一次 → cooldownMinutes 預設 0；改成有沒領的就回那一筆，避免一直抽把籤佔住）
 //   4. 每筆滿 $200 才能抽：系統管不到，由店員判斷（同抽獎箱）
 // 資料：promo_campaigns.instant { enabled, levels[{name,count}], left[], claimMinutes, cooldownMinutes }
 //       promo_instant_draws/{auto} { campaignId, storeName, userId, displayName, level, prizeName, createdAt, expiresAt, status(pending/claimed/expired), claimedAt, date }
@@ -440,13 +440,13 @@ exports.promoInstantStatus = onCall({ region: REGION }, async (request) => {
   const qs = await IDRAW().where("campaignId", "==", cid).where("userId", "==", who.sub).get();
   const mine = qs.docs.map((x) => ({ id: x.id, ...x.data() })).sort((a, b) => ms(b.createdAt) - ms(a.createdAt));
   const last = mine[0];
-  const cool = (inst.cooldownMinutes || 10) * 60000;
+  const cool = (inst.cooldownMinutes || 0) * 60000;
   const now = Date.now();
   return {
     campaign: { id: cid, name: camp.name || "", storeName: STORE_NAME[camp.storeId] || "", status: camp.status, startAt: ms(camp.startAt), endAt: ms(camp.endAt), claimDeadline: ms(camp.claimDeadline), groupInviteUrl: camp.groupInviteUrl || "", drawDateText: camp.drawDateText || "" },
     enabled: !!inst.enabled, soldOut: (inst.left || []).reduce((a, b) => a + b, 0) <= 0,
-    last: last && now - ms(last.createdAt) < Math.max(cool, (inst.claimMinutes || 10) * 60000) ? drawView(last.id, last) : null,
-    nextAt: last ? ms(last.createdAt) + cool : 0, serverNow: now,
+    last: last && last.status === "pending" && ms(last.expiresAt) > now ? drawView(last.id, last) : null,
+    nextAt: last && cool ? ms(last.createdAt) + cool : 0, serverNow: now,
   };
 });
 
@@ -456,6 +456,9 @@ exports.promoInstantDraw = onCall({ region: REGION }, async (request) => {
   const cid = typeof d.campaignId === "string" && d.campaignId ? d.campaignId : await currentCampaignId();
   if (!cid) return { result: "closed" };
   await releaseExpired(cid);
+  const pend = (await IDRAW().where("campaignId", "==", cid).where("userId", "==", who.sub).where("status", "==", "pending").get()).docs
+    .filter((x) => ms(x.data().expiresAt) > Date.now());
+  if (pend.length) return { result: "pending", ...drawView(pend[0].id, pend[0].data()), serverNow: Date.now() };   // 先領完（或等過期）才能再抽
   const uRef = userRef(cid, who.sub);
   const ref = IDRAW().doc();
   return db().runTransaction(async (t) => {
@@ -466,8 +469,8 @@ exports.promoInstantDraw = onCall({ region: REGION }, async (request) => {
     if (now > ms(camp.endAt)) return { result: "ended" };
     const u = us.exists ? us.data() : null;
     if (u && u.blacklisted) return { result: "blacklisted" };
-    const cool = (inst.cooldownMinutes || 10) * 60000;
-    if (u && u.lastInstantAt && now - ms(u.lastInstantAt) < cool) return { result: "cooldown", nextAt: ms(u.lastInstantAt) + cool, serverNow: now };
+    const cool = (inst.cooldownMinutes || 0) * 60000;
+    if (cool && u && u.lastInstantAt && now - ms(u.lastInstantAt) < cool) return { result: "cooldown", nextAt: ms(u.lastInstantAt) + cool, serverNow: now };
     const left = [...(inst.left || [])];
     const total = left.reduce((a, b) => a + b, 0);
     if (total <= 0) return { result: "soldout" };
@@ -514,7 +517,7 @@ exports.promoSaveInstant = onCall({ region: REGION }, async (request) => {
     return { name, count };
   });
   if (!levels.length) throw new HttpsError("invalid-argument", "至少要有一個等級");
-  const mins = (v, dflt) => { const n = Number(v); return Number.isInteger(n) && n >= 1 && n <= 120 ? n : dflt; };
+  const mins = (v, dflt, min) => { const n = Number(v); return Number.isInteger(n) && n >= min && n <= 120 ? n : dflt; };
   await db().runTransaction(async (t) => {
     const c = (await t.get(campRef(camp.id))).data();
     const old = c.instant || {};
@@ -527,7 +530,7 @@ exports.promoSaveInstant = onCall({ region: REGION }, async (request) => {
       return l.count - used;
     });
     oldLevels.slice(levels.length).forEach((o, k) => { if (o.count - (oldLeft[levels.length + k] || 0) > 0) throw new HttpsError("failed-precondition", `「${o.name}」已經抽出，不能刪除`); });
-    t.update(campRef(camp.id), { instant: { enabled: !!d.enabled, levels, left, claimMinutes: mins(d.claimMinutes, 10), cooldownMinutes: mins(d.cooldownMinutes, 10) } });
+    t.update(campRef(camp.id), { instant: { enabled: !!d.enabled, levels, left, claimMinutes: mins(d.claimMinutes, 10, 1), cooldownMinutes: mins(d.cooldownMinutes, 0, 0) } });
   });
   return { ok: true };
 });

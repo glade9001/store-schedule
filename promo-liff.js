@@ -25,7 +25,7 @@ function pmRules() {
   var dl = PM.camp && PM.camp.claimDeadline ? pmDate(PM.camp.claimDeadline) : '2027/1/8';
   return '<details class="rules"><summary>📜 活動辦法</summary><ol>' +
     '<li>美德門市單筆消費滿 $200（不含代收、菸、儲值）可在櫃台用 LINE 掃碼抽立即獎 1 次，並且每滿 $200 送 1 張摸彩券卡</li>' +
-    '<li>立即獎抽中後請當場告知店員，拿到獎品後自己滑動領獎，超過時間未領即失效；同一個 LINE 帳號 10 分鐘內限抽 1 次；立即獎送完為止</li>' +
+    '<li>立即獎抽中後請當場告知店員，拿到獎品後自己滑動領獎，超過時間未領即失效；立即獎送完為止</li>' +
     '<li>12/24 23:59 前用 LINE 掃碼登錄，逾期無效；每張卡只能登錄一次，遺失不補發</li>' +
     '<li>12/25 開獎，摸彩獎 30 份以上；每個 LINE 帳號限中 1 獎，所有參加者都中獎後才從剩下的摸彩券續抽</li>' +
     '<li>得獎名單公告於美德 LINE 群組及門市，不另行個別通知；請於 ' + dl + ' 前到美德門市報 LINE 名稱領獎，逾期視同放棄</li>' +
@@ -187,7 +187,7 @@ async function pmDrawPage() {
   catch (e) { pmShow(pmCard('⚠️', '讀取失敗', pmEsc(pmErr(e)), '<button type="button" class="btn red" onclick="pmDrawPage()">再試一次</button>')); return; }
   if (!r.campaign) { pmShow(pmCard('🎄', '目前沒有進行中的活動', '')); return; }
   PM.camp = r.campaign; PMD.skew = r.serverNow - Date.now();
-  if (r.last && (r.last.status === 'pending' || r.last.status === 'claimed')) { PMD.d = r.last; return pmDrawResult(); }
+  if (r.last) { PMD.d = r.last; return pmDrawResult(); }   // 還有沒領的，先領
   var now = pmNow();
   if (r.campaign.status !== 'active' || !r.enabled || now < r.campaign.startAt) { pmShow(pmCard('🎄', '立即抽還沒開始', '請洽店員')); return; }
   if (now > r.campaign.endAt) { pmShow(pmCard('⏰', '活動已結束', '謝謝參加')); return; }
@@ -206,7 +206,7 @@ async function pmDoDraw(btn) {
   try { r = (await pmTimeout(pmFn('promoInstantDraw')({ idToken: PM.token, campaignId: PM.campaignId }), 20000)).data; }
   catch (e) { pmShow(pmCard('⚠️', '抽獎失敗', pmEsc(pmErr(e)), '<button type="button" class="btn red" onclick="pmDrawPage()">再試一次</button>')); return; }
   if (r.serverNow) PMD.skew = r.serverNow - Date.now();
-  if (r.result === 'ok') { PMD.d = r; return pmDrawResult(true); }
+  if (r.result === 'ok' || r.result === 'pending') { PMD.d = r; return pmDrawResult(true); }
   if (r.result === 'cooldown') return pmCooldown(r.nextAt);
   if (r.result === 'soldout') { pmShow(pmCard('🎁', '立即獎已經送完了', '謝謝！摸彩券卡請帶回家用 LINE 掃，12/25 開獎')); return; }
   if (r.result === 'ended') { pmShow(pmCard('⏰', '活動已結束', '謝謝參加')); return; }
@@ -217,7 +217,8 @@ function pmDrawResult(fresh) {
   clearInterval(PMD.timer);
   var d = PMD.d;
   if (d.status === 'claimed') {
-    pmShow(pmCard('✅', pmEsc(d.prizeName), '已領取・' + pmClock(d.claimedAt), '<div class="foot" style="margin-top:10px;">摸彩券卡請帶回家用 LINE 掃，12/25 開獎</div>'));
+    pmShow(pmCard('✅', pmEsc(d.prizeName), '已領取・' + pmClock(d.claimedAt), '<div class="foot" style="margin-top:10px;">摸彩券卡請帶回家用 LINE 掃，12/25 開獎</div>' +
+      '<button type="button" class="btn plain" onclick="pmDrawPage()">下一筆消費再抽</button>'));
     return;
   }
   pmShow('<div class="card win" id="pmdCard"><div class="big">🎁</div><div class="sub">恭喜抽中</div>' +
