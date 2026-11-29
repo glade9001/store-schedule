@@ -35,6 +35,8 @@ function paLoadScript(src) { return new Promise((res, rej) => { if (document.que
   const s = await window.db.collection('promo_settings').doc('current').get().catch(() => null);
   PA.settings = s && s.exists ? s.data() : {};
   PA.cid = PA.settings.campaignId || '';
+  const qc = new URLSearchParams(location.search).get('cid');   // 測試活動用：promo-admin.html?cid=活動代號
+  if (qc && /^[A-Za-z0-9_-]{1,40}$/.test(qc)) PA.cid = qc;
   if (PA.cid) {
     const c = await window.db.collection('promo_campaigns').doc(PA.cid).get().catch(() => null);
     PA.camp = c && c.exists ? c.data() : null;

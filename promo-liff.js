@@ -45,6 +45,7 @@ window.onload = async function () {
     if (s.exists) { PM.liffId = s.data().liffId || ''; PM.campaignId = s.data().campaignId || ''; }
   } catch (e) { pmShow(pmCard('📶', '網路不穩', '請切換 Wi-Fi／行動數據後再試一次', '<button type="button" class="btn red" onclick="location.reload()">重新載入</button>')); return; }
   if (!PM.liffId) { pmShow(pmCard('🎄', '活動準備中', '請稍後再試')); return; }
+  if (/^[A-Za-z0-9_-]{1,40}$/.test(pmParam('cid'))) PM.campaignId = pmParam('cid');   // 測試活動用：?cid=活動代號（正式卡不帶）
   try { await pmTimeout(liff.init({ liffId: PM.liffId }), 15000); }
   catch (e) { pmShow(pmCard('📶', 'LINE 連線失敗', pmEsc(pmErr(e)), '<button type="button" class="btn red" onclick="location.reload()">重新載入</button>')); return; }
   if (!liff.isLoggedIn()) {
@@ -78,6 +79,7 @@ async function pmScan(code) {
   try { r = (await pmTimeout(pmFn('promoScanCard')({ idToken: PM.token, code: code }), 20000)).data; }
   catch (e) { pmShow(pmCard('⚠️', '登錄失敗', pmEsc(pmErr(e)), '<button type="button" class="btn red" onclick="pmScan(\'' + pmEsc(code).replace(/[^A-Za-z0-9]/g, '') + '\')">再試一次</button>')); return; }
   PM.camp = { groupInviteUrl: r.groupInviteUrl, drawDateText: r.drawDateText };
+  if (r.campaignId) PM.campaignId = r.campaignId;   // 「我的摸彩券」看這張卡所屬的活動
   var draw = pmEsc(r.drawDateText || '12/25');
   if (r.result === 'ok') {
     pmShow(pmCard('🎉', '已登錄第 ' + r.myCount + ' 張摸彩券', '券號 <b>' + pmNo(r.ticketNo) + '</b>',
