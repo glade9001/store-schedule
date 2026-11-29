@@ -69,7 +69,8 @@ window.onload = async function () {
   if (k) return pmScan(k);
   if (pmParam('p') === 'result') return pmResult();
   if (pmParam('p') === 'draw') return pmDrawPage();
-  return pmMine();
+  if (pmParam('p') === 'mine') return pmMine();
+  return pmHome();   // 不帶參數（群組貼的網址）→ 活動首頁（promo-home.js）
 };
 
 // 不是在 LINE 裡打開（多半是用手機相機掃）→ 請客人改用 LINE 開
