@@ -25,7 +25,7 @@ function pmRules() {
   var dl = PM.camp && PM.camp.claimDeadline ? pmDate(PM.camp.claimDeadline) : '2027/1/8';
   return '<details class="rules"><summary>📜 活動辦法</summary><ol>' +
     '<li>美德門市單筆消費滿 $200（不含代收、菸、儲值）可在櫃台用 LINE 掃碼抽立即獎 1 次，並且每滿 $200 送 1 張摸彩券卡</li>' +
-    '<li>立即獎抽中後請當場給店員確認，超過時間未確認即失效；同一個 LINE 帳號 10 分鐘內限抽 1 次；立即獎送完為止</li>' +
+    '<li>立即獎抽中後請當場告知店員，拿到獎品後自己滑動領獎，超過時間未領即失效；同一個 LINE 帳號 10 分鐘內限抽 1 次；立即獎送完為止</li>' +
     '<li>12/24 23:59 前用 LINE 掃碼登錄，逾期無效；每張卡只能登錄一次，遺失不補發</li>' +
     '<li>12/25 開獎，摸彩獎 30 份以上；每個 LINE 帳號限中 1 獎，所有參加者都中獎後才從剩下的摸彩券續抽</li>' +
     '<li>得獎名單公告於美德 LINE 群組及門市，不另行個別通知；請於 ' + dl + ' 前到美德門市報 LINE 名稱領獎，逾期視同放棄</li>' +
@@ -175,7 +175,7 @@ function pmRenderResult(r) {
 }
 
 // ===== 立即獎（?p=draw，櫃台固定 QR）=====
-// 抽中後畫面有跳動的時鐘＋倒數：店員只認「眼前剛抽的」那一筆，按「店員確認・已給獎」；逾時沒確認，籤自動放回籤池。
+// 抽中後畫面有跳動的時鐘＋倒數：客人給店員看、拿到獎品後自己滑動領獎（2026-11-29 使用者）；逾時沒領，籤自動放回籤池。
 var PMD = { timer: 0, skew: 0, d: null };
 function pmClock(ms) { var d = new Date(ms + 8 * 3600000); return [d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()].map(function (n) { return String(n).padStart(2, '0'); }).join(':'); }
 function pmNow() { return Date.now() + PMD.skew; }
@@ -223,30 +223,38 @@ function pmDrawResult(fresh) {
     '<div class="title" style="font-size:28px;margin:6px 0 10px;">' + pmEsc(d.prizeName) + '</div>' +
     '<div style="font-size:40px;font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:2px;" id="pmdClock"></div>' +
     '<div class="sub" id="pmdLeft"></div>' +
-    '<button type="button" class="btn green" id="pmdBtn" onclick="pmClaimAsk()">店員確認・已給獎</button>' +
-    '<div class="foot" style="margin-top:8px;">請給店員看這個畫面，由店員按</div></div>');
+    '<div class="foot" style="margin:10px 0 2px;font-size:14px;color:#1f2937;">請把這個畫面給店員看，<br>拿到獎品後，把下面的按鈕滑到最右邊</div>' +
+    '<div class="slide" id="pmdSlide"><div class="slide-fill" id="pmdFill"></div><span>滑到右邊領獎 →</span><div class="slide-knob" id="pmdKnob">🎁</div></div></div>');
+  pmSlideInit();
   var tick = function () {
     var left = d.expiresAt - pmNow();
     var ck = document.getElementById('pmdClock'); if (!ck) { clearInterval(PMD.timer); return; }
     ck.textContent = pmClock(pmNow());
-    if (left <= 0) { clearInterval(PMD.timer); pmShow(pmCard('⌛', '已超過確認時間', '這次抽獎已失效，獎品放回抽獎池')); return; }
+    if (left <= 0) { clearInterval(PMD.timer); pmShow(pmCard('⌛', '已超過確認時間', '這次抽獎已失效')); return; }
     var m = Math.floor(left / 60000), sec = Math.floor(left / 1000) % 60;
-    document.getElementById('pmdLeft').textContent = '請在 ' + m + ':' + String(sec).padStart(2, '0') + ' 內給店員確認';
+    document.getElementById('pmdLeft').textContent = '請在 ' + m + ':' + String(sec).padStart(2, '0') + ' 內領獎';
   };
   tick(); PMD.timer = setInterval(tick, 500);
 }
-function pmClaimAsk() {
-  var b = document.getElementById('pmdBtn');
-  if (b.dataset.ask) return pmClaim();
-  b.dataset.ask = '1'; b.textContent = '再按一次：確定已把「' + PMD.d.prizeName + '」交給客人'; b.style.background = '#b91c1c';
-  setTimeout(function () { if (b.isConnected && b.dataset.ask) { delete b.dataset.ask; b.textContent = '店員確認・已給獎'; b.style.background = ''; } }, 5000);
+// 滑動領獎（2026-11-29 使用者：核銷改成滑過去，客人告知店員後自己滑）
+function pmSlideInit() {
+  var box = document.getElementById('pmdSlide'), knob = document.getElementById('pmdKnob'), fill = document.getElementById('pmdFill');
+  var x0 = 0, dx = 0, max = 0, on = false;
+  var set = function (v) { knob.style.transform = 'translateX(' + v + 'px)'; fill.style.width = (v + knob.offsetWidth) + 'px'; };
+  knob.addEventListener('pointerdown', function (e) { if (box.dataset.done) return; on = true; x0 = e.clientX - dx; max = box.clientWidth - knob.offsetWidth - 8; try { knob.setPointerCapture(e.pointerId); } catch (er) {} knob.style.transition = 'none'; });
+  knob.addEventListener('pointermove', function (e) { if (!on) return; dx = Math.max(0, Math.min(max, e.clientX - x0)); set(dx); });
+  var end = function () {
+    if (!on) return; on = false; knob.style.transition = 'transform .2s';
+    if (dx >= max * 0.9) { dx = max; set(dx); box.dataset.done = '1'; box.querySelector('span').textContent = '領獎中…'; pmClaim(); }
+    else { dx = 0; set(0); fill.style.transition = 'width .2s'; }
+  };
+  knob.addEventListener('pointerup', end); knob.addEventListener('pointercancel', end);
 }
 async function pmClaim() {
-  var b = document.getElementById('pmdBtn'); b.disabled = true; b.textContent = '確認中…';
   var r;
   try { r = (await pmTimeout(pmFn('promoInstantClaim')({ idToken: PM.token, drawId: PMD.d.drawId }), 20000)).data; }
-  catch (e) { b.disabled = false; delete b.dataset.ask; b.textContent = '店員確認・已給獎'; b.style.background = ''; alert(pmErr(e)); return; }
-  if (r.result === 'expired') { clearInterval(PMD.timer); pmShow(pmCard('⌛', '已超過確認時間', '這次抽獎已失效，獎品放回抽獎池')); return; }
+  catch (e) { var box = document.getElementById('pmdSlide'); if (box) { delete box.dataset.done; box.querySelector('span').textContent = '沒有成功，請再滑一次'; document.getElementById('pmdKnob').style.transform = ''; document.getElementById('pmdFill').style.width = ''; } return; }
+  if (r.result === 'expired') { clearInterval(PMD.timer); pmShow(pmCard('⌛', '已超過確認時間', '這次抽獎已失效')); return; }
   if (r.result === 'ok' || r.result === 'claimed') { PMD.d = r; pmDrawResult(); return; }
   pmShow(pmCard('⚠️', '找不到這次抽獎', '請洽店員'));
 }

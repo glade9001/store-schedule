@@ -507,31 +507,31 @@ async function paInstant(body) {
   const t = days[today] || { all: 0, claimed: 0, expired: 0 };
   const totalLeft = (inst.left || []).reduce((a, b) => a + b, 0);
   const recent = ds.filter((x) => x.date === today).sort((a, b) => paMs(b.createdAt) - paMs(a.createdAt)).slice(0, 30);
-  const SL = { claimed: '<span class="badge on">已給獎</span>', pending: '<span class="badge">等店員確認</span>', expired: '<span class="badge off">過期放回</span>' };
+  const SL = { claimed: '<span class="badge on">已領獎</span>', pending: '<span class="badge">還沒滑領獎</span>', expired: '<span class="badge off">過期放回</span>' };
   body.innerHTML = `
     <div class="stats">
       <div class="stat"><small>今天抽了</small><b>${t.all}</b> 次</div>
-      <div class="stat"><small>今天店員確認給獎</small><b>${t.claimed}</b> 份</div>
+      <div class="stat"><small>今天已領獎</small><b>${t.claimed}</b> 份</div>
       <div class="stat"><small>今天過期放回</small><b>${t.expired}</b> 次</div>
       <div class="stat"><small>籤池還剩</small><b>${inst.left && inst.left.length ? totalLeft : '—'}</b> 份</div>
     </div>
     <div class="card" style="margin-top:12px;"><h3>各等級</h3>
-      <table><tr><th>等級</th><th class="num">總份數</th><th class="num">已給獎</th><th class="num">等確認</th><th class="num">還剩</th></tr>
+      <table><tr><th>等級</th><th class="num">總份數</th><th class="num">已領獎</th><th class="num">還沒滑</th><th class="num">還剩</th></tr>
       ${inst.levels.map((l, k) => `<tr><td>${paEsc(l.name)}</td><td class="num">${l.count}</td><td class="num">${byLv[k].claimed}</td><td class="num">${byLv[k].pending}</td><td class="num">${inst.left && inst.left.length ? inst.left[k] : l.count}</td></tr>`).join('')}</table>
       <div class="note">機率跟抽獎箱一樣：某一等剩越多，越容易抽到；全部抽完，客人掃碼會看到「立即獎已經送完了」。</div></div>
     <div class="card"><h3>今天的抽獎紀錄</h3>
       <table><tr><th>時間</th><th>LINE 名稱</th><th>抽中</th><th>狀態</th></tr>${recent.map((x) => `<tr><td>${paTpDT(paMs(x.createdAt)).slice(11)}</td><td>${paEsc(x.displayName)}</td><td>${paEsc(x.prizeName)}</td><td>${SL[st(x)]}</td></tr>`).join('') || '<tr><td colspan="4" class="note">今天還沒有人抽</td></tr>'}</table></div>
-    <div class="card"><h3>每天</h3><div class="note">「確認給獎」應該跟滿 $200 筆數差不多；過期放回很多次＝可能有人在店外掃。</div>
-      <table><tr><th>日期</th><th class="num">抽</th><th class="num">確認給獎</th><th class="num">過期放回</th></tr>${Object.keys(days).sort().reverse().map((d) => `<tr><td>${d.slice(5)}</td><td class="num">${days[d].all}</td><td class="num">${days[d].claimed}</td><td class="num">${days[d].expired}</td></tr>`).join('') || '<tr><td colspan="4" class="note">還沒有紀錄</td></tr>'}</table></div>
+    <div class="card"><h3>每天</h3><div class="note">「已領獎」應該跟滿 $200 筆數差不多；過期放回很多次＝可能有人在店外掃。</div>
+      <table><tr><th>日期</th><th class="num">抽</th><th class="num">已領獎</th><th class="num">過期放回</th></tr>${Object.keys(days).sort().reverse().map((d) => `<tr><td>${d.slice(5)}</td><td class="num">${days[d].all}</td><td class="num">${days[d].claimed}</td><td class="num">${days[d].expired}</td></tr>`).join('') || '<tr><td colspan="4" class="note">還沒有紀錄</td></tr>'}</table></div>
     ${PA.owner ? `<div class="card"><h3>設定</h3>
       <div class="row"><label><input type="checkbox" id="iOn" ${inst.enabled ? 'checked' : ''}> 開放立即抽</label></div>
       <table id="iLv"><tr><th>等級名稱</th><th class="num">份數</th><th></th></tr>${inst.levels.map((l) => paInstRow(l)).join('')}</table>
       <div class="row"><button class="btn small" onclick="document.getElementById('iLv').insertAdjacentHTML('beforeend',paInstRow({name:'',count:1}))">＋ 加一個等級</button></div>
-      <div class="row"><label>抽中後幾分鐘內要確認</label><input type="number" id="iClaim" min="1" max="120" value="${inst.claimMinutes || 10}"></div>
+      <div class="row"><label>抽中後幾分鐘內要領獎</label><input type="number" id="iClaim" min="1" max="120" value="${inst.claimMinutes || 10}"></div>
       <div class="row"><label>同一帳號幾分鐘抽一次</label><input type="number" id="iCool" min="1" max="120" value="${inst.cooldownMinutes || 10}"></div>
       <div class="row"><button class="btn red" onclick="paSaveInstant()">儲存</button></div>
       <div class="note">已經抽出去的份數不能減；某一等抽出過就不能改名或刪除，只能改份數。</div></div>` : ''}
-    <div class="card"><h3>櫃台 QR</h3><div class="note">印出來貼在櫃台。網址固定不變；拍回家掃也沒用，抽中要在 ${inst.claimMinutes || 10} 分鐘內給店員確認。</div>
+    <div class="card"><h3>櫃台 QR</h3><div class="note">印出來貼在櫃台。網址固定不變；拍回家掃也沒用，抽中要在 ${inst.claimMinutes || 10} 分鐘內滑動領獎，沒領就放回籤池。</div>
       <button class="btn" onclick="paInstantQr()">下載櫃台 QR</button></div>`;
 }
 function paInstRow(l) {
