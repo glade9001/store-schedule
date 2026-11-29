@@ -393,6 +393,151 @@ exports.promoRunDraw = onCall({ region: REGION }, async (request) => {
   });
 });
 
+// ===== 立即獎（2026-11-29 使用者：櫃台放一張固定 QR，客人用 LINE 掃、登入後當場抽）=====
+// 規則（使用者同意）：
+//   1. 籤池制，跟實體抽獎箱一樣：每個等級幾份，抽一次少一份；機率＝該等級剩餘÷全部剩餘；抽完顯示「已送完」
+//   2. 抽中後 claimMinutes（預設 10）分鐘內店員在客人手機按「店員確認」才算給獎；逾時沒確認 → 籤放回籤池
+//      （固定 QR 被拍回家掃也拿不到東西、也抽不光獎）
+//   3. 同一個 LINE 帳號 cooldownMinutes（預設 10）分鐘內只能抽 1 次
+//   4. 每筆滿 $200 才能抽：系統管不到，由店員判斷（同抽獎箱）
+// 資料：promo_campaigns.instant { enabled, levels[{name,count}], left[], claimMinutes, cooldownMinutes }
+//       promo_instant_draws/{auto} { campaignId, storeName, userId, displayName, level, prizeName, createdAt, expiresAt, status(pending/claimed/expired), claimedAt, date }
+const IDRAW = () => db().collection("promo_instant_draws");
+
+// 逾時沒確認的放回籤池（每次有人抽、或後台按重新整理時順便做；不用排程）
+async function releaseExpired(cid) {
+  const now = Date.now();
+  const qs = await IDRAW().where("campaignId", "==", cid).where("status", "==", "pending").get();
+  let n = 0;
+  for (const d of qs.docs) {
+    if (ms(d.data().expiresAt) > now) continue;
+    await db().runTransaction(async (t) => {
+      const [x, c] = await Promise.all([t.get(d.ref), t.get(campRef(cid))]);
+      if (x.data().status !== "pending" || ms(x.data().expiresAt) > Date.now()) return;
+      const inst = c.data().instant || {};
+      const left = [...(inst.left || [])];
+      left[x.data().level] = (left[x.data().level] || 0) + 1;
+      t.update(d.ref, { status: "expired", expiredAt: FieldValue.serverTimestamp() });
+      t.update(campRef(cid), { "instant.left": left });
+      n++;
+    });
+  }
+  return n;
+}
+
+function drawView(id, x) {
+  return { drawId: id, prizeName: x.prizeName, status: x.status, createdAt: ms(x.createdAt), expiresAt: ms(x.expiresAt), claimedAt: ms(x.claimedAt) };
+}
+
+// 客人：看自己最近一次（冷卻時間內）的立即獎，重新整理也找得回結果畫面
+exports.promoInstantStatus = onCall({ region: REGION }, async (request) => {
+  const d = request.data || {};
+  const who = await promoVerifyLine(d.idToken);
+  const cid = typeof d.campaignId === "string" && d.campaignId ? d.campaignId : await currentCampaignId();
+  if (!cid) return { campaign: null };
+  const camp = await loadCamp(cid);
+  const inst = camp.instant || {};
+  const qs = await IDRAW().where("campaignId", "==", cid).where("userId", "==", who.sub).get();
+  const mine = qs.docs.map((x) => ({ id: x.id, ...x.data() })).sort((a, b) => ms(b.createdAt) - ms(a.createdAt));
+  const last = mine[0];
+  const cool = (inst.cooldownMinutes || 10) * 60000;
+  const now = Date.now();
+  return {
+    campaign: { id: cid, name: camp.name || "", storeName: STORE_NAME[camp.storeId] || "", status: camp.status, startAt: ms(camp.startAt), endAt: ms(camp.endAt), claimDeadline: ms(camp.claimDeadline), groupInviteUrl: camp.groupInviteUrl || "", drawDateText: camp.drawDateText || "" },
+    enabled: !!inst.enabled, soldOut: (inst.left || []).reduce((a, b) => a + b, 0) <= 0,
+    last: last && now - ms(last.createdAt) < Math.max(cool, (inst.claimMinutes || 10) * 60000) ? drawView(last.id, last) : null,
+    nextAt: last ? ms(last.createdAt) + cool : 0, serverNow: now,
+  };
+});
+
+exports.promoInstantDraw = onCall({ region: REGION }, async (request) => {
+  const d = request.data || {};
+  const who = await promoVerifyLine(d.idToken);
+  const cid = typeof d.campaignId === "string" && d.campaignId ? d.campaignId : await currentCampaignId();
+  if (!cid) return { result: "closed" };
+  await releaseExpired(cid);
+  const uRef = userRef(cid, who.sub);
+  const ref = IDRAW().doc();
+  return db().runTransaction(async (t) => {
+    const [cs, us] = await Promise.all([t.get(campRef(cid)), t.get(uRef)]);
+    if (!cs.exists) return { result: "closed" };
+    const camp = cs.data(), inst = camp.instant || {}, now = Date.now();
+    if (camp.status !== "active" || !inst.enabled || now < ms(camp.startAt)) return { result: "closed" };
+    if (now > ms(camp.endAt)) return { result: "ended" };
+    const u = us.exists ? us.data() : null;
+    if (u && u.blacklisted) return { result: "blacklisted" };
+    const cool = (inst.cooldownMinutes || 10) * 60000;
+    if (u && u.lastInstantAt && now - ms(u.lastInstantAt) < cool) return { result: "cooldown", nextAt: ms(u.lastInstantAt) + cool, serverNow: now };
+    const left = [...(inst.left || [])];
+    const total = left.reduce((a, b) => a + b, 0);
+    if (total <= 0) return { result: "soldout" };
+    let r = crypto.randomInt(total), level = 0;
+    while (r >= left[level]) { r -= left[level]; level++; }
+    left[level]--;
+    const prizeName = (inst.levels[level] || {}).name || "";
+    const expiresAt = Timestamp.fromMillis(now + (inst.claimMinutes || 10) * 60000);
+    const doc = { campaignId: cid, storeName: camp.storeName || "", userId: who.sub, displayName: who.name, level, prizeName,
+      createdAt: Timestamp.fromMillis(now), expiresAt, status: "pending", claimedAt: null, date: taipeiDate(now) };
+    t.set(ref, doc);
+    t.update(campRef(cid), { "instant.left": left });
+    t.set(uRef, { campaignId: cid, storeName: camp.storeName || "", userId: who.sub, displayName: who.name, lastInstantAt: Timestamp.fromMillis(now),
+      instantCount: ((u && u.instantCount) || 0) + 1, lastSeenAt: FieldValue.serverTimestamp(), ...(u ? {} : { firstSeenAt: FieldValue.serverTimestamp(), ticketCount: 0, blacklisted: false }) }, { merge: true });
+    return { result: "ok", ...drawView(ref.id, doc), serverNow: now };
+  });
+});
+
+// 店員在客人手機上按「店員確認・已給獎」（客人自己的 LINE 身分才能確認自己的那一筆）
+exports.promoInstantClaim = onCall({ region: REGION }, async (request) => {
+  const d = request.data || {};
+  const who = await promoVerifyLine(d.idToken);
+  const ref = IDRAW().doc(String(d.drawId || "_"));
+  return db().runTransaction(async (t) => {
+    const s = await t.get(ref);
+    if (!s.exists || s.data().userId !== who.sub) return { result: "notfound" };
+    const x = s.data();
+    if (x.status === "claimed") return { result: "claimed", ...drawView(s.id, x) };
+    if (x.status === "expired" || Date.now() > ms(x.expiresAt)) return { result: "expired", ...drawView(s.id, x) };
+    t.update(ref, { status: "claimed", claimedAt: FieldValue.serverTimestamp() });
+    return { result: "ok", ...drawView(s.id, { ...x, status: "claimed", claimedAt: Date.now() }) };
+  });
+});
+
+// 管理：立即獎設定（開關、等級與份數、確認時限、冷卻時間）。已經抽出去的份數不能被減掉
+exports.promoSaveInstant = onCall({ region: REGION }, async (request) => {
+  const d = request.data || {};
+  const camp = await loadCamp(d.campaignId);
+  await promoStaff(request, "admin", camp);
+  await releaseExpired(camp.id);
+  const levels = (Array.isArray(d.levels) ? d.levels : []).slice(0, 10).map((l, k) => {
+    const name = String((l && l.name) || "").trim().slice(0, 30), count = Number(l && l.count);
+    if (!name || !Number.isInteger(count) || count < 0 || count > 10000) throw new HttpsError("invalid-argument", `第 ${k + 1} 個等級名稱或份數不正確`);
+    return { name, count };
+  });
+  if (!levels.length) throw new HttpsError("invalid-argument", "至少要有一個等級");
+  const mins = (v, dflt) => { const n = Number(v); return Number.isInteger(n) && n >= 1 && n <= 120 ? n : dflt; };
+  await db().runTransaction(async (t) => {
+    const c = (await t.get(campRef(camp.id))).data();
+    const old = c.instant || {};
+    const oldLevels = old.levels || [], oldLeft = old.left || [];
+    const left = levels.map((l, k) => {
+      const same = oldLevels[k] && oldLevels[k].name === l.name;
+      const used = same ? (oldLevels[k].count - (oldLeft[k] || 0)) : 0;
+      if (!same && oldLevels[k] && oldLevels[k].count - (oldLeft[k] || 0) > 0) throw new HttpsError("failed-precondition", `「${oldLevels[k].name}」已經抽出 ${oldLevels[k].count - (oldLeft[k] || 0)} 份，不能改名或刪除，只能改份數`);
+      if (l.count < used) throw new HttpsError("failed-precondition", `「${l.name}」已經抽出 ${used} 份，份數不能少於 ${used}`);
+      return l.count - used;
+    });
+    oldLevels.slice(levels.length).forEach((o, k) => { if (o.count - (oldLeft[levels.length + k] || 0) > 0) throw new HttpsError("failed-precondition", `「${o.name}」已經抽出，不能刪除`); });
+    t.update(campRef(camp.id), { instant: { enabled: !!d.enabled, levels, left, claimMinutes: mins(d.claimMinutes, 10), cooldownMinutes: mins(d.cooldownMinutes, 10) } });
+  });
+  return { ok: true };
+});
+
+exports.promoInstantRelease = onCall({ region: REGION }, async (request) => {
+  const camp = await loadCamp((request.data || {}).campaignId);
+  await promoStaff(request, "manager", camp);
+  return { released: await releaseExpired(camp.id) };
+});
+
 // ===== 群組「查中獎」（團購機器人 webhook 呼叫；不是雲端函式，所以不列舉，避免被當成函式部署）=====
 // 回傳要回覆的文字，或 null（不是查中獎／不是活動門市的群組）。reply 不計 LINE 額度，且不受安靜時段限制（2026-11-29 使用者選 A）。
 const ASK_RE = /^\s*[#＃]?\s*(查中獎|中獎名單|得獎名單|查詢中獎|我有中獎嗎|我有中嗎)\s*[?？!！]*\s*$/;

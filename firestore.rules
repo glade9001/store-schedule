@@ -359,7 +359,7 @@ service cloud.firestore {
       allow delete: if request.auth != null && isOwnerOrAdmin();
     }
     match /{coll}/{id} {
-      allow read: if coll.matches('promo_(campaigns|batches|tickets|users|plan_logs|draws|wins)') && promoStaffOk(resource.data.get('storeName', ''));
+      allow read: if coll.matches('promo_(campaigns|batches|tickets|users|plan_logs|draws|wins|instant_draws)') && promoStaffOk(resource.data.get('storeName', ''));
     }
 
     match /{coll}/{docPath=**} {

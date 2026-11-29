@@ -26,6 +26,8 @@ const QT=[ // [說明, uid, collection, 篩選, 預期通過?]
  ['promo 加盟主查卡片代碼','own1','promo_cards',[['campaignId','x26']],true],
  ['promo 店長查卡片代碼','mgr1','promo_cards',[['campaignId','x26'],['storeName','美德']],false],
  ['promo 未登入查得獎名單',null,'promo_wins',[['campaignId','x26']],false],
+ ['promo 店長查本店立即獎紀錄','mgr1','promo_instant_draws',[['campaignId','x26'],['storeName','美德']],true],
+ ['promo 員工查立即獎紀錄','emp1','promo_instant_draws',[['campaignId','x26'],['storeName','美德']],false],
 ];
 const T=[ // [說明, method, path, uid, body, mask, 預期通過?]
  ['promo 未登入讀活動代號','GET','promo_settings/current',null,null,null,true],
