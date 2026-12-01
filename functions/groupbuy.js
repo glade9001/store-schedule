@@ -540,10 +540,10 @@ async function handleEvent(ev) {
   const products = dedupe(scope);
 
   if (!products.length) {
-    // 沒有開放中的：最近 2 天內有截單的 → 回「已截單」，否則不理
-    const recent = (await db.collection("gb_campaigns").where("status", "in", ["open", "closed", "success", "failed", "arrived"]).get()).docs
-      .some((d) => (d.data().available_stores || []).includes(store) && d.data().end_time && Date.now() - d.data().end_time.toMillis() < 2 * 86400000);
-    if (recent) await groupReply(ev.replyToken, "本團已截單，有再次開團再通知您 🙏");
+    // 沒有開放中的團：不知道客人 +1 的是哪一檔 → 不回覆，只進待確認（2026-12-01 使用者）。
+    // 舊做法「最近 2 天有團截單就回已截單」會誤回：先轉發總部貼文、還沒開團時客人就 +1，被回成已截單。
+    // 確定是哪一檔已截單的（引用已知貼文／#短碼）上面 pinned 已經回過了。店員確認一次後 learnQuotedPost 會記住那則貼文。
+    for (let i = 0; i < p.items.length; i++) await pend("目前沒有開放中的團購", { parsed_qty: p.items[i].qty }, i);
     return;
   }
   const groups = [...new Set(products.map((d) => d.data().opt_group || ("solo:" + d.id)))];
