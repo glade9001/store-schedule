@@ -586,12 +586,26 @@ async function handleEvent(ev) {
   }
   // ②引用了團購貼文
   const qid = ev.message.quotedMessageId;
+  let unknownQuote = false;
   if (!pinned && qid) {
     const m = await db.collection("gb_post_map").doc(qid).get();
-    if (m.exists) {
-      const qc = await db.collection("gb_campaigns").doc(m.data().campaign_id).get();
-      if (qc.exists && fits(qc.data())) pinTo(qc);
+    let qcid = m.exists ? m.data().campaign_id : null;
+    if (!qcid) {
+      // 引用別的客人已成立的 +1 → 跟那筆同一檔（2026-12-01）
+      const qo = await db.collection("gb_orders").where("source_message_id", "==", qid).limit(1).get();
+      if (!qo.empty) qcid = qo.docs[0].data().campaign_id;
     }
+    if (qcid) {
+      const qc = await db.collection("gb_campaigns").doc(qcid).get();
+      if (qc.exists && fits(qc.data())) pinTo(qc);
+    } else unknownQuote = true;
+  }
+  // 引用了認不出來的訊息（例：轉發的總部其他商品貼文）→ 不猜，只進待確認、不回覆。
+  // 2026-12-01 美德：客人引用「划算嚴選」轉發 +1，因為當時只開花芙家一檔，被記成花芙家蛋塔。
+  // 店員在待確認確認一次後，learnQuotedPost 會記住那則貼文，之後同一則的 +1 就會自動成單。
+  if (!pinned && unknownQuote) {
+    for (let i = 0; i < p.items.length; i++) await pend("引用的訊息對不到團購", { parsed_qty: p.items[i].qty }, i);
+    return;
   }
   if (pinned) {
     if (!pinned.length) { await groupReply(ev.replyToken, "本團已截單，有再次開團再通知您 🙏"); return; }
@@ -803,7 +817,7 @@ exports.gbDeleteCampaign = onCall({ region: REGION }, async (request) => {
   console.log("[gbDeleteCampaign]", cid, request.auth.uid, JSON.stringify(r));
   return { ok: true, ...r };
 });
-if (process.env.GB_TEST_HOOKS === "1") module.exports.__purge = { purgeOldGb, campaignEndMs, matchDraftsForCampaign, notePostDraft, notePostMedia };   // 只給本機預覽／測試用
+if (process.env.GB_TEST_HOOKS === "1") module.exports.__purge = { purgeOldGb, campaignEndMs, matchDraftsForCampaign, notePostDraft, notePostMedia, handleEvent };   // 只給本機預覽／測試用
 
 exports.scheduledGbBotAutoLeave = onSchedule({ schedule: "every 60 minutes", timeZone: "Asia/Taipei", region: REGION, secrets: [GB_TOKEN] }, async () => {
   const db = getFirestore();
