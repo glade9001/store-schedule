@@ -81,4 +81,7 @@ function matchPost(text, list) {
   if (r[1] && r[0][1] - r[1][1] < POST_MARGIN) return null;
   return r[0][0];
 }
-module.exports = { parsePlus, matchPost, postLongEnough };
+// 先轉發、後開團的暫存（2026-12-01）：只收「像總部商品文」的長訊息——夠長、而且有價錢／數字，
+// 一般聊天（就算很長）通常沒有數字，不存。存的是 postNorm 後的字（只剩中英數字），1 天後刪。
+function postLooksLikeHq(text) { const a = postNorm(text); return a.length >= POST_MIN_LEN && /\d/.test(a); }
+module.exports = { parsePlus, matchPost, postLongEnough, postLooksLikeHq, postNorm };

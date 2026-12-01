@@ -286,7 +286,7 @@ const crypto = require("crypto");
 const { onRequest } = require("firebase-functions/v2/https");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { defineSecret } = require("firebase-functions/params");
-const { parsePlus, matchPost, postLongEnough } = require("./gb-parse");
+const { parsePlus, matchPost, postLongEnough, postLooksLikeHq, postNorm } = require("./gb-parse");
 
 // ---- 貼文對應：圖文一起轉發（2026-11-06）----
 // 總部圖文轉到群組通常是「圖片＋文字」兩則，客人常引用圖片回 +1。同一個人 POST_MEDIA_MS 內貼的圖片／影片，
@@ -306,7 +306,10 @@ async function notePostMedia(db, src, msgId, store, ts) {
   await db.runTransaction(async (tx) => {
     const [ds, ms] = await Promise.all([tx.get(ref), tx.get(mref)]);
     const d = ds.exists ? ds.data() : {}, lp = d.last_post;
-    if (lp && lp.u === u && Math.abs(ts - lp.t) < POST_MEDIA_MS) await mapMedia(tx, db, msgId, lp.cid, store, Math.abs(ts - lp.t), ms.exists ? ms.data() : null);
+    if (lp && lp.u === u && Math.abs(ts - lp.t) < POST_MEDIA_MS) {
+      if (lp.cid) await mapMedia(tx, db, msgId, lp.cid, store, Math.abs(ts - lp.t), ms.exists ? ms.data() : null);
+      else if (lp.draft) tx.set(db.collection("gb_post_draft").doc(lp.draft), { media: FieldValue.arrayUnion(msgId) }, { merge: true });   // 還沒開團的轉發：圖片跟著那則文字，開團時一起對應
+    }
     const items = (d.items || []).filter((x) => Math.abs(ts - x.t) < POST_MEDIA_MS).concat([{ id: msgId, u, t: ts }]).slice(-12);
     tx.set(ref, { items, t: ts }, { merge: true });
   });
@@ -323,6 +326,66 @@ async function linkPostMedia(db, src, cid, store, ts) {
     if (!lp || ts >= lp.t) tx.set(ref, { last_post: { u, cid, t: ts }, t: ts }, { merge: true });
   });
 }
+// ---- 先轉發、後開團（2026-12-01 使用者）----
+// 轉發總部圖文時還沒建團購 → 比對不到。把那則文字（postNorm 後）暫存在 gb_post_draft/{訊息ID}，1 天後刪；
+// 同一個人 3 分鐘內貼的圖片／影片記在 media（圖片在文字前：取 gb_post_media 的 items；在文字後：notePostMedia 看 last_post.draft）。
+// 開團時 onGbCampaignOpenMatch 回頭比對，對到就寫 gb_post_map，並把引用那則貼文、還在待確認的 +1 自動補成訂單。
+const POST_DRAFT_MS = 86400000;
+async function notePostDraft(db, src, msgId, store, isTest, text, ts) {
+  const u = src.userId ? recentKey(src.userId) : "", ref = mediaRef(db, src.groupId);
+  await db.runTransaction(async (tx) => {
+    const ds = await tx.get(ref), d = ds.exists ? ds.data() : {};
+    const before = u ? (d.items || []).filter((y) => y.u === u && Math.abs(ts - y.t) < POST_MEDIA_MS).map((y) => y.id) : [];
+    tx.set(db.collection("gb_post_draft").doc(msgId), { group_id: src.groupId, store, is_test: isTest, norm: postNorm(text).slice(0, 3000), media: before, t: ts, created_at: FieldValue.serverTimestamp() });
+    if (u && (!d.last_post || ts >= d.last_post.t)) tx.set(ref, { last_post: { u, cid: null, draft: msgId, t: ts }, t: ts }, { merge: true });
+  });
+}
+async function matchDraftsForCampaign(db, cid) {
+  const cs = await db.collection("gb_campaigns").doc(cid).get();
+  if (!cs.exists) return { matched: 0, resolved: 0 };
+  const c = cs.data();
+  if (!isOpen(c) || !postLongEnough(c.description || "")) return { matched: 0, resolved: 0 };
+  const stores = (c.available_stores || []).filter((s) => STORES[s]);
+  if (!stores.length) return { matched: 0, resolved: 0 };
+  const keyOf = (d) => d.data().opt_group || d.data().series_id || d.id;
+  const myKey = keyOf(cs);
+  const drafts = (await db.collection("gb_post_draft").where("store", "in", stores).get()).docs
+    .filter((d) => Date.now() - (Number(d.data().t) || 0) < POST_DRAFT_MS && (d.data().is_test === true) === (c.is_test === true));
+  if (!drafts.length) return { matched: 0, resolved: 0 };
+  const open = (await db.collection("gb_campaigns").where("status", "==", "open").get()).docs.filter((d) => isOpen(d.data()));
+  let matched = 0, resolved = 0;
+  for (const dr of drafts) {
+    const x = dr.data();
+    // 跟這家店所有開放中的團一起比（同一套門檻／差距規則），最像的是這一團才算
+    const cand = open.filter((d) => (d.data().is_test === true) === (x.is_test === true) && (d.data().available_stores || []).includes(x.store));
+    if (matchPost(x.norm, cand.map((d) => ({ key: keyOf(d), desc: d.data().description || "" }))) !== myKey) continue;
+    // 用 transaction 搶這筆暫存：多規格一次建好幾檔會同時觸發，只能有一個去補單，否則會重複下單
+    let ids = null;
+    await db.runTransaction(async (tx) => {
+      const cur = await tx.get(dr.ref);
+      if (!cur.exists) return;
+      ids = [dr.id].concat(cur.data().media || []);
+      ids.forEach((id, i) => tx.set(db.collection("gb_post_map").doc(id), Object.assign({ campaign_id: cid, store: x.store, posted_at: FieldValue.serverTimestamp(), via: i ? "media" : "desc_late" }, i ? { media_dist: 0 } : {})));
+      tx.delete(dr.ref);
+    });
+    if (!ids) continue;
+    matched++;
+    for (const qid of ids) {
+      const r = await learnQuotedPost(db, { quoted_message_id: qid, store: x.store }, cid, "auto:open_match").catch((e) => { console.warn("[draftMatch]", qid, e.message); return { resolved: 0 }; });
+      resolved += r.resolved || 0;
+    }
+  }
+  if (matched) console.log("[draftMatch]", cid, { matched, resolved });
+  return { matched, resolved };
+}
+// 團購變成「開放中」時（新建就開放，或草稿改開放）跑一次；描述改了不重跑（暫存只有 1 天，開團當下最重要）
+exports.onGbCampaignOpenMatch = onDocumentWritten({ document: "gb_campaigns/{cid}", region: REGION }, async (event) => {
+  const before = event.data.before.exists ? event.data.before.data() : null;
+  const after = event.data.after.exists ? event.data.after.data() : null;
+  if (!after || after.status !== "open" || (before && before.status === "open")) return;
+  await matchDraftsForCampaign(getFirestore(), event.params.cid);
+});
+
 const GB_SECRET = defineSecret("LINE_GB_CHANNEL_SECRET");
 const GB_TOKEN = defineSecret("LINE_GB_ACCESS_TOKEN");
 const NAME_CODE = { "美德": "meide", "聯鑫": "lianxin", "錦花": "jinhua" };
@@ -481,6 +544,9 @@ async function handleEvent(ev) {
       const cid = cand.filter((d) => keyOf(d) === hit).sort((a, b) => (a.data().round || 1) - (b.data().round || 1))[0].id;
       await db.collection("gb_post_map").doc(msgId).set({ campaign_id: cid, store, posted_at: FieldValue.serverTimestamp(), via: "desc" });
       await linkPostMedia(db, src, cid, store, Number(ev.timestamp) || Date.now());
+    } else if (postLooksLikeHq(text)) {
+      // 還沒開團（先轉發、後開團）→ 暫存 1 天，開團時回頭比對（2026-12-01，onGbCampaignOpenMatch）
+      await notePostDraft(db, src, msgId, store, g.is_test === true, text, Number(ev.timestamp) || Date.now());
     }
     return;
   }
@@ -715,8 +781,10 @@ async function purgeOldGb(db, { dry }) {
   const ms = (await db.collection("gb_post_map").where("posted_at", "<", old).get()).docs;
   // gb_post_media（圖文轉發的暫存：訊息 ID＋userId 雜湊＋時間）只需要 3 分鐘，超過 1 天整份刪掉
   const md = (await db.collection("gb_post_media").get()).docs.filter((d) => !(Date.now() - (Number(d.data().t) || 0) < 86400000));
-  rep.pending += ps.length; rep.postMap += ms.length; rep.postMedia = md.length;
-  if (!dry) await deleteDocs(db, [...ps, ...ms, ...md]);
+  // gb_post_draft（還沒開團的轉發文字暫存）：超過 1 天刪掉
+  const dr = (await db.collection("gb_post_draft").get()).docs.filter((d) => !(Date.now() - (Number(d.data().t) || 0) < POST_DRAFT_MS));
+  rep.pending += ps.length; rep.postMap += ms.length; rep.postMedia = md.length; rep.postDraft = dr.length;
+  if (!dry) await deleteDocs(db, [...ps, ...ms, ...md, ...dr]);
   return rep;
 }
 // 每天 04:30 由 index.js 的 scheduledDailyCleanup 呼叫（2026-10-15 併排程省費用）。
@@ -735,7 +803,7 @@ exports.gbDeleteCampaign = onCall({ region: REGION }, async (request) => {
   console.log("[gbDeleteCampaign]", cid, request.auth.uid, JSON.stringify(r));
   return { ok: true, ...r };
 });
-if (process.env.GB_TEST_HOOKS === "1") module.exports.__purge = { purgeOldGb, campaignEndMs };   // 只給本機預覽／測試用
+if (process.env.GB_TEST_HOOKS === "1") module.exports.__purge = { purgeOldGb, campaignEndMs, matchDraftsForCampaign, notePostDraft, notePostMedia };   // 只給本機預覽／測試用
 
 exports.scheduledGbBotAutoLeave = onSchedule({ schedule: "every 60 minutes", timeZone: "Asia/Taipei", region: REGION, secrets: [GB_TOKEN] }, async () => {
   const db = getFirestore();
