@@ -600,11 +600,12 @@ async function handleEvent(ev) {
       if (qc.exists && fits(qc.data())) pinTo(qc);
     } else unknownQuote = true;
   }
-  // 引用了認不出來的訊息（例：轉發的總部其他商品貼文）→ 不猜，只進待確認、不回覆。
+  // 引用了認不出來的訊息（例：轉發的總部其他商品貼文）→ 不猜、不回覆、不進待確認清單（2026-12-01 使用者：要靜默）。
   // 2026-12-01 美德：客人引用「划算嚴選」轉發 +1，因為當時只開花芙家一檔，被記成花芙家蛋塔。
-  // 店員在待確認確認一次後，learnQuotedPost 會記住那則貼文，之後同一則的 +1 就會自動成單。
+  // 背景留一筆 status:"quiet"（待確認頁只撈 pending，看不到）：那則若是「先轉發、後開團」的總部貼文，
+  // 開團時 matchDraftsForCampaign → learnQuotedPost 會把它補成訂單；1 天後 purgeOldGb 刪掉。
   if (!pinned && unknownQuote) {
-    for (let i = 0; i < p.items.length; i++) await pend("引用的訊息對不到團購", { parsed_qty: p.items[i].qty }, i);
+    for (let i = 0; i < p.items.length; i++) await pend("引用的訊息對不到團購", { parsed_qty: p.items[i].qty, status: "quiet", quiet_t: Date.now() }, i);
     return;
   }
   if (pinned) {
@@ -797,6 +798,10 @@ async function purgeOldGb(db, { dry }) {
   const md = (await db.collection("gb_post_media").get()).docs.filter((d) => !(Date.now() - (Number(d.data().t) || 0) < 86400000));
   // gb_post_draft（還沒開團的轉發文字暫存）：超過 1 天刪掉
   const dr = (await db.collection("gb_post_draft").get()).docs.filter((d) => !(Date.now() - (Number(d.data().t) || 0) < POST_DRAFT_MS));
+  // 靜默暫存的 +1（引用認不出來的訊息，status:"quiet"）：只為了開團時回頭補單，超過 1 天刪掉
+  const qs = (await db.collection("gb_pending_plus").where("status", "==", "quiet").get()).docs
+    .filter((d) => !(Date.now() - (Number(d.data().quiet_t) || 0) < POST_DRAFT_MS) && !ps.some((x) => x.id === d.id));
+  ps.push(...qs);
   rep.pending += ps.length; rep.postMap += ms.length; rep.postMedia = md.length; rep.postDraft = dr.length;
   if (!dry) await deleteDocs(db, [...ps, ...ms, ...md, ...dr]);
   return rep;
@@ -866,7 +871,7 @@ async function learnQuotedPost(db, pnd, cid, by) {
   const c = cs.data();
   const sib = c.opt_group ? (await db.collection("gb_campaigns").where("opt_group", "==", c.opt_group).get()).docs.filter((d) => isOpen(d.data())) : [];
   const others = (await db.collection("gb_pending_plus").where("quoted_message_id", "==", qid).get()).docs
-    .filter((d) => d.data().status === "pending" && d.data().store === pnd.store && d.data().line_user_id);
+    .filter((d) => (d.data().status === "pending" || d.data().status === "quiet") && d.data().store === pnd.store && d.data().line_user_id);
   let n = 0;
   for (const d of others) {
     const x = d.data(), opt = x.parsed_opt || null, q = Number(x.parsed_qty) || 0;
