@@ -1,4 +1,5 @@
 // ===== schedule.js（2026-10-16 從 index.js 拆出來；程式原文照搬、只加 require／exports 接線）=====
+const R = require("./runners"); // 排程工作登記處（2026-12-04 排程合併）
 // 拆法：只有這個功能用到的放這裡，兩個以上功能用到的放 common.js。新增共用小函式請放 common.js。
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
@@ -468,8 +469,7 @@ exports.onScheduleOtWarning = onDocumentWritten(
 );
 
 // ===== 班表異動「延遲通知」排程：每 5 分鐘檢查佇列，靜置滿 10 分鐘無新異動才彙整發送 =====
-exports.scheduledScheduleNotifyFlush = onSchedule(
-  { schedule: "*/5 * * * *", timeZone: "Asia/Taipei", region: "asia-east1", secrets: [LINE_TOKEN, VAPID_PRIVATE] },
+R.scheduledScheduleNotifyFlush = ( // 2026-12-04 排程合併：由 schedules.js 依時間呼叫（原設定 { schedule: "*/5 * * * *", timeZone: "Asia/Taipei", region: "asia-east1", secrets: [LINE_TOKEN, VAPID_PRIVATE] }）
   async () => {
     const db = getFirestore();
     if (await maintenanceOn(db)) return; // 維護模式不彙整發送班表異動
@@ -690,9 +690,8 @@ async function autoFillOffForWeek(db, store, weekStr) {
   });
 }
 
-exports.scheduledAutoPublishPush = onSchedule(
+R.scheduledAutoPublishPush = ( // 2026-12-04 排程合併：由 schedules.js 依時間呼叫（原設定 { schedule: "0 18 * * 5", timeZone: "Asia/Taipei", region: "asia-east1", secrets: [VAPID_PRIVATE], retryCount: 3 }）
   // retryCount：這支也負責國定假日補休同步，失敗要重跑（重跑安全：推播有 pushPublishSent、補休有 holidayCompSync 去重）
-  { schedule: "0 18 * * 5", timeZone: "Asia/Taipei", region: "asia-east1", secrets: [VAPID_PRIVATE], retryCount: 3 },
   async () => {
     const db = getFirestore();
     if (await maintenanceOn(db)) return;

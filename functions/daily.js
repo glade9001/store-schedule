@@ -1,4 +1,5 @@
 // ===== daily.js（2026-10-16 從 index.js 拆出來；程式原文照搬、只加 require／exports 接線）=====
+const R = require("./runners"); // 排程工作登記處（2026-12-04 排程合併）
 // 拆法：只有這個功能用到的放這裡，兩個以上功能用到的放 common.js。新增共用小函式請放 common.js。
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { onDocumentWritten, onDocumentCreated, onDocumentWrittenWithAuthContext } = require("firebase-functions/v2/firestore");
@@ -477,8 +478,7 @@ const DAILY_REMINDERS = {
   17: { run: managerDigest, retry: false },
   20: { run: missClockReminder, retry: false },
 };
-exports.scheduledDailyReminders = onSchedule(
-  { schedule: "0 15,17,20 * * *", timeZone: "Asia/Taipei", region: "asia-east1", secrets: [LINE_TOKEN, VAPID_PRIVATE], retryCount: 3 },
+R.scheduledDailyReminders = ( // 2026-12-04 排程合併：由 schedules.js 依時間呼叫（原設定 { schedule: "0 15,17,20 * * *", timeZone: "Asia/Taipei", region: "asia-east1", secrets: [LINE_TOKEN, VAPID_PRIVATE], retryCount: 3 }）
   async () => {
     const hour = new Date(Date.now() + 8 * 3600000).getUTCHours();
     const job = DAILY_REMINDERS[hour];
@@ -507,8 +507,7 @@ async function notificationsCleanup(db) {
   }
 }
 
-exports.scheduledDailyCleanup = onSchedule(
-  { schedule: "30 4 * * *", timeZone: "Asia/Taipei", region: "asia-east1" },
+R.scheduledDailyCleanup = ( // 2026-12-04 排程合併：由 schedules.js 依時間呼叫（原設定 { schedule: "30 4 * * *", timeZone: "Asia/Taipei", region: "asia-east1" }）
   async () => {
     const db = getFirestore();
     const errors = [];

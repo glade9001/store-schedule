@@ -1,4 +1,5 @@
 // ===== gb-remind.js（2026-10-16 從 index.js 拆出來；程式原文照搬、只加 require／exports 接線）=====
+const R = require("./runners"); // 排程工作登記處（2026-12-04 排程合併）
 // 拆法：只有這個功能用到的放這裡，兩個以上功能用到的放 common.js。新增共用小函式請放 common.js。
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { onDocumentWritten, onDocumentCreated, onDocumentWrittenWithAuthContext } = require("firebase-functions/v2/firestore");
@@ -8,8 +9,7 @@ const { VAPID_PRIVATE, maintenanceOn, sendOrQueuePush } = require("./common");
 // 每 15 分鐘掃「開放中、截單時間已過、還沒提醒過」的團購 → 推播（不用 LINE 額度；夜間排到 08:00）。
 // 對象：團購已開放給全員（gb_settings/stores.open）時＝加盟主／admin＋「只開本店」團購的該店店長（跨店團結算限加盟主）；
 //       還沒開放時只發給 admin（避免測試期間的團購吵到其他人）。提醒後寫 due_notified_at，不重複發。
-exports.scheduledGbDueReminder = onSchedule(
-  { schedule: "every 15 minutes", timeZone: "Asia/Taipei", region: "asia-east1", secrets: [VAPID_PRIVATE] },
+R.scheduledGbDueReminder = ( // 2026-12-04 排程合併：由 schedules.js 依時間呼叫（原設定 { schedule: "every 15 minutes", timeZone: "Asia/Taipei", region: "asia-east1", secrets: [VAPID_PRIVATE] }）
   async () => {
     const db = getFirestore();
     if (await maintenanceOn(db)) return;
@@ -82,8 +82,7 @@ exports.onGbCampaignOrderRemind = onDocumentWritten(
 // 只通知店員端（不發 LINE、不花額度），由店長決定要不要打電話。所有已到貨的團都算（不分保證／達標成團）。
 // 對象：已開放給全員時＝該店店長；還沒開放時只發 admin。每檔只提醒一次（pick_reminded_at）。
 // 取貨期限給得比 36 小時短時，到貨後至少 12 小時才提醒（不然一標到貨就跳「還沒取」）。
-exports.scheduledGbPickupReminder = onSchedule(
-  { schedule: "every 30 minutes", timeZone: "Asia/Taipei", region: "asia-east1", secrets: [VAPID_PRIVATE] },
+R.scheduledGbPickupReminder = ( // 2026-12-04 排程合併：由 schedules.js 依時間呼叫（原設定 { schedule: "every 30 minutes", timeZone: "Asia/Taipei", region: "asia-east1", secrets: [VAPID_PRIVATE] }）
   async () => {
     const db = getFirestore();
     if (await maintenanceOn(db)) return;

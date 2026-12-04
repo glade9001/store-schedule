@@ -1,4 +1,5 @@
 // ===== salary.js（2026-10-16 從 index.js 拆出來；程式原文照搬、只加 require／exports 接線）=====
+const R = require("./runners"); // 排程工作登記處（2026-12-04 排程合併）
 // 拆法：只有這個功能用到的放這裡，兩個以上功能用到的放 common.js。新增共用小函式請放 common.js。
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
@@ -142,8 +143,7 @@ exports.onSalaryAggregate = onDocumentWritten(
 
 // ===== 每月1號：補發「上個月薪資」通知（該月薪資此時起才可查看）=====
 // 例：8/1 通知 7 月薪資（7 月發布但依規則 8 月才可看）。
-exports.scheduledMonthlySalaryNotify = onSchedule(
-  { schedule: "0 9 1 * *", timeZone: "Asia/Taipei", region: "asia-east1", secrets: [LINE_TOKEN, VAPID_PRIVATE] },
+R.scheduledMonthlySalaryNotify = ( // 2026-12-04 排程合併：由 schedules.js 依時間呼叫（原設定 { schedule: "0 9 1 * *", timeZone: "Asia/Taipei", region: "asia-east1", secrets: [LINE_TOKEN, VAPID_PRIVATE] }）
   async () => {
     const db = getFirestore();
     const token = { line: LINE_TOKEN.value(), vapid: VAPID_PRIVATE.value() };

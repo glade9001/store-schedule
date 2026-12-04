@@ -1,4 +1,5 @@
 // 團購第 2 階段：LIFF 前台的下單 API（2026-10-10）
+const R = require("./runners"); // 排程工作登記處（2026-12-04 排程合併）
 // 使用者決定用 Cloud Functions（不用規格書的 Apps Script）：同專案、Admin SDK 免金鑰、
 // 防超賣用 Firestore transaction，跟後台手動補單（groupbuy-page.js）同一套規則。
 //
@@ -824,7 +825,8 @@ exports.gbDeleteCampaign = onCall({ region: REGION }, async (request) => {
 });
 if (process.env.GB_TEST_HOOKS === "1") module.exports.__purge = { purgeOldGb, campaignEndMs, matchDraftsForCampaign, notePostDraft, notePostMedia, handleEvent };   // 只給本機預覽／測試用
 
-exports.scheduledGbBotAutoLeave = onSchedule({ schedule: "every 60 minutes", timeZone: "Asia/Taipei", region: REGION, secrets: [GB_TOKEN] }, async () => {
+R.scheduledGbBotAutoLeave = ( // 2026-12-04 排程合併：由 schedules.js 依時間呼叫（原設定 { schedule: "every 60 minutes", timeZone: "Asia/Taipei", region: REGION, secrets: [GB_TOKEN] }）
+  async () => {
   const db = getFirestore();
   const sn = await db.collection("gb_bot_groups").where("status", "==", "pending").get();
   for (const d of sn.docs) {

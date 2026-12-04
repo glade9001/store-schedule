@@ -1,4 +1,5 @@
 // ===== clock.js（2026-10-16 從 index.js 拆出來；程式原文照搬、只加 require／exports 接線）=====
+const R = require("./runners"); // 排程工作登記處（2026-12-04 排程合併）
 // 拆法：只有這個功能用到的放這裡，兩個以上功能用到的放 common.js。新增共用小函式請放 common.js。
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
@@ -255,8 +256,7 @@ async function missFlagRef(col, flagId) {
 }
 
 // C. 缺卡排程：每小時，班別結束後 2 小時仍無打卡 → 標記+通知(去重)
-exports.scheduledMissingClock = onSchedule(
-  { schedule: "5 * * * *", timeZone: "Asia/Taipei", region: "asia-east1", secrets: [VAPID_PRIVATE] },
+R.scheduledMissingClock = ( // 2026-12-04 排程合併：由 schedules.js 依時間呼叫（原設定 { schedule: "5 * * * *", timeZone: "Asia/Taipei", region: "asia-east1", secrets: [VAPID_PRIVATE] }）
   async () => {
     const db = getFirestore();
     if (await maintenanceOn(db)) return;
@@ -741,8 +741,7 @@ const CLOCK_REMIND_WIN = 15 * 60000; // 視窗 15 分鐘＋clockRemindLog 去重
 const CLOCK_IN_LATE_MIN = [0, 10];
 const CLOCK_OUT_LATE_MIN = [0, 10, 20, 30];
 const CLOCK_CHAIN_WIN = 10 * 60000;  // 跟間隔一樣長：同一次排程不會一口氣補發好幾則
-exports.scheduledClockRemindPush = onSchedule(
-  { schedule: "*/5 * * * *", timeZone: "Asia/Taipei", region: "asia-east1", secrets: [VAPID_PRIVATE] },
+R.scheduledClockRemindPush = ( // 2026-12-04 排程合併：由 schedules.js 依時間呼叫（原設定 { schedule: "*/5 * * * *", timeZone: "Asia/Taipei", region: "asia-east1", secrets: [VAPID_PRIVATE] }）
   async () => {
     const db = getFirestore();
     // 2026-09-16 使用者指示：上下班提醒改成**預設開啟**（沒設定過的人就用預設），要關的人自己在打卡頁取消勾選。
