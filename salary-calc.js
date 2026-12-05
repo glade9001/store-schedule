@@ -165,7 +165,9 @@ window.SalaryCalc = (function(){
       const wage = n(rec.wage);
       // 夜班津貼：只有設定過發法的人才算進來（2026-11-19 新功能）。舊資料維持原本公式，已發布月份重算不變。
       const night = rec.nightMode ? n(rec.nightAllowance) : 0;
-      const gross = Math.round(wage * (n(totalH) + n(rec.extraHours)) + wage * n(rec.holidayHours) * 1 + n(rec.roleBonus) + night);
+      // 特補休折現：轉工讀結清延到工讀月份、工讀特休到期結算都會寫在工讀紀錄上，原本公式漏算（2026-12-05 補）
+      const encash = n(rec.annualLeaveEncash) + n(rec.compLeaveEncash);
+      const gross = Math.round(wage * (n(totalH) + n(rec.extraHours)) + wage * n(rec.holidayHours) * 1 + n(rec.roleBonus) + night + encash);
       return Math.max(0, gross - Math.abs(n(rec.personalSickLeave)));
     } else {
       const base = n(rec.baseSalary), attend = n(rec.fullAttendBonus);

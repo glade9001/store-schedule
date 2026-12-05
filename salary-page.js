@@ -1292,6 +1292,10 @@ function buildPayslipRows(rec, emp, rate, isPartTime) {
       rows.push(['職務津貼', `$${parseFloat(rec.roleBonus).toLocaleString()}`, '', '']);
     if(rec.nightMode && parseFloat(rec.nightAllowance||0)>0)
       rows.push([SalaryCalc.nightLabel(rec), `$${parseFloat(rec.nightAllowance).toLocaleString()}`, '', '']);
+    if(parseFloat(rec.annualLeaveEncash||0)>0)
+      rows.push(['特休折現', `$${parseFloat(rec.annualLeaveEncash).toLocaleString()}`, '', '']);
+    if(parseFloat(rec.compLeaveEncash||0)>0)
+      rows.push(['補休折現', `$${parseFloat(rec.compLeaveEncash).toLocaleString()}`, '', '']);
     if(parseFloat(rec.otherBonus||0)>0)
       rows.push([rec.otherBonusNote ? `其他津貼（${rec.otherBonusNote}）` : '其他津貼', `$${parseFloat(rec.otherBonus).toLocaleString()}`, '', '']);
     if(parseFloat(rec.personalSickLeave||0)>0)
@@ -2473,10 +2477,19 @@ async function loadSalaryData() {
     const nowYM = new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,7);
     if(currentMonth < nowYM) {
       empList.forEach(e => {
+        // 例外：轉工讀生效日（partTimeFrom）落在本月或更早 → 本月就是工讀，不能鎖回舊紀錄的正職。
+        // （例：店長月中才補登「11/01 轉工讀」，11 月紀錄是轉換前建的、存著正職；
+        //   12 月編 11 月薪資時被這裡鎖回正職，整月照月薪算。草稿才會走到，已發布讀快照不受影響。）
+        if(e.partTimeFrom && e.partTimeFrom.slice(0,7) <= currentMonth) return;
         const histRec = salaryData.records.find(r => r.empName === e.name);
         if(histRec && histRec.role) e.role = histRec.role;
       });
     }
+    // 草稿：以工讀計薪但紀錄沒有時薪（正職時期建的紀錄）→ 從主檔帶入，否則本薪會算成 0
+    if((salaryData.status || 'draft') === 'draft') salaryData.records.forEach(r => {
+      const e = empList.find(x => x.name === r.empName);
+      if(e && effSalaryRole(e, r) === ROLE_PART && !(parseFloat(r.wage) > 0) && parseFloat(e.wage) > 0) r.wage = parseFloat(e.wage);
+    });
 
     // 讀取當月排班資料（跨所有門市）
     scheduleData = {};
@@ -3008,6 +3021,10 @@ function renderSalaryForm(emp, rec, idx, readonly) {
             ${parseFloat(rec.extraHours||0)>0?`<span style="font-size:11px;color:var(--accent);">= $${Math.round((rec.extraHours||0)*(rec.wage||0)).toLocaleString()}</span>`:''}
            </div>`
       }</div>`;
+    if(parseFloat(rec.annualLeaveEncash||0)>0)
+      col1 += `<div class="salary-row"><span class="salary-row-label">特休折現</span><span class="salary-row-val">$${parseFloat(rec.annualLeaveEncash).toLocaleString()}</span></div>`;
+    if(parseFloat(rec.compLeaveEncash||0)>0)
+      col1 += `<div class="salary-row"><span class="salary-row-label">補休折現</span><span class="salary-row-val">$${parseFloat(rec.compLeaveEncash).toLocaleString()}</span></div>`;
   } else {
     col1 += inp('baseSalary', rec.baseSalary, '底薪');
     col1 += inp('fullAttendBonus', rec.fullAttendBonus, '全勤獎金');
@@ -4275,6 +4292,8 @@ function _renderSalaryBreakdown(empName) {
     if(holH) rows.push([`國假加給（${holH}h × $${wage}）`, fmt(Math.round(wage * holH))]);
     if(roleBonus) rows.push(['職務津貼', fmt(roleBonus)]);
     if(rec.nightMode && pf(rec.nightAllowance)) rows.push([SalaryCalc.nightLabel(rec), fmt(pf(rec.nightAllowance))]);
+    if(pf(rec.annualLeaveEncash)) rows.push(['特休折現', fmt(pf(rec.annualLeaveEncash))]);
+    if(pf(rec.compLeaveEncash)) rows.push(['補休折現', fmt(pf(rec.compLeaveEncash))]);
     if(sick) rows.push(['病假扣款', `<span class="cost-br-val deduct">-$${sick.toLocaleString()}</span>`]);
   } else {
     const isMgr = role === ROLE_MANAGER;
