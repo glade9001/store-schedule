@@ -20,14 +20,18 @@ function pmErr(e) {
 function pmDate(ms) { var d = new Date(ms + 8 * 3600000); return d.getUTCFullYear() + '/' + (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); }
 function pmNo(n) { return String(n).padStart(4, '0'); }
 function pmShow(html) { document.getElementById('app').innerHTML = html + pmRules(); window.scrollTo(0, 0); }
+// 活動資料晚到時（活動首頁先畫面後讀狀態）重畫活動辦法，讓獎項清單補上
+function pmRefreshRules() { var d = document.querySelector('#app details.rules'); if (d) { var open = d.open; d.outerHTML = pmRules(); if (open) document.querySelector('#app details.rules').open = true; } }
 // 活動辦法（2026-11-29 使用者：放在客人畫面、簡單就好）——每個畫面最下面，點開才看
 function pmRules() {
   var dl = PM.camp && PM.camp.claimDeadline ? pmDate(PM.camp.claimDeadline) : '2027/1/8';
+  var pz = PM.camp && PM.camp.prizes && PM.camp.prizes.length ? PM.camp.prizes : null;
+  var pzText = pz ? '摸彩獎共 ' + pz.reduce(function (t, p) { return t + (+p.count || 0); }, 0) + ' 份：' + pz.map(function (p) { return pmEsc(p.name) + ' ' + (+p.count || 0) + ' 份'; }).join('、') : '摸彩獎 30 份以上';
   return '<details class="rules"><summary>📜 活動辦法</summary><ol>' +
-    '<li>美德門市單筆消費滿 $200（不含代收、菸、儲值）可在櫃台用 LINE 掃碼抽立即獎 1 次，並且每滿 $200 送 1 張摸彩券卡</li>' +
-    '<li>立即獎抽中後請當場告知店員，拿到獎品後自己滑動領獎，超過時間未領即失效；立即獎送完為止</li>' +
+    '<li>美德門市單筆消費滿 $200（不含代收、菸、儲值）可在櫃台現場抽立即獎 1 次，並且每滿 $200 送 1 張摸彩券卡</li>' +
+    '<li>立即獎當場領取，送完為止，送完後仍可參加摸彩</li>' +
     '<li>12/24 23:59 前用 LINE 掃碼登錄，逾期無效；每張卡只能登錄一次，遺失不補發</li>' +
-    '<li>12/25 開獎，摸彩獎 30 份以上；每個 LINE 帳號限中 1 獎，所有參加者都中獎後才從剩下的摸彩券續抽</li>' +
+    '<li>12/25 開獎，' + pzText + '；每個 LINE 帳號限中 1 獎，所有參加者都中獎後才從剩下的摸彩券續抽</li>' +
     '<li>得獎名單公告於美德 LINE 群組及門市，不另行個別通知；請於 ' + dl + ' 前到美德門市報 LINE 名稱領獎，逾期視同放棄</li>' +
     '<li>獎品以實物為準，不可兌換現金；主辦單位保留修改及取消活動的權利</li>' +
     '<li>只收 LINE 名稱與帳號 ID，僅用於本次抽獎與公告（名稱遮罩），領獎期限後 30 天刪除</li></ol></details>';
@@ -68,7 +72,8 @@ window.onload = async function () {
   var k = pmParam('k');
   if (k) return pmScan(k);
   if (pmParam('p') === 'result') return pmResult();
-  if (pmParam('p') === 'draw') return pmDrawPage();
+  // 立即獎 2026-12-05 改櫃台現場抽（不經系統）；舊的櫃台 QR 若還有人掃，只顯示說明
+  if (pmParam('p') === 'draw') return pmShow(pmCard('🎁', '立即抽在櫃台現場抽', '單筆結帳滿 $200，請洽店員', pmMineBtn()));
   if (pmParam('p') === 'mine') return pmMine();
   return pmHome();   // 不帶參數（群組貼的網址）→ 活動首頁（promo-home.js）
 };
@@ -92,7 +97,7 @@ async function pmScan(code) {
   var r;
   try { r = (await pmTimeout(pmFn('promoScanCard')({ idToken: PM.token, code: code }), 20000)).data; }
   catch (e) { pmShow(pmCard('⚠️', '登錄失敗', pmEsc(pmErr(e)), '<button type="button" class="btn red" onclick="pmScan(\'' + pmEsc(code).replace(/[^A-Za-z0-9]/g, '') + '\')">再試一次</button>')); return; }
-  PM.camp = { groupInviteUrl: r.groupInviteUrl, drawDateText: r.drawDateText };
+  PM.camp = { groupInviteUrl: r.groupInviteUrl, drawDateText: r.drawDateText, prizes: r.prizes };
   if (r.campaignId) PM.campaignId = r.campaignId;   // 「我的摸彩券」看這張卡所屬的活動
   var draw = pmEsc(r.drawDateText || '12/25');
   if (r.result === 'ok') {

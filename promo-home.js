@@ -1,6 +1,7 @@
 // 聖誕歡樂抽 活動首頁（2026-11-29 使用者：群組貼網址點進來要知道這是什麼，加可以互動的聖誕樹）
 // 網址不帶參數（https://liff.line.me/<LIFF_ID>）時顯示；promo-liff.js 的 window.onload 呼叫 pmHome()。
-// 內容：點亮聖誕樹（8 顆燈全亮→星星發光＋下雪）、距離開獎幾天、怎麼參加（立即抽／摸彩）、我有幾張摸彩券。
+// 內容：點亮聖誕樹（8 顆燈全亮→星星發光＋下雪）、距離開獎幾天、怎麼參加（立即抽／摸彩）、摸彩獎項、我有幾張摸彩券。
+// 2026-12-05 使用者：立即獎改線下（櫃台現場抽，不經系統）；摸彩獎直接列名稱與數量（讀 promoMyStatus 的 campaign.prizes）。
 var PH_DRAW_AT = Date.parse('2026-12-25T20:30:00+08:00');   // 今彩539 開獎時間，開獎公告大約在這之後
 var PH_LIGHTS = [[100, 70], [78, 104], [122, 112], [62, 150], [104, 146], [140, 156], [50, 196], [150, 198]];
 var PH_COLORS = ['#ef4444', '#f59e0b', '#3b82f6', '#ec4899', '#22c55e', '#a855f7', '#f97316', '#06b6d4'];
@@ -29,14 +30,17 @@ async function pmHome() {
       '<div class="num" style="margin-top:4px;">' + count + '</div>' +
     '</div>' +
     '<div class="card" style="text-align:left;">' +
-      '<div class="ph-how"><div class="ph-ic">🎁</div><div><b>立即抽</b><div class="sub">結帳滿 $200，用 LINE 掃櫃台的 QR 當場抽</div></div></div>' +
-      '<div class="ph-how"><div class="ph-ic">🎟️</div><div><b>摸彩</b><div class="sub">每滿 $200 送 1 張摸彩券卡，回家用 LINE 掃，12/25 抽 30 份以上好禮</div></div></div>' +
+      '<div class="ph-how"><div class="ph-ic">🎁</div><div><b>立即抽</b><div class="sub">單筆結帳滿 $200，在櫃台現場抽 1 次</div></div></div>' +
+      '<div class="ph-how"><div class="ph-ic">🎟️</div><div><b>摸彩</b><div class="sub">每滿 $200 送 1 張摸彩券卡，回家用 LINE 掃，12/25 開獎</div></div></div>' +
     '</div>' +
+    '<div class="card" id="phPrizes" style="text-align:left;display:none;"></div>' +
     '<div class="card" id="phMine"><div class="sub">讀取你的摸彩券…</div></div>');
   document.querySelectorAll('.ph-bulb').forEach(function (b) { b.addEventListener('click', phLight); });
   try {
     var r = (await pmTimeout(pmFn('promoMyStatus')({ idToken: PM.token, campaignId: PM.campaignId }), 20000)).data;
     if (r.campaign) PM.camp = r.campaign;
+    phRenderPrizes(r.campaign && r.campaign.prizes);
+    pmRefreshRules();
     var box = document.getElementById('phMine'); if (!box) return;
     if (!r.campaign) { box.innerHTML = '<div class="sub">目前沒有進行中的活動</div>'; return; }
     var n = (r.tickets || []).filter(function (t) { return t.valid; }).length;
@@ -46,6 +50,16 @@ async function pmHome() {
   } catch (e) {
     var b2 = document.getElementById('phMine'); if (b2) b2.innerHTML = '<button type="button" class="btn plain" onclick="pmMine()">看我的摸彩券</button>';
   }
+}
+
+// 摸彩獎項清單（名稱＋份數）；活動辦法（promo-liff.js pmRules）也讀同一份 PM.camp.prizes
+function phRenderPrizes(list) {
+  var box = document.getElementById('phPrizes');
+  if (!box || !list || !list.length) return;
+  var total = list.reduce(function (t, p) { return t + (+p.count || 0); }, 0);
+  box.innerHTML = '<div class="title" style="font-size:18px;margin-bottom:6px;">🎁 摸彩獎項（共 ' + total + ' 份）</div>' +
+    list.map(function (p) { return '<div class="ph-prize"><span>' + pmEsc(p.name) + '</span><b>' + (+p.count || 0) + ' 份</b></div>'; }).join('');
+  box.style.display = '';
 }
 
 function phLight(e) {

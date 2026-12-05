@@ -100,7 +100,8 @@ exports.promoScanCard = onCall({ region: REGION }, async (request) => {
     const uRef = userRef(c.campaignId, who.sub);
     const [cs, bs, us] = await Promise.all([t.get(cRef), t.get(bRef), t.get(uRef)]);
     const camp = cs.data() || {};
-    const base = { campaignId: c.campaignId, groupInviteUrl: camp.groupInviteUrl || "", drawDateText: camp.drawDateText || "" };
+    const base = { campaignId: c.campaignId, groupInviteUrl: camp.groupInviteUrl || "", drawDateText: camp.drawDateText || "",
+      prizes: (camp.prizePlan || []).map((p) => ({ name: p.name, count: p.count })) };
     const now = Date.now();
     if (c.status === "used") {
       if (c.usedBy === who.sub) return { ...base, result: "mine", shortCode: c.shortCode, myCount: (us.data() || {}).ticketCount || 0 };
@@ -156,6 +157,8 @@ exports.promoMyStatus = onCall({ region: REGION }, async (request) => {
     campaign: {
       id: cid, name: camp.name || "", status: camp.status, endAt: ms(camp.endAt), claimDeadline: ms(camp.claimDeadline),
       drawDateText: camp.drawDateText || "", groupInviteUrl: camp.groupInviteUrl || "", storeName: STORE_NAME[camp.storeId] || "",
+      // 摸彩獎公開名稱與數量（2026-12-05 使用者：活動首頁、活動辦法直接列出）
+      prizes: (camp.prizePlan || []).map((p) => ({ name: p.name, count: p.count })),
     },
     blacklisted: !!u.blacklisted, tickets, wins, totalTickets,
   };

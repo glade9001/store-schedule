@@ -49,7 +49,8 @@ function paLoadScript(src) { return new Promise((res, rej) => { if (document.que
 })();
 
 function paTabs() {
-  const tabs = [['home', '首頁'], ['instant', '立即獎'], ['settings', '活動設定', 1], ['cards', '摸彩券卡', 1], ['people', '參加者', 1], ['daily', '每日對帳'], ['draw', '開獎']]
+  // 立即獎分頁 2026-12-05 隱藏：使用者改成櫃台線下抽、不經系統（程式保留在 paInstant）
+  const tabs = [['home', '首頁'], ['settings', '活動設定', 1], ['cards', '摸彩券卡', 1], ['people', '參加者', 1], ['daily', '每日對帳'], ['draw', '開獎']]
     .filter((t) => (PA.owner || !t[2]) && (PA.camp || t[0] === 'settings'));
   document.getElementById('paTabs').innerHTML = tabs.map(([k, l]) => `<button class="tab ${PA.tab === k ? 'active' : ''}" onclick="paGo('${k}')">${l}</button>`).join('');
   paGo(PA.tab);
