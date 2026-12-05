@@ -449,10 +449,12 @@ function dsAnaReward(cur, lb, ym, store) {
   const on = invAvg != null && dsInvOn(store, ym), v = est + (on ? invAvg : 0);
   const ly = m.pnl[lbAddMonth(ym, -12)];
   const sid = dsEsc(store).replace(/'/g, '');
+  const gpSens = typeof lbGpSensitivity === 'function' ? lbGpSensitivity(m, p.sales) : null;
   return `<div class="card">${title}
     <div class="big">約 ${dsWan(v)}</div>
     <div class="say">可能範圍 ${dsWan(v - band)}～${dsWan(v + band)}${ly && ly.operatingReward != null ? `｜去年同月 ${dsWan(+ly.operatingReward)}` : ''}</div>
     ${invAvg != null ? `<label class="say" style="display:flex;align-items:center;gap:6px;"><input type="checkbox" style="width:auto;"${on ? ' checked' : ''} onchange="dsSetInv('${sid}','${ym}',this.checked)">這個月有盤點（扣平均盤損 ${dsWan(Math.abs(invAvg))}）</label>` : ''}
+    ${gpSens != null ? `<div class="say">毛利率每差 1 個百分點，經營報酬約差 ${dsWan(gpSens)}。</div>` : ''}
     <div class="note">用到 ${dsMd(p.live.last)} 的每日營業推估整月營業淨額約 ${dsWan(p.sales)}，再依過去損益換算。毛利率和盤損月中看不到，僅供參考；損益表輸入後改顯示實際數字。</div></div>`;
 }
 

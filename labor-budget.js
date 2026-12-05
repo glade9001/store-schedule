@@ -107,6 +107,25 @@ function lbBuildModel(pnl, perf, opts) {
 /** 某月的預估：營收、人事預算、時數上限（含 ±誤差範圍）、兩平營收 */
 /** 本月經營報酬預估（沒有盤點）＝a＋b×營業淨額−電費；每日營業頁卡片與儀表板「接下來 3 個月」的當月共用（2026-11-06） */
 function lbRewardEst(model, plan) { return model.a + model.b * plan.sales - plan.elec; }
+/** 毛利率每差 1 個百分點，經營報酬約差多少（2026-12-05：預估誤差幾乎都來自毛利率，月中看不到，給店長一個量級）。
+ *  用過去損益「毛利額（營業淨額×毛利率）→ 經營報酬（不含盤損、加回電費）」的斜率 × 本月營業淨額 × 1%。
+ *  有毛利率的月份不到 6 個就回 null（不顯示）。 */
+function lbGpSensitivity(model, sales) {
+  if (!model || !model.pnl || !(sales > 0)) return null;
+  var xs = [], ys = [];
+  (model.months || []).forEach(function (m) {
+    var p = model.pnl[m], gm = p && +p.grossMargin, ns = p && +p.netSales;
+    if (!(gm > 0) || !(ns > 0) || p.operatingReward == null || p.operatingReward === '') return;
+    xs.push(ns * gm / 100); ys.push(+p.operatingReward - (+p.invResult || 0) + (+p.elecCost || 0));
+  });
+  if (xs.length < 6) return null;
+  var mx = xs.reduce(function (t, v) { return t + v; }, 0) / xs.length, my = ys.reduce(function (t, v) { return t + v; }, 0) / ys.length;
+  var sxy = 0, sxx = 0;
+  xs.forEach(function (x, i) { sxy += (x - mx) * (ys[i] - my); sxx += (x - mx) * (x - mx); });
+  if (!(sxx > 0)) return null;
+  var k = sxy / sxx;
+  return k > 0 ? k * sales * 0.01 : null;
+}
 function lbPlan(model, ym, live) {
   if (!model || model.err) return null;
   var prev = model.months.filter(function (m) { return m < ym; }).slice(-3);
