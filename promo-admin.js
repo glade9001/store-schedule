@@ -1,5 +1,5 @@
 // 聖誕歡樂抽 後台（2026-11-29）——promo-admin.html 載入
-// 寫入一律走雲端函式（functions/promo.js），只有「每日對帳」由店長直接寫 promo_daily（規則見 firestore.rules promo 區）。
+// 寫入一律走雲端函式（functions/promo.js）。（「每日對帳」手動輸入 promo_daily 已於 2026-12-06 拿掉，規則仍保留）
 // 店長查詢要加 where('storeName','==',本店)，規則才放行（加盟主／admin 不用）。
 const PA = { user: null, owner: false, cid: '', camp: null, settings: {}, tab: 'home' };
 const PA_STORE_NAME = { meide: '美德', lianxin: '聯鑫', jinhua: '錦花' };
@@ -50,7 +50,7 @@ function paLoadScript(src) { return new Promise((res, rej) => { if (document.que
 
 function paTabs() {
   // 立即獎分頁 2026-12-05 隱藏：使用者改成櫃台線下抽、不經系統（程式保留在 paInstant）
-  const tabs = [['home', '首頁'], ['settings', '活動設定', 1], ['cards', '摸彩券卡', 1], ['people', '參加者', 1], ['daily', '每日對帳'], ['draw', '開獎']]
+  const tabs = [['home', '首頁'], ['settings', '活動設定', 1], ['cards', '摸彩券卡', 1], ['people', '參加者', 1], ['daily', '每日數字'], ['draw', '開獎']]
     .filter((t) => (PA.owner || !t[2]) && (PA.camp || t[0] === 'settings'));
   document.getElementById('paTabs').innerHTML = tabs.map(([k, l]) => `<button class="tab ${PA.tab === k ? 'active' : ''}" onclick="paGo('${k}')">${l}</button>`).join('');
   paGo(PA.tab);
@@ -290,61 +290,30 @@ async function paTickets(valid) {
 }
 
 // ===== 每日對帳與成效 =====
+// 2026-12-06 使用者：不統計單筆滿 $200 筆數、不記籤數、不記發卡數 → 店員不用填，只看每日營業＋系統登錄張數
 async function paDaily(body) {
   const c = PA.camp, store = c.storeName;
   const start = paTpDate(paMs(c.startAt)), end = paTpDate(Math.min(Date.now(), paMs(c.endAt)));
   const days = []; for (let d = start; d <= end; d = paAddDay(d, 1)) days.push(d);
-  const [ds, ts, sales] = await Promise.all([paQ('promo_daily').get(), paQ('promo_tickets').get(), paSales(store, paAddDay(start, -28), end)]);
-  const rep = {}; ds.docs.forEach((d) => { rep[d.data().date] = d.data(); });
+  const [ts, sales] = await Promise.all([paQ('promo_tickets').get(), paSales(store, paAddDay(start, -28), end)]);
   const reg = {}; ts.docs.forEach((d) => { const t = d.data(); const k = paTpDate(paMs(t.createdAt)); reg[k] = (reg[k] || 0) + 1; });
-  let cumCards = 0, cumReg = 0;
+  let total = 0;
   const rows = days.map((d) => {
-    const r = rep[d] || {}, s = sales[d] || {};
-    cumCards += r.cardsGiven || 0; cumReg += reg[d] || 0;
-    const warn = [];
-    if (r.pos200Count != null && r.instantSlipsUsed != null && r.instantSlipsUsed > r.pos200Count + Math.max(2, r.pos200Count * 0.1)) warn.push('籤用得比滿 $200 筆數多');
-    if (r.pos200Count != null && r.cardsGiven != null && r.cardsGiven < r.pos200Count) warn.push('發卡比滿 $200 筆數少');
-    if (r.pos200Count != null && r.cardsGiven != null && r.pos200Count > 0 && r.cardsGiven > r.pos200Count * 3) warn.push('發卡比筆數多很多');
-    if (cumReg > cumCards && Object.keys(rep).length) warn.push(`累計登錄 ${cumReg} 張 > 累計發卡 ${cumCards} 張`);
-    return `<tr class="${warn.length ? 'bad' : ''}" onclick="paDailyPick('${d}')" style="cursor:pointer"><td>${d.slice(5)}</td><td class="num">${s.sales != null ? Number(s.sales).toLocaleString() : '—'}</td><td class="num">${s.customers ?? '—'}</td>
-      <td class="num">${r.pos200Count ?? '—'}</td><td class="num">${r.cardsGiven ?? '—'}</td><td class="num">${r.instantSlipsUsed ?? '—'}</td><td class="num">${reg[d] || 0}</td><td>${warn.join('；')}</td></tr>`;
+    const s = sales[d] || {}; total += reg[d] || 0;
+    return `<tr><td>${d.slice(5)}</td><td class="num">${s.sales != null ? Number(s.sales).toLocaleString() : '—'}</td><td class="num">${s.customers ?? '—'}</td><td class="num">${reg[d] || 0}</td></tr>`;
   }).reverse().join('');
   body.innerHTML = `
-    <div class="card"><h3>輸入當天數字</h3>
-      <div class="row"><label>日期</label><input type="date" id="dDate" value="${end}" min="${start}" max="${end}" onchange="paDailyPick(this.value)"></div>
-      <div class="row"><label>單筆滿 $200 筆數</label><input type="number" inputmode="numeric" id="dPos" min="0"></div>
-      <div class="row"><label>發出摸彩券卡</label><input type="number" inputmode="numeric" id="dCards" min="0"></div>
-      <div class="row"><label>抽獎箱用掉的籤</label><input type="number" inputmode="numeric" id="dSlips" min="0"></div>
-      <div class="row"><button class="btn red" onclick="paDailySave()">儲存</button><span class="note">營業額、來客數直接用〔每日營業〕的數字</span></div></div>
-    <div class="card"><h3>每日對帳</h3><div class="note">紅底＝要查：籤用得比筆數多、發卡比筆數少、登錄張數超過發卡張數。點一列可以修改。</div>
-      <div style="overflow-x:auto"><table><tr><th>日期</th><th class="num">營業額</th><th class="num">來客</th><th class="num">滿$200</th><th class="num">發卡</th><th class="num">用籤</th><th class="num">登錄</th><th></th></tr>${rows}</table></div></div>
+    <div class="card"><h3>每日數字</h3><div class="note">營業額、來客數用〔每日營業〕的數字；登錄＝客人用 LINE 登錄的摸彩券張數，目前共 ${total} 張。</div>
+      <div style="overflow-x:auto"><table><tr><th>日期</th><th class="num">營業額</th><th class="num">來客</th><th class="num">登錄</th></tr>${rows}</table></div></div>
     <div class="card"><h3>成效（跟活動前 4 週比）</h3><div id="dEffect" class="note">計算中…</div></div>`;
-  PA._daily = rep;
-  paDailyPick(end);
-  paEffect(start, end, rep);
+  paEffect(start, end);
 }
 function paAddDay(d, n) { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
 async function paSales(store, from, to) {
   const s = await window.db.collection('stores').doc(store).collection('dailySales').where(firebase.firestore.FieldPath.documentId(), '>=', from).where(firebase.firestore.FieldPath.documentId(), '<=', to).get().catch(() => null);
   const out = {}; if (s) s.docs.forEach((d) => { out[d.id] = d.data(); }); return out;
 }
-function paDailyPick(d) {
-  document.getElementById('dDate').value = d;
-  const r = (PA._daily || {})[d] || {};
-  document.getElementById('dPos').value = r.pos200Count ?? '';
-  document.getElementById('dCards').value = r.cardsGiven ?? '';
-  document.getElementById('dSlips').value = r.instantSlipsUsed ?? '';
-}
-async function paDailySave() {
-  const d = document.getElementById('dDate').value;
-  const num = (id) => { const v = document.getElementById(id).value; return v === '' ? null : Number(v); };
-  const doc = { campaignId: PA.cid, storeName: PA.camp.storeName, date: d, pos200Count: num('dPos'), cardsGiven: num('dCards'), instantSlipsUsed: num('dSlips'),
-    enteredBy: firebase.auth().currentUser.uid, enteredByName: PA.user.empName || '', enteredAt: firebase.firestore.FieldValue.serverTimestamp() };
-  if ([doc.pos200Count, doc.cardsGiven, doc.instantSlipsUsed].some((v) => v != null && (!Number.isInteger(v) || v < 0 || v > 5000))) { paToast('請填 0 以上的整數'); return; }
-  try { await window.db.collection('promo_daily').doc(PA.cid + '_' + d).set(doc); paToast('✅ 已儲存'); paGo('daily'); }
-  catch (e) { paToast('❌ ' + paErr(e)); }
-}
-async function paEffect(start, end, rep) {
+async function paEffect(start, end) {
   const before0 = paAddDay(start, -28), before1 = paAddDay(start, -1);
   const stores = [PA.camp.storeName].concat(PA.camp.storeName === '聯鑫' ? [] : ['聯鑫']);   // 錦花沒有每日營業資料，對照組只放聯鑫
   const line = async (st) => {
@@ -358,11 +327,8 @@ async function paEffect(start, end, rep) {
       <td class="num">${pd(A, 'sales') != null ? pd(A, 'sales').toLocaleString() : '—'} → ${pd(B, 'sales') != null ? pd(B, 'sales').toLocaleString() : '—'}</td><td class="num">${pct(pd(A, 'sales'), pd(B, 'sales'))}</td></tr>`;
   };
   const rowsHtml = (await Promise.all(stores.map(line))).join('');
-  let pos = 0, cust = 0; const s = await paSales(PA.camp.storeName, start, end);
-  Object.entries(rep).forEach(([d, r]) => { if (r.pos200Count != null && s[d] && +s[d].customers > 0) { pos += r.pos200Count; cust += +s[d].customers; } });
   document.getElementById('dEffect').innerHTML = `<div style="overflow-x:auto"><table><tr><th>門市</th><th class="num">客單價</th><th class="num">變化</th><th class="num">每天來客</th><th class="num">變化</th><th class="num">每天營業額</th><th class="num">變化</th></tr>${rowsHtml}</table></div>
-    <div style="margin-top:6px;">滿 $200 筆數占來客：<b>${cust ? (pos / cust * 100).toFixed(1) + '%' : '—'}</b>（只算有填筆數的日子）</div>
-    <div>箭頭左邊＝活動前 4 週，右邊＝活動期間。年底本來就會變，${PA.camp.storeName}比聯鑫多變的部分才比較像活動的效果。</div>`;
+    <div style="margin-top:6px;">箭頭左邊＝活動前 4 週，右邊＝活動期間。年底本來就會變，${PA.camp.storeName}比聯鑫多變的部分才比較像活動的效果。</div>`;
 }
 
 // ===== 開獎 =====
