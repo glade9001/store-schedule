@@ -165,7 +165,7 @@ async function pmMine(note) {
   catch (e) { pmShow(pmCard('⚠️', '讀取失敗', pmEsc(pmErr(e)), '<button type="button" class="btn red" onclick="pmMine()">再試一次</button>')); return; }
   if (!r.campaign) { pmShow(pmCard('🎄', '目前沒有進行中的活動', '')); return; }
   PM.camp = r.campaign;
-  if (r.campaign.status === 'drawn') return pmRenderResult(r);
+  if (r.campaign.status === 'drawn' || r.campaign.purged) return pmRenderResult(r);
   var n = r.tickets.filter(function (t) { return t.valid; }).length;
   var chips = r.tickets.map(function (t) { return '<span class="' + (t.valid ? '' : 'off') + '">' + pmNo(t.ticketNo) + '</span>'; }).join('');
   var ended = Date.now() > r.campaign.endAt;
@@ -226,6 +226,7 @@ async function pmResult() {
   pmRenderResult(r);
 }
 function pmRenderResult(r) {
+  if (r.campaign && r.campaign.purged) { pmShow(pmCard('🎄', '活動已結束', '參加資料已依活動辦法刪除，謝謝參加')); return; }
   var c = r.campaign;
   if (c.status !== 'drawn') {
     pmShow(pmCard('🎄', pmEsc(c.drawDateText || '12/25') + ' 開獎', '目前共 ' + (r.totalTickets || 0) + ' 張摸彩券參加', '<div class="num">你有 <b>' + r.tickets.filter(function (t) { return t.valid; }).length + '</b> 張</div>' + pmGroupBtn()));

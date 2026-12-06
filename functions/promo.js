@@ -168,6 +168,7 @@ exports.promoMyStatus = onCall({ region: REGION }, async (request) => {
     campaign: {
       id: cid, name: camp.name || "", status: camp.status, endAt: ms(camp.endAt), claimDeadline: ms(camp.claimDeadline),
       drawDateText: camp.drawDateText || "", groupInviteUrl: camp.groupInviteUrl || "", storeName: STORE_NAME[camp.storeId] || "",
+      purged: !!camp.personalPurgedAt,
       // 摸彩獎公開名稱與數量（2026-12-05 使用者：活動首頁、活動辦法直接列出）
       prizes: (camp.prizePlan || []).map((p) => ({ name: p.name, count: p.count })),
     },
@@ -585,22 +586,36 @@ exports.promoWinnerPhones = onCall({ region: REGION }, async (request) => {
   return { phones: ws.filter((w) => phones[w.userId]).map((w) => ({ i: w.i, ticketNo: w.ticketNo, phone: phones[w.userId] })) };
 });
 
-// 每日清理呼叫：領獎期限後 30 天刪除電話（不列舉，避免被當成函式部署）
-// 期限照「活動現在的」領獎期限算，不用留電話當下記的 purgeAfter——之後延長或縮短期限都會跟著（Codex 12/6）；分批刪到刪完為止
-async function purgePromoPhones(fdb) {
-  const d = fdb || db(), now = Date.now();
-  let n = 0;
+// 每日清理呼叫：活動領獎期限後 30 天刪除個資（不列舉，避免被當成函式部署）。活動辦法第 7 條的承諾（2026-12-06 補實作）。
+// 期限照「活動現在的」領獎期限算（之後延長或縮短都會跟著；Codex 12/6）。
+// 刪：電話、參加者名單（promo_users）；去識別：摸彩券／卡片／得獎／立即獎紀錄拿掉 LINE 帳號與名稱、開獎對應表 pmap。
+// 保留：券號、張數、獎項、名單雜湊與種子（統計與驗證用，已對不到人）。做完在活動標 personalPurgedAt，之後不再重跑（電話除外，每天都清）。
+async function chunked(d, docs, fn) {
+  for (let k = 0; k < docs.length; k += 400) { const b = d.batch(); docs.slice(k, k + 400).forEach((x) => fn(b, x)); await b.commit(); }
+}
+async function purgePromoPersonal(fdb) {
+  const d = fdb || db(), now = Date.now(), DEL = FieldValue.delete();
+  const out = { phones: 0, campaigns: [] };
   for (const c of (await d.collection("promo_campaigns").get()).docs) {
     const dl = ms(c.data().claimDeadline);
     if (!dl || now < dl + 30 * 86400000) continue;
-    for (;;) {
-      const old = await d.collection("promo_phones").where("campaignId", "==", c.id).limit(400).get();
-      if (old.empty) break;
-      const b = d.batch(); old.forEach((x) => b.delete(x.ref)); await b.commit();
-      n += old.size;
-    }
+    const q = (coll) => d.collection(coll).where("campaignId", "==", c.id).get().then((s) => s.docs);
+    const phones = await q("promo_phones");
+    await chunked(d, phones, (b, x) => b.delete(x.ref));
+    out.phones += phones.length;
+    if (c.data().personalPurgedAt) continue;
+    const users = await q("promo_users");
+    await chunked(d, users, (b, x) => b.delete(x.ref));
+    await chunked(d, await q("promo_tickets"), (b, x) => b.update(x.ref, { userId: DEL }));
+    await chunked(d, await q("promo_cards"), (b, x) => b.update(x.ref, { usedBy: DEL }));
+    await chunked(d, await q("promo_wins"), (b, x) => b.update(x.ref, { userId: DEL, displayName: DEL, masked: DEL }));
+    await chunked(d, await q("promo_instant_draws"), (b, x) => b.update(x.ref, { userId: DEL, displayName: DEL }));
+    const dr = d.collection("promo_draws").doc(c.id);
+    if ((await dr.get()).exists) await dr.update({ pmap: DEL });
+    await c.ref.update({ personalPurgedAt: FieldValue.serverTimestamp() });
+    out.campaigns.push({ id: c.id, users: users.length });
   }
-  return n;
+  return out;
 }
 
 // ===== 群組「查中獎」（團購機器人 webhook 呼叫；不是雲端函式，所以不列舉，避免被當成函式部署）=====
@@ -632,7 +647,7 @@ async function buildAnnouncement(cid, camp, link) {
   const deadline = new Date(ms(camp.claimDeadline) + 8 * 3600000);
   const dl = `${deadline.getUTCFullYear()}/${deadline.getUTCMonth() + 1}/${deadline.getUTCDate()}`;
   const expired = Date.now() > ms(camp.claimDeadline);
-  const lines = ws.docs.map((x) => x.data()).sort((a, b) => a.i - b.i).map((w) => `${w.prizeName}｜券號 ${pad(w.ticketNo, 4)}｜${w.masked}`);
+  const lines = ws.docs.map((x) => x.data()).sort((a, b) => a.i - b.i).map((w) => `${w.prizeName}｜券號 ${pad(w.ticketNo, 4)}｜${w.masked || "（資料已刪除）"}`);
   return `【${STORE_NAME[camp.storeId] || ""}門市 ${camp.name || "聖誕歡樂抽"} 得獎名單】\n` +
     `本次共 ${d.totalTickets} 張摸彩券參加（名單雜湊值 ${String(d.listHash || "").slice(0, 8)}）\n` +
     `開獎種子：${d.seedText || ""}\n` +
@@ -641,4 +656,4 @@ async function buildAnnouncement(cid, camp, link) {
 }
 Object.defineProperty(module.exports, "promoGroupAnswer", { value: promoGroupAnswer, enumerable: false });
 Object.defineProperty(module.exports, "promoBuildAnnouncement", { value: buildAnnouncement, enumerable: false });
-Object.defineProperty(module.exports, "purgePromoPhones", { value: purgePromoPhones, enumerable: false });
+Object.defineProperty(module.exports, "purgePromoPersonal", { value: purgePromoPersonal, enumerable: false });

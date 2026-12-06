@@ -517,8 +517,8 @@ R.scheduledDailyCleanup = ( // 2026-12-04 排程合併：由 schedules.js 依時
       console.log("[gbPurge]", JSON.stringify({ campaigns: rep.campaigns.length, orders: rep.orders, pending: rep.pending, postMap: rep.postMap }));
     } catch (e) { console.error("[dailyCleanup] gbPurge", e); errors.push(e); }
     try { await notificationsCleanup(db); } catch (e) { console.error("[dailyCleanup] notifications", e); errors.push(e); }
-    // 聖誕歡樂抽中獎電話：領獎期限後 30 天刪除（2026-12-06）
-    try { const n = await require("./promo").purgePromoPhones(db); if (n) console.log("[promoPhonePurge]", n); } catch (e) { console.error("[dailyCleanup] promoPhones", e); errors.push(e); }
+    // 聖誕歡樂抽個資（電話、LINE 帳號與名稱）：領獎期限後 30 天刪除（2026-12-06）
+    try { const r = await require("./promo").purgePromoPersonal(db); if (r.phones || r.campaigns.length) console.log("[promoPurge]", JSON.stringify(r)); } catch (e) { console.error("[dailyCleanup] promoPurge", e); errors.push(e); }
     // 系統費用估算（2026-11-08）：寫 settings/costEstimate，設定頁給加盟主以上看；失敗不影響清理
     try { const c = await require("./cost-estimate").updateCostEstimate(); console.log("[costEstimate]", c.month, c.projected.twd, c.prevMonth, c.prev.twd); } catch (e) { console.error("[dailyCleanup] costEstimate", e); }
     if (errors.length) throw errors[0];
