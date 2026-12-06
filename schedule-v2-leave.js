@@ -150,6 +150,7 @@ async function revokeHolidayComp(empName, fullDate, holidayName) {
 // （與 salary.html effSalaryRole 同一旗標）
 function isPartTimeEmp(emp) { return lvIsPayPartTime(emp); } // 規則在 leave-rules.js
 
+const HOL_RESYNC_FROM_WEEK = '2026-W42'; // 國定假日補休發布時同步（34dee87）從這週起生效
 async function checkHolidayCompOnSave(empName, fullDate, prevShift, newShift, emp) {
   // 工讀生不處理補休（加盟主照發：使用者 2026-10-15 確認）
   if(!emp || isPartTimeEmp(emp)) return;
@@ -159,6 +160,13 @@ async function checkHolidayCompOnSave(empName, fullDate, prevShift, newShift, em
   // 發布前不發也不撤（使用者 2026-10-15）：發布當下由後端依班表一次對齊（functions syncHolidayCompForWeek）；發布後改班才逐格詢問
   const wkOf = shiftWeekStr(fullDate), pdh = weekPublishData[wkOf] || {};
   if(!(pdh.published || isAutoPublished(wkOf))) return;
+  // 2026-12-06：10/15 之後發布的週（後端 holidayCompSync 同步過），發布後改班由後端自動重新對齊（functions resyncHolidayCompOnEdit），
+  // 不再逐格詢問——按錯一次就對不上（美德國慶日 3 位正職有上班、補休卻被撤銷）。更早的週維持詢問（使用者 10/15：已過週次不補發）。
+  if(wkOf >= HOL_RESYNC_FROM_WEEK) {
+    const wasW = prevShift && !['排休','指休','特休','補休'].includes(prevShift), isW = newShift && !['排休','指休','特休','補休'].includes(newShift);
+    if(wasW !== isW) showToast(`🎌 ${fullDate} ${holidayName}：補休會依班表自動${isW ? '發放' : '收回'}`);
+    return;
+  }
 
   const wasWorking = prevShift && prevShift !== '排休' && prevShift !== '指休' && prevShift !== '特休' && prevShift !== '補休';
   const isWorking  = newShift  && newShift  !== '排休' && newShift  !== '指休' && newShift  !== '特休' && newShift  !== '補休';

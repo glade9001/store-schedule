@@ -1,0 +1,79 @@
+// 國定假日補休：發布時對齊＋發布後改班自動重新對齊（2026-12-06）
+//   cd functions && JAVA_HOME=/opt/homebrew/opt/openjdk@21 firebase emulators:exec --only functions,firestore --project demo-promo "node test/holiday-resync.test.js"
+const assert = require("assert");
+const { initializeApp } = require("firebase-admin/app");
+const { getFirestore } = require("firebase-admin/firestore");
+initializeApp({ projectId: "demo-promo" });
+const db = getFirestore();
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const W = "2026-W52", D = "2026-12-25"; // 12/25 是週五
+async function net(name) {
+  const s = await db.doc(`employees/${name}/leaveLog/2026-12`).get();
+  let v = 0; ((s.exists && s.data().records) || []).forEach((r) => { if (r.date === D && /國定假日/.test(r.note || "")) v += (r.type === "comp_earn" ? 1 : r.type === "comp_cancel" ? -1 : 0) * (+r.days || 1); });
+  return v;
+}
+async function waitFor(fn, want, label) {
+  for (let i = 0; i < 40; i++) { const got = await fn(); if (JSON.stringify(got) === JSON.stringify(want)) return; await sleep(500); }
+  assert.deepStrictEqual(await fn(), want, label);
+}
+const all = async () => ({ A: await net("A"), B: await net("B"), C: await net("C") });
+const rec = (name, shift, extra) => ({ week: W, day: "週五", name, shift, location: "本店", ...extra });
+(async () => {
+  await db.doc("settings/globalConfig").set({ stores: ["美德", "聯鑫"] });
+  await db.doc("settings/holidays/years/2026").set({ dates: { [D]: "行憲紀念日" } });
+  await db.doc("stores/美德/employees/A").set({ role: "正職", status: "在職" });
+  await db.doc("stores/美德/employees/B").set({ role: "正職", status: "在職" });
+  await db.doc("stores/美德/employees/C").set({ role: "工讀", status: "在職" });
+  const wk = db.doc(`stores/美德/weeks/${W}`);
+  await wk.set({ records: [rec("A", "7-15"), rec("B", "排休"), rec("C", "7-15")] });
+  await sleep(1500);
+  assert.deepStrictEqual(await all(), { A: 0, B: 0, C: 0 }, "發布前不發");
+  await wk.set({ published: true, publishedBy: "店長" }, { merge: true });
+  await waitFor(all, { A: 1, B: 0, C: 0 }, "發布時：A 有上班發 1、B 排休 0、工讀 C 不發");
+  console.log("✓ 發布時依班表發放");
+  await wk.set({ records: [rec("A", ""), rec("B", "排休"), rec("C", "7-15")] }, { merge: true });
+  await waitFor(all, { A: 0, B: 0, C: 0 }, "清掉 A 的班 → 收回");
+  console.log("✓ 發布後清掉班 → 自動收回");
+  await wk.set({ records: [rec("A", "7-15"), rec("B", "排休"), rec("C", "7-15")] }, { merge: true });
+  await waitFor(all, { A: 1, B: 0, C: 0 }, "A 的班填回來 → 再發（國慶日漏掉的情況）");
+  console.log("✓ 班填回來 → 自動再發（國慶日那種情況不會再漏）");
+  await db.doc(`stores/聯鑫/weeks/${W}`).set({ records: [{ week: W, day: "週五", name: "🆘待補1", shift: "15-23", supportEmp: "美德-B", approvalStatus: "approved" }] });
+  await waitFor(all, { A: 1, B: 1, C: 0 }, "B 去聯鑫支援 → 發");
+  console.log("✓ 去別店支援也算上班");
+  const n0 = ((await db.doc(`employees/A/leaveLog/2026-12`).get()).data().records || []).length;
+  await wk.set({ publishedBy: "加盟主" }, { merge: true });
+  await sleep(4000);
+  assert.strictEqual(((await db.doc(`employees/A/leaveLog/2026-12`).get()).data().records || []).length, n0, "班表沒變不該多寫紀錄");
+  assert.deepStrictEqual(await all(), { A: 1, B: 1, C: 0 });
+  console.log("✓ 班表內容沒變不做事");
+  // 連續快速改班（自動存檔每格都會觸發）：清→填→清→填→填，交易保證淨額只會是 0 或 1，不會重複發放
+  for (const sh of ["", "7-15", "", "8-16", "7-15"]) await wk.set({ records: [rec("A", sh), rec("B", "排休"), rec("C", "7-15")] }, { merge: true });
+  await sleep(6000);
+  assert.deepStrictEqual(await all(), { A: 1, B: 1, C: 0 }, "連續改班後 A 仍是 1");
+  const aRecs = ((await db.doc(`employees/A/leaveLog/2026-12`).get()).data().records || []);
+  let run = 0, min = 0, max = 0; aRecs.forEach((r) => { run += r.type === "comp_earn" ? 1 : -1; min = Math.min(min, run); max = Math.max(max, run); });
+  assert.ok(min >= 0 && max <= 1, `過程中淨額超出 0～1（${min}～${max}）`);
+  console.log("✓ 連續快速改班 5 次，淨額始終在 0～1");
+  // 發布時同步失敗（沒有 holidayCompSync）、之後改班 → 補做第一次同步
+  await db.doc("stores/美德/employees/E").set({ role: "正職", status: "在職" });
+  await db.doc(`holidayCompSync/美德__${W}`).delete();
+  await wk.set({ records: [rec("A", "7-15"), rec("B", "排休"), rec("C", "7-15"), rec("E", "15-23")] }, { merge: true });
+  await waitFor(async () => net("E"), 1, "沒同步紀錄但已發布 → 改班時補做");
+  assert.ok((await db.doc(`holidayCompSync/美德__${W}`).get()).exists, "補做後要有同步紀錄");
+  console.log("✓ 發布時同步失敗，改班時會補做");
+  const sync = (await db.doc(`holidayCompSync/美德__${W}`).get()).data();
+  assert.ok(sync.granted.some((g) => g.name === "E"), "補做的同步紀錄要有 E");
+  // 10/15 之前發布的週（沒有 holidayCompSync）改班不動
+  await db.doc("settings/holidays/years/2026").set({ dates: { [D]: "行憲紀念日", "2026-10-10": "國慶日" } });
+  const old = db.doc("stores/美德/weeks/2026-W41");
+  await old.set({ published: true, records: [{ week: "2026-W41", day: "週六", name: "A", shift: "7-15" }] });
+  await sleep(500);
+  await db.doc("holidayCompSync/美德__2026-W41").delete();   // 假裝是舊週（剛剛發布那下會同步，刪掉當作沒同步過）
+  await db.doc("employees/A/leaveLog/2026-10").delete();
+  await old.set({ records: [{ week: "2026-W41", day: "週六", name: "A", shift: "15-23" }] }, { merge: true });
+  await sleep(4000);
+  assert.ok(!(await db.doc("employees/A/leaveLog/2026-10").get()).exists, "舊週改班不該自動補發");
+  console.log("✓ 10/15 前的舊週不會被自動補發（照使用者決定）");
+  console.log("✅ 國定假日補休自動對齊全部通過");
+  process.exit(0);
+})().catch((e) => { console.error("❌", e.message); process.exit(1); });

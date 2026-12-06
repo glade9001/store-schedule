@@ -557,8 +557,10 @@ async function pushSchedulePublished(db, store, weekStr, records, vapid) {
 // 原本是排班時每改一格就跳「是否發放」：草稿階段來回改，發放→撤銷→再發放時被「已發放過」擋掉
 // （只看有沒有 comp_earn、沒扣 comp_cancel），2026 年有 16 班正職國定假日上班、補休淨額卻是 0。
 // 改成：發布前不發；發布當下（手動發布 onSchedulePublishedPush／週五 18:00 自動發布 scheduledAutoPublishPush）
-// 依班表把每位正職每個國定假日的補休淨額對齊成「有上班＝1、沒上班＝0」。發布後再改班，前端照舊逐格詢問。
-// holidayCompSync/{店}__{週}：同步過的週自動發布時不再重跑（以免蓋掉發布後店長逐格的決定）。
+// 依班表把每位正職每個國定假日的補休淨額對齊成「有上班＝1、沒上班＝0」。
+// 2026-12-06 起：同步過的週（holidayCompSync 有文件）發布後再改班，後端也自動重新對齊（resyncHolidayCompOnEdit），
+// 不再靠前端逐格詢問——美德國慶日 3 位正職有上班、補休卻被撤銷（清格→撤銷→填回沒發），按錯一次就沒人發現。
+// 10/15 之前發布的週沒有 holidayCompSync，不會被重新對齊（使用者 10/15 決定已過週次不補發）。
 // 補休的真相＝leaveLog 的 comp_earn − comp_cancel（comp-avail.js、leave-page 都這樣算）；每筆帶 ts，避免 arrayUnion 吃掉相同紀錄。
 const HOL_OFF = ["排休", "指休", "特休", "補休", "清空", ""];
 function weekMonStrOf(wStr) {
@@ -567,7 +569,7 @@ function weekMonStrOf(wStr) {
   d.setUTCDate(d.getUTCDate() + (w - 1) * 7);
   return d.toISOString().slice(0, 10);
 }
-async function syncHolidayCompForWeek(db, store, weekStr, by, dryRun) {
+async function syncHolidayCompForWeek(db, store, weekStr, by, dryRun, opts) {
   const mon = weekMonStrOf(weekStr), dates = WEEK_DAYS.map((_, i) => addDaysStr(mon, i));
   const years = [...new Set(dates.map((d) => d.slice(0, 4)))], hol = {};
   for (const y of years) {
@@ -601,22 +603,36 @@ async function syncHolidayCompForWeek(db, store, weekStr, by, dryRun) {
       const isWorking = working.has(`${name}|${h.day}`);
       const ym = h.d.slice(0, 7), yr = h.d.slice(0, 4);
       const empRef = db.collection("employees").doc(name), logRef = empRef.collection("leaveLog").doc(ym);
-      const logSnap = await logRef.get().catch(() => null);
-      let net = 0;
-      ((logSnap && logSnap.exists && logSnap.data().records) || []).forEach((x) => {
-        if (!x || x.date !== h.d || !(x.source === "holiday" || String(x.note || "").includes("國定假日"))) return;
-        const n = parseFloat(x.days) || 1;
-        if (x.type === "comp_earn") net += n; else if (x.type === "comp_cancel") net -= n;
-      });
+      const netOf = (snap) => {
+        let net = 0;
+        ((snap && snap.exists && snap.data().records) || []).forEach((x) => {
+          if (!x || x.date !== h.d || !(x.source === "holiday" || String(x.note || "").includes("國定假日"))) return;
+          const n = parseFloat(x.days) || 1;
+          if (x.type === "comp_earn") net += n; else if (x.type === "comp_cancel") net -= n;
+        });
+        return net;
+      };
       const target = isWorking ? 1 : 0;
-      if (net === target || (net > 1 && isWorking)) continue;
-      const diff = target - net; // +1 發放、−1 撤銷（net 異常時一次補齊到 target）
-      const type = diff > 0 ? "comp_earn" : "comp_cancel";
-      const rec = { date: h.d, type, days: Math.abs(diff), source: "holiday", savedBy: by, ts: Date.now(),
-        note: `${h.d} ${h.name} 國定假日補休${diff > 0 ? "" : "撤銷"}（班表發布時依班表${diff > 0 ? "發放" : "撤銷"}）` };
+      // 讀淨額→寫差額放在同一個交易：連續改班觸發的多次對齊同時跑時，Firestore 會讓後到的重讀重算，不會重複發放／收回（Codex 12/6 審查）
+      const plan = (net) => {
+        if (net === target || (net > 1 && isWorking)) return null;
+        const diff = target - net; // +1 發放、−1 撤銷（net 異常時一次補齊到 target）
+        return { diff, rec: { date: h.d, type: diff > 0 ? "comp_earn" : "comp_cancel", days: Math.abs(diff), source: "holiday", savedBy: by, ts: Date.now(),
+          note: `${h.d} ${h.name} 國定假日補休${diff > 0 ? "" : "撤銷"}（班表${opts && opts.resync ? "修改" : "發布"}時依班表${diff > 0 ? "發放" : "撤銷"}）` } };
+      };
+      let done;
+      if (dryRun) done = plan(netOf(await logRef.get().catch(() => null)));
+      else {
+        done = await db.runTransaction(async (t) => {
+          const p = plan(netOf(await t.get(logRef)));
+          if (p) t.set(logRef, { records: FieldValue.arrayUnion(p.rec) }, { merge: true });
+          return p;
+        });
+      }
+      if (!done) continue;
+      const diff = done.diff;
       (diff > 0 ? out.granted : out.revoked).push({ name, date: h.d, holiday: h.name, shift: r ? r.shift : "" });
       if (dryRun) continue;
-      await logRef.set({ records: FieldValue.arrayUnion(rec) }, { merge: true });
       // 舊統計欄（會漂、計算不讀，只為跟前端逐格發放一致）
       const inc = FieldValue.increment(diff);
       await empRef.collection("comp").doc(yr).set({ earned: inc }, { merge: true }).catch(() => {});
@@ -624,9 +640,40 @@ async function syncHolidayCompForWeek(db, store, weekStr, by, dryRun) {
     }
   }
   if (dryRun) return out;
-  await db.collection("holidayCompSync").doc(`${store}__${weekStr}`).set({ store, weekStr, at: now, by, ...out });
+  const syncRef = db.collection("holidayCompSync").doc(`${store}__${weekStr}`);
+  if (opts && opts.resync) {   // 發布後改班重新對齊：保留第一次發布的紀錄，有變動才追加
+    if (out.granted.length || out.revoked.length) await syncRef.set({ resyncs: FieldValue.arrayUnion({ at: now, by, ...out }) }, { merge: true });
+  } else await syncRef.set({ store, weekStr, at: now, by, ...out });
   if (out.granted.length || out.revoked.length) console.log("[holidayCompSync]", store, weekStr, JSON.stringify(out));
   return out;
+}
+
+// 發布後改班 → 國定假日補休自動重新對齊（2026-12-06）。只處理「已同步過」的週；改到的人可能是別店支援，所以三店都重對。
+// 班表內容沒變（只改了發布旗標、備註以外的欄位）或這週沒有國定假日就不做事。
+const HOL_RESYNC_FROM_WEEK = "2026-W42"; // 發布時同步（10/15 34dee87）從這週起；同 schedule-v2-leave.js
+function holRecKey(r) { return r ? [r.name, r.day, String(r.shift || "").trim(), r.supportEmp || "", r.approvalStatus || ""].join("|") : ""; }
+async function resyncHolidayCompOnEdit(db, weekStr, before, after, by) {
+  const a = (after.records || []).map(holRecKey).sort().join("\n"), b = (before.records || []).map(holRecKey).sort().join("\n");
+  if (a === b) return;
+  const mon = weekMonStrOf(weekStr), dates = WEEK_DAYS.map((_, i) => addDaysStr(mon, i)), hol = {};
+  for (const y of [...new Set(dates.map((d) => d.slice(0, 4)))]) {
+    const hs = await db.collection("settings").doc("holidays").collection("years").doc(y).get().catch(() => null);
+    Object.assign(hol, (hs && hs.exists && hs.data().dates) || {});
+  }
+  if (!dates.some((d) => hol[d])) return;
+  for (const st of (await getAllStores(db)).filter((x) => x !== "人力支援")) {
+    // 同步過、或已手動發布的週才對齊（發布時同步失敗也能在改班時補上；Codex 12/6）。發布前的草稿不動。
+    // 10/15 前發布的舊週只靠 published 也會進來 → 用 HOL_RESYNC_FROM_WEEK 擋（使用者 10/15：已過週次不補發）
+    if (weekStr < HOL_RESYNC_FROM_WEEK) continue;
+    const synced = await db.collection("holidayCompSync").doc(`${st}__${weekStr}`).get().catch(() => null);
+    if (!synced || !synced.exists) {
+      const sw = await db.collection("stores").doc(st).collection("weeks").doc(weekStr).get().catch(() => null);
+      if (!(sw && sw.exists && sw.data().published === true)) continue;
+      await syncHolidayCompForWeek(db, st, weekStr, by ? `班表修改（${by}）` : "班表修改");   // 第一次：寫完整同步紀錄
+      continue;
+    }
+    await syncHolidayCompForWeek(db, st, weekStr, by ? `班表修改（${by}）` : "班表修改", false, { resync: true });
+  }
 }
 
 exports.onSchedulePublishedPush = onDocumentWritten(
@@ -634,7 +681,11 @@ exports.onSchedulePublishedPush = onDocumentWritten(
   async (event) => {
     const before = event.data.before.exists ? event.data.before.data() : {};
     const after = event.data.after.exists ? event.data.after.data() : {};
-    if (before.published === true || after.published !== true) return; // 只在「剛發布」
+    if (before.published === true || after.published !== true) { // 不是「剛發布」
+      await resyncHolidayCompOnEdit(getFirestore(), event.params.weekStr, before, after, after.updatedBy || after.publishedBy || "")
+        .catch((e) => console.error("[holidayCompResync]", event.params.store, event.params.weekStr, e));
+      return;
+    }
     const db = getFirestore();
     // 國定假日補休依班表同步（維護中也要做：這是員工權益，不是通知）；失敗不擋推播，週五自動發布時會補做
     await syncHolidayCompForWeek(db, fixStoreName(event.params.store), event.params.weekStr, after.publishedBy ? `班表發布（${after.publishedBy}）` : "班表發布")

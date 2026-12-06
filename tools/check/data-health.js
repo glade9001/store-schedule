@@ -41,7 +41,9 @@ async function leaveStats() {
   drift.length ? bad('特休／補休統計欄', `${drift.length} 人和帳本不一致（後端觸發器應該要自動校正）：${drift.join('、')}`) : ok('特休／補休統計欄', emps.size + ' 人一致');
 }
 
-// 國定假日補休：已同步過的週（holidayCompSync），正職那天有上班就要有補休（發放−撤銷 > 0）
+// 國定假日補休：已同步過的週（holidayCompSync），用「目前的班表」重算每位正職該有幾天，跟帳本淨額比（2026-12-06 加強）。
+// 規則同後端 syncHolidayCompForWeek：看三店班表（含 approved 的跨店支援）、工讀不發、有上班＝1／沒上班＝0。
+// 原本只檢查「同步時發的後來有沒有被撤銷」，抓不到「發布後改班、補休沒跟著調」（美德國慶日就是這樣漏掉的）。
 async function holidayComp() {
   const synced = await list('holidayCompSync');
   if (!synced.length) { ok('國定假日補休', '還沒有同步過的週'); return; }
@@ -50,13 +52,38 @@ async function holidayComp() {
     (d.data.records || []).forEach(r => { if (!(r.source === 'holiday' || String(r.note || '').includes('國定假日'))) return;
       const k = p[1] + '|' + r.date, n = parseFloat(r.days) || 1;
       net[k] = (net[k] || 0) + (r.type === 'comp_earn' ? n : r.type === 'comp_cancel' ? -n : 0); }); });
+  const holCache = {}, holOf = async y => holCache[y] || (holCache[y] = (((await getDoc(`settings/holidays/years/${y}`)) || {}).data || {}).dates || {});
+  const HOFF = ['排休', '指休', '特休', '補休', '清空', ''];
+  // 跨店支援要看所有門市（同後端 getAllStores，讀系統設定；Codex 12/6）
+  const allStores = ((((await getDoc('settings/globalConfig')) || {}).data || {}).stores || STORES).filter(x => x && x !== '人力支援');
   const miss = [];
   for (const s of synced) {
     const { store, weekStr } = s.data;
-    const g = []; (s.data.granted || []).forEach(x => g.push(x));
-    for (const x of g) if (!((net[x.name + '|' + x.date] || 0) > 0)) miss.push(`${store} ${x.date} ${tag(x.name)}`);
+    const [y, w] = weekStr.split('-W').map(Number);
+    const jan4 = new Date(Date.UTC(y, 0, 4)), mon = new Date(jan4); mon.setUTCDate(jan4.getUTCDate() - ((jan4.getUTCDay() + 6) % 7) + (w - 1) * 7);
+    const dates = WD.map((_, i) => { const d = new Date(mon); d.setUTCDate(mon.getUTCDate() + i); return d.toISOString().slice(0, 10); });
+    const hol = Object.assign({}, ...(await Promise.all([...new Set(dates.map(d => d.slice(0, 4)))].map(holOf))));
+    const holDays = dates.map((d, i) => ({ d, day: WD[i] })).filter(x => hol[x.d]);
+    if (!holDays.length) continue;
+    const working = new Set();
+    for (const st of allStores) {
+      const wk = await getDoc(`stores/${st}/weeks/${weekStr}`);
+      ((wk && wk.data && wk.data.records) || []).forEach(r => {
+        if (!r || HOFF.includes(String(r.shift || '').trim())) return;
+        if (r.name && !String(r.name).startsWith('🆘')) working.add(r.name + '|' + r.day);
+        if (r.approvalStatus === 'approved' && typeof r.supportEmp === 'string' && r.supportEmp.includes('-')) working.add(r.supportEmp.slice(r.supportEmp.indexOf('-') + 1) + '|' + r.day);
+      });
+    }
+    for (const e of await list(`stores/${store}/employees`)) {
+      const d = e.data, name = e.id;
+      if (d.payAsPartTime || String(d.role || '').includes('工讀')) continue;
+      for (const h of holDays) {
+        const want = working.has(name + '|' + h.day) ? 1 : 0, have = net[name + '|' + h.d] || 0;
+        if (have !== want && !(want === 1 && have > 1)) miss.push(`${store} ${h.d} ${tag(name)} 班表${want ? '有上班' : '沒上班'}、補休 ${have} 天`);
+      }
+    }
   }
-  miss.length ? bad('國定假日補休', '同步時發了、現在淨額卻 ≤0（之後被撤銷？）：' + miss.join('、')) : ok('國定假日補休', synced.length + ' 週已同步');
+  miss.length ? bad('國定假日補休', '班表和補休對不上：' + miss.join('、')) : ok('國定假日補休', synced.length + ' 週與班表一致');
 }
 
 // 提醒類：正職週年後還沒建特休批次（首頁會持續提醒店長）
