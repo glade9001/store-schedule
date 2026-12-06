@@ -58,7 +58,8 @@ function phRenderPrizes(list) {
   if (!box || !list || !list.length) return;
   var total = list.reduce(function (t, p) { return t + (+p.count || 0); }, 0);
   box.innerHTML = '<div class="title" style="font-size:18px;margin-bottom:6px;">🎁 摸彩獎項（共 ' + total + ' 份）</div>' +
-    list.map(function (p) { return '<div class="ph-prize"><span>' + pmEsc(p.name) + '</span><b>' + (+p.count || 0) + ' 份</b></div>'; }).join('');
+    (pmPrizeCompact(list) ? '<div class="ph-prize"><span>' + pmEsc(list[0].name) + '～' + pmEsc(list[list.length - 1].name) + '</span><b>各 1 份</b></div><div class="sub" style="text-align:left;margin-top:4px;">12/25 依序抽出每個號碼的得主，到店拿對應號碼的禮物</div>'
+      : list.map(function (p) { return '<div class="ph-prize"><span>' + pmEsc(p.name) + '</span><b>' + (+p.count || 0) + ' 份</b></div>'; }).join(''));
   box.style.display = '';
 }
 

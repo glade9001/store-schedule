@@ -19,6 +19,12 @@ function pmErr(e) {
 }
 function pmDate(ms) { var d = new Date(ms + 8 * 3600000); return d.getUTCFullYear() + '/' + (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); }
 function pmNo(n) { return String(n).padStart(4, '0'); }
+// 獎項清單文字：很多項且都是 1 份（例：1 號～30 號）就縮成一行範圍，避免列 30 行（2026-12-06）
+function pmPrizeCompact(pz) { return pz.length > 6 && pz.every(function (p) { return +p.count === 1; }); }
+function pmPrizeText(pz) {
+  if (pmPrizeCompact(pz)) return pmEsc(pz[0].name) + '～' + pmEsc(pz[pz.length - 1].name) + '，各 1 份';
+  return pz.map(function (p) { return pmEsc(p.name) + ' ' + (+p.count || 0) + ' 份'; }).join('、');
+}
 function pmShow(html) { document.getElementById('app').innerHTML = html + pmRules(); window.scrollTo(0, 0); }
 // 活動資料晚到時（活動首頁先畫面後讀狀態）重畫活動辦法，讓獎項清單補上
 function pmRefreshRules() { var d = document.querySelector('#app details.rules'); if (d) { var open = d.open; d.outerHTML = pmRules(); if (open) document.querySelector('#app details.rules').open = true; } }
@@ -26,7 +32,7 @@ function pmRefreshRules() { var d = document.querySelector('#app details.rules')
 function pmRules() {
   var dl = PM.camp && PM.camp.claimDeadline ? pmDate(PM.camp.claimDeadline) : '2027/1/8';
   var pz = PM.camp && PM.camp.prizes && PM.camp.prizes.length ? PM.camp.prizes : null;
-  var pzText = pz ? '摸彩獎共 ' + pz.reduce(function (t, p) { return t + (+p.count || 0); }, 0) + ' 份：' + pz.map(function (p) { return pmEsc(p.name) + ' ' + (+p.count || 0) + ' 份'; }).join('、') : '摸彩獎 30 份以上';
+  var pzText = pz ? '摸彩獎共 ' + pz.reduce(function (t, p) { return t + (+p.count || 0); }, 0) + ' 份：' + pmPrizeText(pz) : '摸彩獎 30 份以上';
   return '<details class="rules"><summary>📜 活動辦法</summary><ol>' +
     '<li>美德門市單筆消費滿 $200（不含代收、菸、儲值）可在櫃台現場抽立即獎 1 次，並且每滿 $200 送 1 張摸彩券卡</li>' +
     '<li>立即獎當場領取，送完為止，送完後仍可參加摸彩</li>' +

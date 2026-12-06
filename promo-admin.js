@@ -122,7 +122,7 @@ async function paSettings(body) {
       <div class="note">時間一律是台灣時間。LIFF ID 在 LINE Developers → 團購的 LINE Login channel → LIFF 分頁新增後複製。</div>
     </div>
     <div class="card"><h3>摸彩獎計畫（大獎在前，至少 30 份）</h3>
-      <div class="note">鎖定名單前都可以增減、改名；對外只說「30 份以上」，獎項名稱開獎公告時才會出現。</div>
+      <div class="note">鎖定名單前都可以增減、改名；客人頁會直接列出獎項名稱與數量（名稱都是「N 號」各 1 份時，顯示成「1 號～30 號」）。</div>
       <table id="pPlan"><tr><th>獎項名稱</th><th class="num">數量</th><th></th></tr>
         ${plan.map((p, k) => paPlanRow(p, k, false)).join('')}</table>
       <div class="row"><button class="btn small" onclick="paAddPlanRow()" ${locked ? 'disabled' : ''}>＋ 加一項</button><span class="note" id="pPlanTotal"></span></div>

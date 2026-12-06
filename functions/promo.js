@@ -166,7 +166,7 @@ exports.promoMyStatus = onCall({ region: REGION }, async (request) => {
 
 // ===== 管理：活動設定 =====
 function cleanPlan(plan) {
-  if (!Array.isArray(plan) || !plan.length || plan.length > 20) throw new HttpsError("invalid-argument", "摸彩獎計畫不正確");
+  if (!Array.isArray(plan) || !plan.length || plan.length > 60) throw new HttpsError("invalid-argument", "摸彩獎計畫不正確");
   return plan.map((p, k) => {
     const name = String((p && p.name) || "").trim().slice(0, 40);
     const count = Number(p && p.count);
