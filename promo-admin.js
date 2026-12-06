@@ -368,7 +368,7 @@ async function paDraw(body) {
       <div class="row"><button class="btn small" onclick="paCopy('tAnn')">複製公告</button><button class="btn small" onclick="paVerify()">重算驗證</button></div>
       <div class="note">貼到群組後，照下表的 LINE 名稱手動 @ 在群組裡的得獎者。群組有人打「查中獎」，機器人也會回這份名單。</div>
       <div class="row"><button class="btn small" onclick="paWinnerPhones()">📞 顯示中獎者電話</button><span class="note">只顯示自願留電話的中獎者，用來打電話通知領獎；請勿另外抄寫或外傳。</span></div>
-      <table><tr><th>獎項</th><th class="num">券號</th><th>LINE 名稱（只有後台看得到）</th><th>公告名稱</th><th>電話</th></tr>${ws.map((w) => `<tr><td>${paEsc(w.prizeName)}</td><td class="num">${paNo(w.ticketNo)}</td><td><b>${paEsc(w.displayName)}</b></td><td>${paEsc(w.masked)}</td><td class="pa-phone" data-i="${w.i}"></td></tr>`).join('')}</table></div>
+      <table><tr><th>獎項</th><th class="num">券號</th><th>LINE 名稱（只有後台看得到）</th><th>公告名稱</th><th>電話</th></tr>${ws.map((w) => `<tr><td>${paEsc(w.prizeName)}</td><td class="num">${paNo(w.ticketNo)}</td><td><b>${paEsc(w.displayName || '（已刪除）')}</b></td><td>${paEsc(w.masked || '（已刪除）')}</td><td class="pa-phone" data-i="${w.i}"></td></tr>`).join('')}</table></div>
     <div class="card"><h3>5. 列印</h3><div class="row">
       <button class="btn" onclick="paPrint(false)">店內公告名單（遮罩）</button>
       <button class="btn" onclick="paPrint(true)">店員核對名冊（完整名稱＋打勾欄）</button>
@@ -384,7 +384,7 @@ async function paDraw(body) {
 function paAnnouncement(c, dr, ws) {
   const link = PA.settings.liffId ? `\n查詢是否中獎：https://liff.line.me/${PA.settings.liffId}?p=result` : '';
   return `【${c.storeName}門市 ${c.name} 摸彩獎得獎名單】\n本次共 ${dr.totalTickets} 張摸彩券參加（名單雜湊值 ${dr.listHash.slice(0, 8)}）\n開獎種子：${dr.seedText}\n` +
-    ws.map((w) => `${w.prizeName}｜券號 ${paNo(w.ticketNo)}｜${w.masked}`).join('\n') +
+    ws.map((w) => `${w.prizeName}｜券號 ${paNo(w.ticketNo)}｜${w.masked || '（已刪除）'}`).join('\n') +
     `\n請於 ${paShortDate(paMs(c.claimDeadline))} 前到${c.storeName}門市報 LINE 名稱領獎${link}`;
 }
 async function paLock() {
@@ -429,8 +429,8 @@ function paPrint(staff) {
   const c = PA.camp, ws = PA._wins;
   const w = window.open('', '_blank');
   const rows = ws.map((x) => staff
-    ? `<tr><td>${paEsc(x.prizeName)}</td><td>${paNo(x.ticketNo)}</td><td>${paEsc(x.displayName)}</td><td style="width:22mm"></td><td style="width:30mm"></td></tr>`
-    : `<tr><td>${paEsc(x.prizeName)}</td><td>${paNo(x.ticketNo)}</td><td>${paEsc(x.masked)}</td></tr>`).join('');
+    ? `<tr><td>${paEsc(x.prizeName)}</td><td>${paNo(x.ticketNo)}</td><td>${paEsc(x.displayName || '（已刪除）')}</td><td style="width:22mm"></td><td style="width:30mm"></td></tr>`
+    : `<tr><td>${paEsc(x.prizeName)}</td><td>${paNo(x.ticketNo)}</td><td>${paEsc(x.masked || '（已刪除）')}</td></tr>`).join('');
   w.document.write(`<!doctype html><html lang="zh-TW"><head><meta charset="utf-8"><title>${staff ? '店員核對名冊' : '得獎名單'}</title><style>
     @page{size:A4 portrait;margin:14mm;}body{font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;color:#000;}
     h1{font-size:${staff ? 20 : 30}px;text-align:center;margin:0 0 6px;}p{text-align:center;font-size:${staff ? 13 : 18}px;margin:4px 0 12px;}
@@ -462,7 +462,7 @@ async function paWinnerPhones() {
   paToast(`${(r.phones || []).length} 位中獎者有留電話`);
 }
 function paCsv() {
-  const lines = [['獎項', '券號', 'LINE名稱', '公告名稱']].concat(PA._wins.map((w) => [w.prizeName, paNo(w.ticketNo), w.displayName, w.masked]));
+  const lines = [['獎項', '券號', 'LINE名稱', '公告名稱']].concat(PA._wins.map((w) => [w.prizeName, paNo(w.ticketNo), w.displayName || '（已刪除）', w.masked || '（已刪除）']));
   const csv = '﻿' + lines.map((r) => r.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `${PA.cid}-得獎名單.csv`; a.click();
 }

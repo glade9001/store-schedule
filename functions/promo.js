@@ -596,14 +596,20 @@ async function chunked(d, docs, fn) {
 async function purgePromoPersonal(fdb) {
   const d = fdb || db(), now = Date.now(), DEL = FieldValue.delete();
   const out = { phones: 0, campaigns: [] };
+  // 期限：領獎期限；沒填就用登錄截止（Codex 12/6：缺值會永遠不清）；兩個都沒有才跳過並記錄
+  const dueOf = (x) => { const t = ms(x.claimDeadline) || ms(x.endAt); return t ? t + 30 * 86400000 : 0; };
   for (const c of (await d.collection("promo_campaigns").get()).docs) {
-    const dl = ms(c.data().claimDeadline);
-    if (!dl || now < dl + 30 * 86400000) continue;
+    const due = dueOf(c.data());
+    if (!due) { console.warn("[promoPurge] 活動沒有領獎期限也沒有截止日，無法判斷何時刪除：", c.id); continue; }
+    if (now < due) continue;
     const q = (coll) => d.collection(coll).where("campaignId", "==", c.id).get().then((s) => s.docs);
     const phones = await q("promo_phones");
     await chunked(d, phones, (b, x) => b.delete(x.ref));
     out.phones += phones.length;
     if (c.data().personalPurgedAt) continue;
+    // 真正刪名單前再讀一次最新期限：清理跑到一半剛好有人延長領獎期限，就不刪（Codex 12/6）
+    const fresh = (await c.ref.get()).data() || {};
+    if (Date.now() < dueOf(fresh)) continue;
     const users = await q("promo_users");
     await chunked(d, users, (b, x) => b.delete(x.ref));
     await chunked(d, await q("promo_tickets"), (b, x) => b.update(x.ref, { userId: DEL }));
