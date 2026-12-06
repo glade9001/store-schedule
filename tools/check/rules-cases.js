@@ -13,7 +13,7 @@ const seed=async()=>{await call('PATCH','users/pre1','ADMIN',{fields:{permission
  await call('PATCH','salaryAck/emp1_2026-09','ADMIN',F({m:'1'}));await call('PATCH','salaryAck/mgr1_2026-09','ADMIN',F({m:'1'}));await call('PATCH','todos/t1','ADMIN',F({x:'1'}));await call('PATCH','stores/美德/attRelease/2026-10','ADMIN',F({names:{x:{by:'s'}}}));await call('PATCH','stores/美德/attendance/a1','ADMIN',F({x:'1'}));
  await call('PATCH','salaryEditLog/美德__2026-10','ADMIN',F({store:'美德',month:'2026-10'}));await call('PATCH','salaryEditLog/錦花__2026-10','ADMIN',F({store:'錦花',month:'2026-10'}));};
 // 聖誕歡樂抽 promo_*（2026-11-29）
-const seedPromo=async()=>{for(const [p,o] of [['promo_campaigns/x26',{storeName:'美德',status:'active'}],['promo_tickets/x26_0001',{campaignId:'x26',storeName:'美德',userId:'U1',ticketNo:1}],['promo_users/x26_U1',{campaignId:'x26',storeName:'美德',userId:'U1',displayName:'客人'}],['promo_cards/AAAABBBBCCCCDDDD',{campaignId:'x26',storeName:'美德',status:'unused'}],['promo_wins/x26_000',{campaignId:'x26',storeName:'美德',userId:'U1'}],['promo_settings/current',{campaignId:'x26'}],['promo_grp/g1',{at:1}],['promo_daily/x26_2026-12-01',{campaignId:'x26',storeName:'美德',date:'2026-12-01',enteredBy:'mgr1'}]])await call('PATCH',p,'ADMIN',F(o));};
+const seedPromo=async()=>{for(const [p,o] of [['promo_campaigns/x26',{storeName:'美德',status:'active'}],['promo_tickets/x26_0001',{campaignId:'x26',storeName:'美德',userId:'U1',ticketNo:1}],['promo_users/x26_U1',{campaignId:'x26',storeName:'美德',userId:'U1',displayName:'客人'}],['promo_cards/AAAABBBBCCCCDDDD',{campaignId:'x26',storeName:'美德',status:'unused'}],['promo_wins/x26_000',{campaignId:'x26',storeName:'美德',userId:'U1'}],['promo_settings/current',{campaignId:'x26'}],['promo_grp/g1',{at:1}],['promo_daily/x26_2026-12-01',{campaignId:'x26',storeName:'美德',date:'2026-12-01',enteredBy:'mgr1'}],['promo_phones/x26_U1',{campaignId:'x26',storeName:'美德',userId:'U1',phone:'0912345678'}]])await call('PATCH',p,'ADMIN',F(o));};
 async function q(uid,coll,filters){const h={'Content-Type':'application/json'};if(uid)h.Authorization='Bearer '+jwt(uid);
  const where=filters.length?{compositeFilter:{op:'AND',filters:filters.map(([f,v])=>({fieldFilter:{field:{fieldPath:f},op:'EQUAL',value:tv(v)}}))}}:undefined;
  const r=await fetch(B+':runQuery',{method:'POST',headers:h,body:JSON.stringify({structuredQuery:{from:[{collectionId:coll}],...(where?{where}:{})}})});return r.status;}
@@ -45,6 +45,10 @@ const T=[ // [說明, method, path, uid, body, mask, 預期通過?]
  ['promo 店長改得獎紀錄','PATCH','promo_wins/x26_000','mgr1',F({campaignId:'x26',storeName:'美德',userId:'mgr1'}),null,false],
  ['promo 店長讀得獎紀錄','GET','promo_wins/x26_000','mgr1',null,null,true],
  ['promo 員工讀參加者','GET','promo_users/x26_U1','emp1',null,null,false],
+ ['promo 加盟主直接讀電話（只能走函式）','GET','promo_phones/x26_U1','own1',null,null,false],
+ ['promo 店長直接讀電話','GET','promo_phones/x26_U1','mgr1',null,null,false],
+ ['promo 員工直接讀電話','GET','promo_phones/x26_U1','emp1',null,null,false],
+ ['promo 員工寫電話','PATCH','promo_phones/x26_U9','emp1',F({campaignId:'x26',storeName:'美德',userId:'U9',phone:'0900000000'}),null,false],
  ['promo 店長填本店每日對帳','PATCH','promo_daily/x26_2026-12-02','mgr1',F({campaignId:'x26',storeName:'美德',date:'2026-12-02',enteredBy:'mgr1',cardsGiven:10}),null,true],
  ['promo 店長代別人名義填對帳','PATCH','promo_daily/x26_2026-12-03','mgr1',F({campaignId:'x26',storeName:'美德',date:'2026-12-03',enteredBy:'own1'}),null,false],
  ['promo 別店店長填美德對帳','PATCH','promo_daily/x26_2026-12-04','mgr2',F({campaignId:'x26',storeName:'美德',date:'2026-12-04',enteredBy:'mgr2'}),null,false],

@@ -55,6 +55,15 @@ const iso = (ms) => new Date(ms).toISOString();
   // 黑名單
   await call("promoSetBlacklist", { campaignId: "t1", userId: "U4", on: true }, "own1");
   assert.strictEqual((await call("promoScanCard", { idToken: tok("U4", "員工阿弟"), code: cards2[1].id })).result, "blacklisted");
+  // 中獎電話通知（2026-12-06）：登錄後才能留、格式要對、回傳遮罩、可取消；開獎前後台拿不到
+  await expectErr(call("promoSetPhone", { idToken: tok("U9", "沒登錄"), campaignId: "t1", phone: "0912345678" }), /登錄摸彩券後/);
+  await expectErr(call("promoSetPhone", { idToken: tok("U1", "王小明"), campaignId: "t1", phone: "12345" }), /09 開頭/);
+  assert.strictEqual((await call("promoSetPhone", { idToken: tok("U1", "王小明"), campaignId: "t1", phone: "0912-345-678" })).phoneMasked, "0912-***-678");
+  assert.strictEqual((await call("promoMyStatus", { idToken: tok("U1", "王小明"), campaignId: "t1" })).phoneMasked, "0912-***-678");
+  await call("promoSetPhone", { idToken: tok("U2", "Andy"), campaignId: "t1", phone: "0987654321" });
+  assert.strictEqual((await call("promoSetPhone", { idToken: tok("U2", "Andy"), campaignId: "t1", phone: "" })).phoneMasked, "", "取消");
+  await call("promoSetPhone", { idToken: tok("U3", "陳美"), campaignId: "t1", phone: "0911222333" });
+  await expectErr(call("promoWinnerPhones", { campaignId: "t1" }, "own1"), /開獎後/);
   let my = await call("promoMyStatus", { idToken: tok("U4", "員工阿弟") });
   assert.ok(my.blacklisted && my.tickets[0].valid === false);
   // 鎖定前可以減少、改名（2026-11-29 改），但總數仍要 ≥ 30
@@ -83,6 +92,24 @@ const iso = (ms) => new Date(ms).toISOString();
   assert.ok(!wins.some((w) => w.userId === "U4"), "黑名單不會中");
   my = await call("promoMyStatus", { idToken: tok("U1", "王小明") });
   assert.ok(my.wins.length >= 1 && my.totalTickets === 4);
+  // 開獎後：店長以上拿得到「中獎者」電話；員工拿不到；沒中獎的、取消的不會出現
+  await expectErr(call("promoWinnerPhones", { campaignId: "t1" }, "emp1"), /權限不足/);
+  const ph = await call("promoWinnerPhones", { campaignId: "t1" }, "mgr1");
+  const winUids = new Set(wins.map((w) => w.userId));
+  const expectPh = [["U1", "0912345678"], ["U3", "0911222333"]].filter(([u]) => winUids.has(u)).map(([, p]) => p).sort();
+  assert.deepStrictEqual([...new Set(ph.phones.map((x) => x.phone))].sort(), expectPh, "只有中獎且有留電話的人");
+  assert.ok(!ph.phones.some((x) => x.phone === "0987654321"), "取消的不出現");
+  // 到期清除
+  const pp = require("../promo");
+  const { initializeApp, getApps } = require("firebase-admin/app"); if (!getApps().length) initializeApp({ projectId: P });
+  const { getFirestore, Timestamp } = require("firebase-admin/firestore");
+  const fdb = getFirestore();
+  assert.strictEqual(await pp.purgePromoPhones(fdb), 0, "還沒到期不刪");
+  const phs = await fdb.collection("promo_phones").get();
+  await fdb.doc("promo_campaigns/t1").update({ claimDeadline: Timestamp.fromMillis(Date.now() - 31 * 86400000) });   // 領獎期限改成 31 天前
+  assert.strictEqual(await pp.purgePromoPhones(fdb), phs.size, "領獎期限過 30 天全刪（照活動現在的期限）");
+  assert.strictEqual((await fdb.collection("promo_phones").get()).size, 0);
+  console.log("✓ 中獎電話：留／改／取消、開獎後只給中獎者、員工拿不到、到期刪除");
   // 群組查中獎（直接呼叫模組，不經 LINE）
   console.log("✅ 聖誕歡樂抽雲端函式全部通過", JSON.stringify(wins.map((w) => [w.prizeName, w.ticketNo, w.masked])));
 })().catch((e) => { console.error("❌", e.message, e.stack); process.exit(1); });

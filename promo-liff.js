@@ -56,7 +56,7 @@ function pmRules() {
     '<li>券號只是登錄的順序，不影響中獎機率；開獎用 12/25 當天今彩 539 號碼決定，每張摸彩券中獎機會都一樣</li>' +
     '<li>得獎名單公告於美德 LINE 群組及門市，不另行個別通知；請於 ' + dl + ' 前到美德門市報 LINE 名稱領獎，逾期視同放棄</li>' +
     '<li>獎品以實物為準，不可兌換現金；主辦單位保留修改及取消活動的權利</li>' +
-    '<li>只收 LINE 名稱與帳號 ID，僅用於本次抽獎與公告（名稱遮罩），領獎期限後 30 天刪除</li></ol></details>';
+    '<li>只收 LINE 名稱與帳號 ID，僅用於本次抽獎與公告（名稱遮罩）；自願留下的手機號碼只用於通知中獎，只有門市店長以上看得到中獎者的號碼。以上資料於領獎期限後 30 天刪除</li></ol></details>';
 }
 function pmLoading(msg) { pmShow('<div class="card"><div class="spin"></div><div class="sub">' + pmEsc(msg || '處理中…') + '</div></div>'); }
 function pmCard(icon, title, sub, extra, cls) {
@@ -125,7 +125,7 @@ async function pmScan(code) {
   if (r.result === 'ok') {
     pmShow(pmCard('🎉', '已登錄第 ' + r.myCount + ' 張摸彩券', '券號 <b>' + pmNo(r.ticketNo) + '</b>',
       pmScanBtn() + pmGroupBtn() + pmMineBtn() +
-      '<div class="foot" style="margin-top:12px;">' + draw + ' 開獎，得獎名單公告在美德 LINE 群組</div>'));
+      '<div class="foot" style="margin-top:12px;">' + draw + ' 開獎，得獎名單公告在美德 LINE 群組</div>') + pmPhoneBox(r.phoneMasked));
   } else if (r.result === 'mine') {
     await pmMine('這張卡你已經登錄過了');
   } else if (r.result === 'used') {
@@ -172,7 +172,47 @@ async function pmMine(note) {
   pmShow((note ? '<div class="card" style="padding:12px;"><b>' + pmEsc(note) + '</b></div>' : '') +
     pmCard('🎟️', '我的摸彩券', r.blacklisted ? '此帳號無法參加本活動' : (pmEsc(r.campaign.drawDateText || '12/25') + ' 開獎' + (ended ? '（登錄已截止）' : '・12/24 前都可以登錄')),
       '<div class="num">共 <b>' + n + '</b> 張</div>' + (chips ? '<div class="tickets">' + chips + '</div>' : '') +
-      (ended ? '' : pmScanBtn()) + pmGroupBtn() + '<div class="foot" style="margin-top:12px;">得獎名單公告在美德 LINE 群組</div>'));
+      (ended ? '' : pmScanBtn()) + pmGroupBtn() + '<div class="foot" style="margin-top:12px;">得獎名單公告在美德 LINE 群組</div>') +
+    (n && !r.blacklisted ? pmPhoneBox(r.phoneMasked) : ''));
+}
+
+// ===== 中獎電話通知（自願，2026-12-06）=====
+// 電話存在後端 promo_phones（前端讀不到），這裡只拿到遮罩後的號碼；只有開獎後的中獎者電話會給店長看，領獎期限後 30 天刪除。
+var PM_PHONE_NOTE = '電話只用於通知中獎，不做其他用途；領獎期限後 30 天刪除。';
+function pmPhoneBox(masked) {
+  if (masked) return '<div class="card phone" id="pmPhone"><div class="title" style="font-size:17px;">📞 中獎會打電話通知你</div>' +
+    '<div class="num" style="margin:6px 0 2px;">' + pmEsc(masked) + '</div>' +
+    '<div class="row2"><button type="button" class="btn plain" onclick="pmPhoneEdit()">修改電話</button><button type="button" class="btn plain" onclick="pmPhoneSave(true)">取消通知</button></div>' +
+    '<div class="foot">' + PM_PHONE_NOTE + '</div></div>';
+  return '<div class="card phone" id="pmPhone"><label class="chk"><input type="checkbox" id="pmPhoneChk" onchange="pmPhoneToggle(this.checked)"> 中獎時希望電話通知</label>' +
+    '<div id="pmPhoneForm" style="display:none;">' + pmPhoneForm() + '</div></div>';
+}
+function pmPhoneForm() {
+  return '<input type="tel" inputmode="numeric" maxlength="12" id="pmPhoneIn" class="tel" placeholder="手機號碼，例如 0912345678" autocomplete="tel">' +
+    '<button type="button" class="btn red" id="pmPhoneBtn" onclick="pmPhoneSave(false)">儲存電話</button>' +
+    '<div class="foot">' + PM_PHONE_NOTE + '</div>';
+}
+function pmPhoneToggle(on) { var f = document.getElementById('pmPhoneForm'); if (f) f.style.display = on ? '' : 'none'; if (on) { var i = document.getElementById('pmPhoneIn'); if (i) i.focus(); } }
+function pmPhoneEdit() { var b = document.getElementById('pmPhone'); if (b) b.innerHTML = '<div class="title" style="font-size:17px;">📞 修改電話</div>' + pmPhoneForm(); }
+async function pmPhoneSave(remove) {
+  var phone = '';
+  if (!remove) {
+    phone = String((document.getElementById('pmPhoneIn') || {}).value || '').replace(/[\s-]/g, '');
+    if (!/^09\d{8}$/.test(phone)) { pmPhoneErr('請輸入 09 開頭的 10 碼手機號碼'); return; }
+  }
+  var btn = document.getElementById('pmPhoneBtn'); if (btn) { btn.disabled = true; btn.textContent = '儲存中…'; }
+  try {
+    var r = (await pmTimeout(pmFn('promoSetPhone')({ idToken: PM.token, campaignId: PM.campaignId, phone: phone }), 20000)).data;
+    var box = document.getElementById('pmPhone'); if (box) box.outerHTML = pmPhoneBox(r.phoneMasked);
+  } catch (e) {
+    if (btn) { btn.disabled = false; btn.textContent = '儲存電話'; }
+    pmPhoneErr(pmErr(e));
+  }
+}
+function pmPhoneErr(msg) {
+  var b = document.getElementById('pmPhone'); if (!b) return;
+  var m = b.querySelector('.err'); if (!m) { m = document.createElement('div'); m.className = 'err'; b.appendChild(m); }
+  m.textContent = msg;
 }
 
 // ===== 我的摸彩獎（?p=result）=====

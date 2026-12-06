@@ -367,7 +367,8 @@ async function paDraw(body) {
     html += `<div class="card"><h3>4. 公告得獎名單</h3><textarea id="tAnn" readonly>${paEsc(ann)}</textarea>
       <div class="row"><button class="btn small" onclick="paCopy('tAnn')">複製公告</button><button class="btn small" onclick="paVerify()">重算驗證</button></div>
       <div class="note">貼到群組後，照下表的 LINE 名稱手動 @ 在群組裡的得獎者。群組有人打「查中獎」，機器人也會回這份名單。</div>
-      <table><tr><th>獎項</th><th class="num">券號</th><th>LINE 名稱（只有後台看得到）</th><th>公告名稱</th></tr>${ws.map((w) => `<tr><td>${paEsc(w.prizeName)}</td><td class="num">${paNo(w.ticketNo)}</td><td><b>${paEsc(w.displayName)}</b></td><td>${paEsc(w.masked)}</td></tr>`).join('')}</table></div>
+      <div class="row"><button class="btn small" onclick="paWinnerPhones()">📞 顯示中獎者電話</button><span class="note">只顯示自願留電話的中獎者，用來打電話通知領獎；請勿另外抄寫或外傳。</span></div>
+      <table><tr><th>獎項</th><th class="num">券號</th><th>LINE 名稱（只有後台看得到）</th><th>公告名稱</th><th>電話</th></tr>${ws.map((w) => `<tr><td>${paEsc(w.prizeName)}</td><td class="num">${paNo(w.ticketNo)}</td><td><b>${paEsc(w.displayName)}</b></td><td>${paEsc(w.masked)}</td><td class="pa-phone" data-i="${w.i}"></td></tr>`).join('')}</table></div>
     <div class="card"><h3>5. 列印</h3><div class="row">
       <button class="btn" onclick="paPrint(false)">店內公告名單（遮罩）</button>
       <button class="btn" onclick="paPrint(true)">店員核對名冊（完整名稱＋打勾欄）</button>
@@ -452,6 +453,13 @@ async function paResultQr() {
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) g.fillRect(pad + c * cell, pad + r * cell, cell, cell);
   g.font = '900 54px "PingFang TC","Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.fillText('🎄 用 LINE 掃，查詢是否中獎', size / 2, size + 60);
   const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = '查詢中獎QR.png'; a.click();
+}
+// 中獎者電話（2026-12-06）：按了才向後端拿（promoWinnerPhones，開獎後、只給中獎者），不存在頁面以外的地方
+async function paWinnerPhones() {
+  const r = await paCall('promoWinnerPhones', { campaignId: PA.cid }, '');
+  const byI = {}; (r.phones || []).forEach((x) => { byI[x.i] = x.phone; });
+  document.querySelectorAll('.pa-phone').forEach((td) => { const p = byI[td.dataset.i]; td.innerHTML = p ? `<a href="tel:${paEsc(p)}">${paEsc(p)}</a>` : '<span class="note">沒留</span>'; });
+  paToast(`${(r.phones || []).length} 位中獎者有留電話`);
 }
 function paCsv() {
   const lines = [['獎項', '券號', 'LINE名稱', '公告名稱']].concat(PA._wins.map((w) => [w.prizeName, paNo(w.ticketNo), w.displayName, w.masked]));

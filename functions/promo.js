@@ -35,6 +35,11 @@ const MAX_BATCH = 192;   // 4 張 A4（48 格一張）
 const db = () => getFirestore();
 const campRef = (cid) => db().collection("promo_campaigns").doc(cid);
 const userRef = (cid, uid) => db().collection("promo_users").doc(cid + "_" + uid);
+// 中獎電話通知（2026-12-06 使用者：客人自願留手機，只給中獎者用）。前端讀不到（規則 catch-all 排除 promo_.*、也沒列在可讀清單），只透過函式存取。
+const phoneRef = (cid, uid) => db().collection("promo_phones").doc(cid + "_" + uid);
+const PHONE_RE = /^09\d{8}$/;
+function maskPhone(p) { return p ? p.slice(0, 4) + "-***-" + p.slice(7) : ""; }
+async function myPhoneMasked(cid, uid) { const s = await phoneRef(cid, uid).get().catch(() => null); return s && s.exists ? maskPhone(s.data().phone) : ""; }
 
 function taipeiDate(ms) { return new Date((ms || Date.now()) + 8 * 3600000).toISOString().slice(0, 10); }
 function ms(t) { return t && t.toMillis ? t.toMillis() : (typeof t === "number" ? t : 0); }
@@ -86,6 +91,12 @@ function cleanCode(c) { return String(c || "").toUpperCase().replace(/[^A-Z0-9]/
 // ===== 客人：掃卡登錄 =====
 // 回傳 { result, ticketNo?, myCount?, ... }；result：ok / mine / used / unusable / ended / notyet / blacklisted
 exports.promoScanCard = onCall({ region: REGION }, async (request) => {
+  const r = await promoScanCardInner(request);
+  if (r && r.result === "ok" && r.campaignId && r._uid) r.phoneMasked = await myPhoneMasked(r.campaignId, r._uid);
+  if (r) delete r._uid;
+  return r;
+});
+async function promoScanCardInner(request) {
   const d = request.data || {};
   const who = await promoVerifyLine(d.idToken);
   const code = cleanCode(d.code);
@@ -129,9 +140,9 @@ exports.promoScanCard = onCall({ region: REGION }, async (request) => {
       lastSeenAt: FieldValue.serverTimestamp(), blacklisted: false,
       ...(u ? {} : { firstSeenAt: FieldValue.serverTimestamp() }),
     }, { merge: true });
-    return { ...base, result: "ok", ticketNo, myCount };
+    return { ...base, result: "ok", ticketNo, myCount, _uid: who.sub };
   });
-});
+}
 
 // ===== 客人：我的摸彩券／我的摸彩獎 =====
 exports.promoMyStatus = onCall({ region: REGION }, async (request) => {
@@ -160,7 +171,7 @@ exports.promoMyStatus = onCall({ region: REGION }, async (request) => {
       // 摸彩獎公開名稱與數量（2026-12-05 使用者：活動首頁、活動辦法直接列出）
       prizes: (camp.prizePlan || []).map((p) => ({ name: p.name, count: p.count })),
     },
-    blacklisted: !!u.blacklisted, tickets, wins, totalTickets,
+    blacklisted: !!u.blacklisted, tickets, wins, totalTickets, phoneMasked: await myPhoneMasked(cid, who.sub),
   };
 });
 
@@ -544,6 +555,54 @@ exports.promoInstantRelease = onCall({ region: REGION }, async (request) => {
   return { released: await releaseExpired(camp.id) };
 });
 
+// ===== 客人：中獎電話通知（自願）=====
+// { idToken, campaignId, phone }：phone 空字串＝取消（刪除）。領獎期限前都可以改；活動領獎期限後 30 天由每日清理刪除（purgePromoPhones）。
+exports.promoSetPhone = onCall({ region: REGION }, async (request) => {
+  const d = request.data || {};
+  const who = await promoVerifyLine(d.idToken);
+  const cid = typeof d.campaignId === "string" && d.campaignId ? d.campaignId : await currentCampaignId();
+  if (!cid) throw new HttpsError("failed-precondition", "目前沒有進行中的活動");
+  const camp = await loadCamp(cid);
+  if (Date.now() > ms(camp.claimDeadline)) throw new HttpsError("failed-precondition", "活動已結束");
+  const us = await userRef(cid, who.sub).get();
+  if (!us.exists || !(us.data().ticketCount > 0)) throw new HttpsError("failed-precondition", "登錄摸彩券後才能留電話");
+  const phone = String(d.phone || "").replace(/[\s-]/g, "");
+  if (!phone) { await phoneRef(cid, who.sub).delete(); return { phoneMasked: "" }; }
+  if (!PHONE_RE.test(phone)) throw new HttpsError("invalid-argument", "請輸入 09 開頭的 10 碼手機號碼");
+  await phoneRef(cid, who.sub).set({ campaignId: cid, storeName: camp.storeName || "", userId: who.sub, phone, consentAt: FieldValue.serverTimestamp() });
+  return { phoneMasked: maskPhone(phone) };
+});
+
+// ===== 後台：中獎者電話（開獎後、只給中獎者；美德店長／加盟主／admin）=====
+exports.promoWinnerPhones = onCall({ region: REGION }, async (request) => {
+  const camp = await loadCamp((request.data || {}).campaignId);
+  await promoStaff(request, "manager", camp);
+  if (camp.status !== "drawn") throw new HttpsError("failed-precondition", "開獎後才看得到中獎者電話");
+  const ws = (await db().collection("promo_wins").where("campaignId", "==", camp.id).get()).docs.map((x) => x.data());
+  const uids = [...new Set(ws.map((w) => w.userId).filter(Boolean))];
+  const phones = {};
+  await Promise.all(uids.map(async (uid) => { const s = await phoneRef(camp.id, uid).get(); if (s.exists) phones[uid] = s.data().phone; }));
+  return { phones: ws.filter((w) => phones[w.userId]).map((w) => ({ i: w.i, ticketNo: w.ticketNo, phone: phones[w.userId] })) };
+});
+
+// 每日清理呼叫：領獎期限後 30 天刪除電話（不列舉，避免被當成函式部署）
+// 期限照「活動現在的」領獎期限算，不用留電話當下記的 purgeAfter——之後延長或縮短期限都會跟著（Codex 12/6）；分批刪到刪完為止
+async function purgePromoPhones(fdb) {
+  const d = fdb || db(), now = Date.now();
+  let n = 0;
+  for (const c of (await d.collection("promo_campaigns").get()).docs) {
+    const dl = ms(c.data().claimDeadline);
+    if (!dl || now < dl + 30 * 86400000) continue;
+    for (;;) {
+      const old = await d.collection("promo_phones").where("campaignId", "==", c.id).limit(400).get();
+      if (old.empty) break;
+      const b = d.batch(); old.forEach((x) => b.delete(x.ref)); await b.commit();
+      n += old.size;
+    }
+  }
+  return n;
+}
+
 // ===== 群組「查中獎」（團購機器人 webhook 呼叫；不是雲端函式，所以不列舉，避免被當成函式部署）=====
 // 回傳要回覆的文字，或 null（不是查中獎／不是活動門市的群組）。reply 不計 LINE 額度，且不受安靜時段限制（2026-11-29 使用者選 A）。
 const ASK_RE = /^\s*[#＃]?\s*(查中獎|中獎名單|得獎名單|查詢中獎|我有中獎嗎|我有中嗎)\s*[?？!！]*\s*$/;
@@ -582,3 +641,4 @@ async function buildAnnouncement(cid, camp, link) {
 }
 Object.defineProperty(module.exports, "promoGroupAnswer", { value: promoGroupAnswer, enumerable: false });
 Object.defineProperty(module.exports, "promoBuildAnnouncement", { value: buildAnnouncement, enumerable: false });
+Object.defineProperty(module.exports, "purgePromoPhones", { value: purgePromoPhones, enumerable: false });
