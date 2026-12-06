@@ -19,10 +19,25 @@ function pmErr(e) {
 }
 function pmDate(ms) { var d = new Date(ms + 8 * 3600000); return d.getUTCFullYear() + '/' + (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); }
 function pmNo(n) { return String(n).padStart(4, '0'); }
-// 獎項清單文字：很多項且都是 1 份（例：1 號～30 號）就縮成一行範圍，避免列 30 行（2026-12-06）
-function pmPrizeCompact(pz) { return pz.length > 6 && pz.every(function (p) { return +p.count === 1; }); }
+// 獎項清單（2026-12-06）：名稱「N 號｜獎品」各 1 份時，同一種獎品合併成一行「4～10 號 獎品」
+// 回傳 [{ nos: '4～10 號', item: '獎品' }]；不是這種格式回 null（照原本一項一行）
+function pmPrizeGroups(pz) {
+  var rows = [], ok = pz.length > 1 && pz.every(function (p) { return +p.count === 1 && /^\d+ 號｜.+/.test(p.name); });
+  if (!ok) return null;
+  pz.forEach(function (p) {
+    var m = /^(\d+) 號｜(.+)$/.exec(p.name), n = +m[1], g = rows.filter(function (r) { return r.item === m[2]; })[0];
+    if (!g) rows.push(g = { item: m[2], ns: [] });
+    g.ns.push(n);
+  });
+  return rows.map(function (g) {
+    var parts = [], a = g.ns[0], b = a;
+    g.ns.slice(1).concat([null]).forEach(function (n) { if (n === b + 1) { b = n; return; } parts.push(a === b ? a : a + '～' + b); a = b = n; });
+    return { nos: parts.join('、') + ' 號', item: g.item };
+  });
+}
 function pmPrizeText(pz) {
-  if (pmPrizeCompact(pz)) return pmEsc(pz[0].name) + '～' + pmEsc(pz[pz.length - 1].name) + '，各 1 份';
+  var g = pmPrizeGroups(pz);
+  if (g) return g.map(function (r) { return r.nos + ' ' + pmEsc(r.item); }).join('、');
   return pz.map(function (p) { return pmEsc(p.name) + ' ' + (+p.count || 0) + ' 份'; }).join('、');
 }
 function pmShow(html) { document.getElementById('app').innerHTML = html + pmRules(); window.scrollTo(0, 0); }
