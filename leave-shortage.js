@@ -47,15 +47,16 @@ function lshCanCover(name, st, dateStr, reqs) {
     var p = leavePartsOf(r.shift);
     if (!p.length) lv.full = true; else p.forEach(function (x) { if (lv.parts.indexOf(x) < 0) lv.parts.push(x); });
   });
-  var lvKey = leavePartsKey(lv.parts);
-  if (lvKey === 'full') lv.full = true;
+  // ⚠️ 沒劃休＝parts 空，不能直接丟給 leavePartsKey（空陣列會變 'full'＝整天休 → 2026-12-07 上線後全部顯示缺人）
+  if (lv.parts.length && leavePartsKey(lv.parts) === 'full') lv.full = true;   // 早＋晚＋夜都選＝整天
+  var lvKey = lv.parts.length ? leavePartsKey(lv.parts) : '';
   var set = {};
   if (lv.full) return set;
   // 半天劃休只扣掉休的那一段（工讀可排範圍內較短的班：週二只能上 7-16 的某工讀（早晚皆可）劃晚上休，早上照樣能上）
   var cut = (15 - asAxisStart()) * 2; // 15:00 在軸上的格子
   asAvailableShifts(st, dateStr, lshBase.cfg.seasons).forEach(function (sh) {
     asShiftSlots(sh).forEach(function (i) {
-      if (leavePartsBlockHour(lvKey, asAxisStart() + i / 2)) return;
+      if (lvKey && leavePartsBlockHour(lvKey, asAxisStart() + i / 2)) return;
       set[i] = 1;
     });
   });
