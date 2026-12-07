@@ -191,8 +191,9 @@ function asdConflicts(week) {
       var half = act[0];
       if (half && asIsWorkShift(cur)) {
         var sp = shiftSpan(cur), sH = sp.startH < 7 ? sp.startH + 24 : sp.startH, eH = sH + shiftTotalHours(cur);
-        var hit = half.shift === 'morning' ? sH < 15 : eH > 15;
-        if (hit) out.push({ name: n, day: d, date: date, from: cur, to: '', why: half.shift === 'morning' ? '劃休早上' : '劃休晚上' });
+        var parts = []; act.forEach(function (r) { leavePartsOf(r.shift).forEach(function (x) { if (parts.indexOf(x) < 0) parts.push(x); }); });
+        var key = leavePartsKey(parts);
+        if (leavePartsBlockShift(key, sH, eH)) out.push({ name: n, day: d, date: date, from: cur, to: '', why: '劃休' + leavePartsText(key) });
         return;
       }
       if (!act.length && cur === '指休') out.push({ name: n, day: d, date: date, from: cur, to: '', why: '已取消劃休' });

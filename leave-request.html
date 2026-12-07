@@ -67,11 +67,12 @@
 
       <!-- 時段選擇 -->
       <div class="form-field" id="shiftGroup">
-        <label>時段</label>
+        <label>時段（早、晚、夜可以複選）</label>
         <div class="shift-btns">
           <button class="shift-btn active" id="btn-shift-full" onclick="selectShift('full')">🌕 整天不能上</button>
           <button class="shift-btn" id="btn-shift-morning" onclick="selectShift('morning')">🌅 早班不能上</button>
           <button class="shift-btn" id="btn-shift-evening" onclick="selectShift('evening')">🌆 晚班不能上</button>
+          <button class="shift-btn" id="btn-shift-night" onclick="selectShift('night')">🌙 夜班不能上</button>
         </div>
 
       </div>

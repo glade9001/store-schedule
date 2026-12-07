@@ -335,7 +335,7 @@ function handleCellClick(btn, eIdx, isVirtual) {
     );
     if(lr) {
       const typeLabel = lr.type==='annual'?'🏖️ 特休':lr.type==='comp'?'🗓️ 補休':'📝 排休許願';
-      const shiftLabel = lr.shift==='morning'?'（早班）':lr.shift==='evening'?'（晚班）':'（全日）';
+      const shiftLabel = leavePartsText(lr.shift) === '整天' ? '（全日）' : `（${leavePartsText(lr.shift)}）`;
       const alreadyHandled =
         (lr.type==='annual' && btn.dataset.shift==='特休') ||
         (lr.type==='comp'   && btn.dataset.shift==='補休') ||
@@ -348,7 +348,7 @@ function handleCellClick(btn, eIdx, isVirtual) {
         const color   = lr.type==='annual'?'#6b21a8':lr.type==='comp'?'#0e7490':'#1557b0';
 
         // 時段限制說明
-        const shiftRestrict = lr.shift==='morning'?'（不能上早班）':lr.shift==='evening'?'（不能上晚班）':'（整天不能上）';
+        const shiftRestrict = `（${leavePartsText(lr.shift)}不能上）`;
 
         // 第一行：假別 + 時段限制
         const titleLine = lr.type==='off'

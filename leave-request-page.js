@@ -25,7 +25,7 @@ let displayNameMap = {};
 // 申請 Modal 狀態
 let applyDate = '';    // YYYY-MM-DD
 let applyType = 'off'; // off | annual | comp
-let applyShift = 'full'; // full | morning | evening
+let applyShift = 'full'; // full，或 morning／evening／night 用 + 連（可複選，2026-12-07）；判斷與文字見 shift-utils.js leaveParts*
 let cancelTargetId = '';
 
 // 設定值
@@ -833,7 +833,7 @@ function renderCalBody(){
 
     // ── 我的申請（優先顯示）──
     myReqs.forEach(r=>{
-      const shiftLabel = r.shift==='morning'?' 早':r.shift==='evening'?' 晚':'';
+      const shiftLabel = leavePartsText(r.shift, true) ? ' ' + leavePartsText(r.shift, true) : '';
       if(r.type==='annual')      tags += `<div class="cal-tag mine-annual">我 排特休${shiftLabel}</div>`;
       else if(r.type==='comp')   tags += `<div class="cal-tag mine-comp">我 排補休${shiftLabel}</div>`;
       else                        tags += `<div class="cal-tag mine-off">我 排休${shiftLabel}</div>`;
@@ -842,7 +842,7 @@ function renderCalBody(){
     // ── 其他人：顯示「某某 排休/特休/補休」，不顯示備註 ──
     othersReqs.forEach(r=>{
       const name = getDN(r.empName);
-      const shiftLabel = r.shift==='morning'?' 早':r.shift==='evening'?' 晚':'';
+      const shiftLabel = leavePartsText(r.shift, true) ? ' ' + leavePartsText(r.shift, true) : '';
       if(r.type==='annual')      tags += `<div class="cal-tag others-annual">${name} 排特休${shiftLabel}</div>`;
       else if(r.type==='comp')   tags += `<div class="cal-tag others-comp">${name} 排補休${shiftLabel}</div>`;
       else                        tags += `<div class="cal-tag others-off">${name} 排休${shiftLabel}</div>`;
@@ -970,7 +970,7 @@ function renderOthersBox(dateStr, showEmpty){
     const typeLabel = r.type==='annual'?'特休':r.type==='comp'?'補休':'排休';
     const isMe = r.empName===currentUser.empName;
     const t = fmtReqTime(r.createdAt);
-    const half = r.shift==='morning'?'（早）':r.shift==='evening'?'（晚）':'';
+    const half = leavePartsText(r.shift, true) ? `（${leavePartsText(r.shift, true)}）` : '';
     const proxy = r.proxyBy ? ` <span style="color:var(--text-muted);font-size:10px;">店長代登</span>` : '';
     const canProxyCancel = canSchedule() && !isMe && r.date >= today(); // 店長以上可代員工取消（過去的不行）
     const cancelBtn = canProxyCancel ? `<button class="proxy-cancel" onclick="event.stopPropagation();openCancelModal('${r.id}')">取消</button>` : '';
@@ -1014,10 +1014,17 @@ function selectType(type){
 }
 
 function selectShift(shift){
-  applyShift = shift;
-  ['full','morning','evening'].forEach(s=>{
-    document.getElementById('btn-shift-'+s).classList.toggle('active', s===shift);
-  });
+  // 整天＝單選；早／晚／夜可以複選（再按一次取消），全部取消或三個都選＝整天
+  if(shift === 'full') applyShift = 'full';
+  else {
+    const p = leavePartsOf(applyShift);
+    const i = p.indexOf(shift);
+    if(i >= 0) p.splice(i, 1); else p.push(shift);
+    applyShift = leavePartsKey(p);
+  }
+  const cur = leavePartsOf(applyShift);
+  document.getElementById('btn-shift-full').classList.toggle('active', !cur.length);
+  LEAVE_PARTS.forEach(s => document.getElementById('btn-shift-'+s).classList.toggle('active', cur.indexOf(s) >= 0));
 
   updateQuotaWarn();
   updateWeekQuotaWarn();
@@ -1217,7 +1224,7 @@ function offSlotStatus(r){
 function renderReqCard(r){
   const typeLabel = r.type==='annual'?'🏖️ 特休':r.type==='comp'?'🗓️ 補休':'📝 排休';
   const typeColor = r.type==='annual'?'var(--purple)':r.type==='comp'?'var(--comp-blue)':'var(--primary)';
-  const shiftLabel = r.shift==='morning'?'（早班不能上）':r.shift==='evening'?'（晚班不能上）':'（整天不能上）';
+  const shiftLabel = `（${leavePartsText(r.shift)}不能上）`;
   const statusMap = { noted:'排休許願', pending:'待確認', fulfilled:'已安排', unfulfilled:'未安排', cancelled:'已取消' };
   const statusCls = { noted:'noted', pending:'pending', fulfilled:'fulfilled', unfulfilled:'unfulfilled', cancelled:'noted' };
   const dObj = new Date(r.date+'T00:00:00');

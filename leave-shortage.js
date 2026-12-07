@@ -40,19 +40,22 @@ function lshMinSlots(dateStr) {
 
 /** 某人這天能上的時段（48 格集合）；劃休整天→空，只休早上／晚上→去掉 15:00 前／後 */
 function lshCanCover(name, st, dateStr, reqs) {
-  var lv = { full: false, morning: false, evening: false };
+  // 同一天可能有好幾筆劃休：時段取聯集；有一筆整天就整天（時段可複選、含夜班，2026-12-07）
+  var lv = { full: false, parts: [] };
   (reqs || storeRequests).forEach(function (r) {
     if (r.empName !== name || r.date !== dateStr || ['cancelled', 'unfulfilled', 'rejected'].indexOf(r.status) >= 0) return;
-    if (r.shift === 'morning') lv.morning = true; else if (r.shift === 'evening') lv.evening = true; else lv.full = true;
+    var p = leavePartsOf(r.shift);
+    if (!p.length) lv.full = true; else p.forEach(function (x) { if (lv.parts.indexOf(x) < 0) lv.parts.push(x); });
   });
+  var lvKey = leavePartsKey(lv.parts);
+  if (lvKey === 'full') lv.full = true;
   var set = {};
   if (lv.full) return set;
   // 半天劃休只扣掉休的那一段（工讀可排範圍內較短的班：週二只能上 7-16 的某工讀（早晚皆可）劃晚上休，早上照樣能上）
   var cut = (15 - asAxisStart()) * 2; // 15:00 在軸上的格子
   asAvailableShifts(st, dateStr, lshBase.cfg.seasons).forEach(function (sh) {
     asShiftSlots(sh).forEach(function (i) {
-      if (lv.morning && i < cut) return;
-      if (lv.evening && i >= cut) return;
+      if (leavePartsBlockHour(lvKey, asAxisStart() + i / 2)) return;
       set[i] = 1;
     });
   });

@@ -284,3 +284,45 @@ async function matchSchedShift(store, empName, homeStore, dateStr, hhmm, punchTy
   var hit = matchPunchShift(cand, punchMs, punchType);
   return hit ? { shift: hit.shift, shiftDate: hit.shiftDate, startMs: hit.startMs } : { shift: '', shiftDate: dateStr, startMs: null };
 }
+
+// ===== 劃休「不能上的時段」（leaveRequests.shift）=====
+// 舊資料：'full'（或空）＝整天、'morning'＝早班、'evening'＝晚班。
+// 2026-12-07 起加「夜班」、可以複選：用 + 連，例 'evening+night'（晚夜都不能上）。三段都選＝整天（存 'full'）。
+// 時段定義（排班軸從 7:00 起，凌晨算 24 點以後）：早班＝15:00 前、晚班＝15:00～23:00、夜班＝23:00 以後（大夜）。
+// ⚠️ 以前沒有夜班選項，「晚班不能上」會連 23-07 一起擋；現在晚班只到 23:00，大夜要另外勾夜班。
+var LEAVE_PARTS = ['morning', 'evening', 'night'];
+var LEAVE_PART_NAME = { morning: '早班', evening: '晚班', night: '夜班' };
+/** 回傳不能上的時段陣列（依 早→晚→夜 排好）；整天回 [] */
+function leavePartsOf(shift) {
+  if (!shift || shift === 'full') return [];
+  var p = String(shift).split('+');
+  var out = LEAVE_PARTS.filter(function (x) { return p.indexOf(x) >= 0; });
+  return out.length === LEAVE_PARTS.length ? [] : out;
+}
+/** 時段陣列 → 存檔字串；空或全選＝'full' */
+function leavePartsKey(parts) {
+  var p = LEAVE_PARTS.filter(function (x) { return (parts || []).indexOf(x) >= 0; });
+  return (p.length === 0 || p.length === LEAVE_PARTS.length) ? 'full' : p.join('+');
+}
+/** 顯示文字：short＝'早'／'晚＋夜'（整天回 ''）；否則 '早班＋晚班'／'整天' */
+function leavePartsText(shift, short) {
+  var p = leavePartsOf(shift);
+  if (!p.length) return short ? '' : '整天';
+  return p.map(function (x) { return short ? LEAVE_PART_NAME[x].charAt(0) : LEAVE_PART_NAME[x]; }).join('＋');
+}
+/** 這個班（排班軸時間 s～e，凌晨 +24）會不會碰到劃休不能上的時段 */
+function leavePartsBlockShift(shift, s, e) {
+  var p = leavePartsOf(shift);
+  if (!p.length) return true;
+  return (p.indexOf('morning') >= 0 && s < 15)
+    || (p.indexOf('evening') >= 0 && s < 23 && e > 15)
+    || (p.indexOf('night') >= 0 && e > 23);
+}
+/** 排班軸上某個時刻 h（7～31）是不是在劃休不能上的時段 */
+function leavePartsBlockHour(shift, h) {
+  var p = leavePartsOf(shift);
+  if (!p.length) return true;
+  return (p.indexOf('morning') >= 0 && h < 15)
+    || (p.indexOf('evening') >= 0 && h >= 15 && h < 23)
+    || (p.indexOf('night') >= 0 && h >= 23);
+}

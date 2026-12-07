@@ -397,15 +397,15 @@ function asGenerateDraft(inp) {
   (inp.away || []).forEach(function (a) { if (asIsWorkShift(a.shift)) awayBy[a.name + '|' + a.di] = a; });
 
   // ── 劃休 ──
-  var leaveBy = {}; // name|date → {full, morning, evening, comp}
+  var leaveBy = {}; // name|date → {full, parts:[早/晚/夜], comp}（時段可複選、含夜班，2026-12-07；判斷見 shift-utils.js leaveParts*）
   (inp.leaves || []).forEach(function (l) {
     if (l.status === 'cancelled' || l.status === 'rejected') return;
     var k = l.empName + '|' + l.date;
-    var o = leaveBy[k] = leaveBy[k] || {};
-    if (l.type === 'comp') o.comp = true;
-    else if (l.shift === 'morning') o.morning = true;
-    else if (l.shift === 'evening') o.evening = true;
-    else o.full = true;
+    var o = leaveBy[k] = leaveBy[k] || { parts: [] };
+    if (l.type === 'comp') { o.comp = true; return; }
+    var p = leavePartsOf(l.shift);
+    if (!p.length) o.full = true; else p.forEach(function (x) { if (o.parts.indexOf(x) < 0) o.parts.push(x); });
+    if (leavePartsKey(o.parts) === 'full') o.full = true;
   });
 
   // ── 上週尾巴（連續上班天數、11 小時間隔、延到週一早上的大夜）──
@@ -484,13 +484,11 @@ function asGenerateDraft(inp) {
           catalog.forEach(function (c) { if (c !== asNormShift(s) && asShiftWithin(c, s)) add(c, 40); }); // 範圍內的較短班
         }
       });
-      // 半天劃休：早上休→不排 15:00 前開始的班；晚上休→不排 15:00 後
+      // 部分時段劃休：碰到不能上的時段（早＝15:00 前、晚＝15～23、夜＝23 以後）的班都不排
       //   （某工讀早上劃休只能上 16-23 是他個人的情況，使用者定案由店長手動調整，不做成通用規則）
-      opts = opts.filter(function (o) {
+      if (lv.parts && lv.parts.length) opts = opts.filter(function (o) {
         var s = o.span.startH < asAxisStart() ? o.span.startH + 24 : o.span.startH, e = s + o.h;
-        if (lv.morning && s < 15) return false;
-        if (lv.evening && e > 15) return false;
-        return true;
+        return !leavePartsBlockShift(leavePartsKey(lv.parts), s, e);
       });
       p.cells.push({ opts: opts, date: dt });
     }

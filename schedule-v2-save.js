@@ -111,7 +111,7 @@ async function loadLogs() {
 
     const typeLabel = { off:'排休', annual:'特休', comp:'補休' };
     const statusLabel = { pending:'申請中', noted:'已核', cancelled:'已取消', unfulfilled:'未實現' };
-    const shiftLabel = { full:'', morning:' 早班', evening:' 晚班' };
+
 
     const logs = [];
     if(lrSnapAll) {
@@ -120,7 +120,7 @@ async function loadLogs() {
         if(r.date < startDate || r.date > endDate) return; // JS 端過濾
         const name = r.empName || '--';
         const type = typeLabel[r.type] || r.type;
-        const shift = shiftLabel[r.shift] || '';
+        const shift = leavePartsText(r.shift) === '整天' ? '' : ' ' + leavePartsText(r.shift);   // 可複選（2026-12-07）
         const status = statusLabel[r.status] || r.status;
         const dateObj = new Date(r.date);
         const dateLabel = `${dateObj.getMonth()+1}/${dateObj.getDate()}`;
