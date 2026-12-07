@@ -1190,7 +1190,7 @@ function renderPayslip() {
         </div>
         <div style="text-align:right;">
           <div style="font-size:12px;color:#64748b;">到職日</div>
-          <div style="font-size:12px;font-weight:700;">${emp.startDate || '--'}</div>
+          <div style="font-size:12px;font-weight:700;">${payslipHireDate(emp)}</div>
         </div>
       </div>
 
@@ -1938,6 +1938,12 @@ function buildAllPayslipsHtml(sigMap) {
   return html;
 }
 
+// 薪資單上的到職日（2026-12-07 使用者）：先用特休帳本的到職日（leaves/{年}.hireDate＝真正到職日），
+// 沒有才用員工資料的 startDate——⚠️ 調店時 startDate 會被改成調店日，不是到職日
+function payslipHireDate(emp) {
+  return ((leaveDataMap[emp.name] || {}).hireDate) || emp.startDate || '--';
+}
+
 function buildSinglePayslipHtml(emp, y, m, sig) {
   const rec = getSalaryRecord(emp.name);
   if(!rec) return '';
@@ -2065,7 +2071,9 @@ function buildSinglePayslipHtml(emp, y, m, sig) {
         <td style="border:1px solid #ccc;padding:4px 8px;font-weight:700;">${getDisplayName(emp.name)}</td>
         <td style="border:1px solid #ccc;padding:4px 8px;background:#d9e1f2;font-weight:800;">職稱</td>
         <td style="border:1px solid #ccc;padding:4px 8px;font-weight:700;">${role}</td>
-        <td style="border:1px solid #ccc;padding:4px 8px;text-align:center;font-weight:700;" colspan="2">${y}年${m}月份薪資單</td>
+        <td style="border:1px solid #ccc;padding:4px 8px;background:#d9e1f2;font-weight:800;">到職日</td>
+        <td style="border:1px solid #ccc;padding:4px 8px;font-weight:700;white-space:nowrap;">${payslipHireDate(emp)}</td>
+        <td style="border:1px solid #ccc;padding:4px 8px;text-align:center;font-weight:700;">${y}年${m}月份薪資單</td>
       </tr>
     </table>
     <table style="width:100%;border-collapse:collapse;font-size:11px;">

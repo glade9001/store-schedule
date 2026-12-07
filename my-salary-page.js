@@ -525,7 +525,9 @@ function openEmpModal(empName) {
   const total = calcTotal(rec);
 
   document.getElementById('empModalTitle').textContent = getDisplayName(empName);
-  document.getElementById('empModalRole').textContent = `${emp.role||''} · ${currentMonth.replace('-','年')}月`;
+  // 到職日（2026-12-07 使用者）：特休帳本的到職日優先，調店會改掉 startDate
+  const hire = (leaveDataMap[emp.name] || {}).hireDate || emp.startDate || '';
+  document.getElementById('empModalRole').textContent = `${emp.role||''} · ${currentMonth.replace('-','年')}月${hire ? ` · 到職日 ${hire}` : ''}`;
   document.getElementById('empModalTotal').textContent = `$${total.toLocaleString()}`;
   
   // 直接渲染一頁式三欄內容，my-salary 為唯讀檢視
