@@ -1872,11 +1872,7 @@ async function rejectSalary() {
 }
 
 
-// ===== EmailJS 薪資單寄送 =====
-const EMAILJS_SERVICE = 'service_p71v3nm';
-const EMAILJS_TEMPLATE = 'template_9ghp6s9';
-
-// 開啟薪資單 Modal（含 email 欄位）
+// ===== 薪資單（2026-12-07：只剩勞檢資料嵌入用 ?embed=1；Email 寄送已拿掉，使用者說不需要）=====
 function openPayslipModal() {
   if(!canApprove() && !(_embedPayslip && (salaryData.status || 'draft') === 'published')) {
     if(_embedPayslip) document.getElementById('appShell').insertAdjacentHTML('afterbegin', '<div style="padding:16px;font-weight:700;">這個月薪資還沒發布，發布後才看得到薪資單</div>');
@@ -1887,29 +1883,7 @@ function openPayslipModal() {
     `<option value="${e.name}">${e.name}（${e.role||''}）</option>`
   ).join('');
   renderPayslip();
-  renderEmailEmpList();
   openModal('payslipModal');
-}
-
-// 渲染 Email Modal
-function renderEmailEmpList() {
-  const sub = document.getElementById('emailModalSub');
-  if(sub) sub.textContent = `${currentStore} · ${getMonthLabel(currentMonth)} 薪資單`;
-  // 清空之前的進度
-  const progress = document.getElementById('sendProgress');
-  if(progress) { progress.style.display='none'; progress.innerHTML=''; }
-  const sendBtn = document.getElementById('sendBtn');
-  if(sendBtn) { sendBtn.disabled=false; sendBtn.textContent='📧 確認寄送'; }
-  const preview = document.getElementById('emailPreview');
-  if(preview) preview.style.display='none';
-}
-
-// 預覽 Email
-function previewEmail() {
-  const preview = document.getElementById('emailPreview');
-  const html = buildAllPayslipsHtml();
-  preview.style.display = 'block';
-  preview.innerHTML = html;
 }
 
 // 建立全店薪資單 HTML（一張A4兩人）
@@ -2247,11 +2221,6 @@ async function loadPayslipSigs() {
   return out;
 }
 
-// 壓縮 HTML（移除標籤間多餘空白）
-function minifyHtml(html) {
-  return html.replace(/>\s+</g, '><').replace(/\s{2,}/g, ' ').trim();
-}
-
 // 建立薪資單 CSS 區塊（供分批共用）
 function buildPayslipStyle() {
   return `<style>
@@ -2262,63 +2231,6 @@ function buildPayslipStyle() {
   </style>`;
 }
 
-// 寄送全店薪資單（分批，每批最多 BATCH_SIZE 人，避免超過 EmailJS 50KB 上限）
-async function sendAllPayslips() {
-  const email = document.getElementById('ownerEmail')?.value?.trim();
-  if(!email) { showToast('⚠️ 請填寫收件人 Email'); return; }
-
-  const emps = empList.filter(e => getSalaryRecord(e.name));
-  if(!emps.length) { showToast('⚠️ 無薪資記錄可寄送'); return; }
-
-  const BATCH_SIZE = 6;
-  const [y, m] = currentMonth.split('-').map(Number);
-  const style = buildPayslipStyle();
-  const batches = [];
-  for(let i = 0; i < emps.length; i += BATCH_SIZE) batches.push(emps.slice(i, i + BATCH_SIZE));
-
-  const sendBtn = document.getElementById('sendBtn');
-  const progress = document.getElementById('sendProgress');
-  sendBtn.disabled = true;
-  progress.style.display = 'block';
-
-  let failed = 0;
-  for(let b = 0; b < batches.length; b++) {
-    progress.innerHTML = `<div style="font-size:13px;color:var(--text-muted);">寄送第 ${b+1}/${batches.length} 封...</div>`;
-    let html = style;
-    const batch = batches[b];
-    for(let i = 0; i < batch.length; i += 2) {
-      html += `<div class="payslip-page">`;
-      html += buildSinglePayslipHtml(batch[i], y, m);
-      if(batch[i+1]) html += `<div class="cut-line">✂ ─────────────────────────────</div>` + buildSinglePayslipHtml(batch[i+1], y, m);
-      html += `</div>`;
-    }
-    const storeSuffix = batches.length > 1 ? ` (${b+1}/${batches.length})` : '';
-    try {
-      await emailjs.send(EMAILJS_SERVICE, EMAILJS_TEMPLATE, {
-        to_email: email,
-        store: currentStore + storeSuffix,
-        month: getMonthLabel(currentMonth),
-        payslip_html: minifyHtml(html),
-      });
-    } catch(e) {
-      failed++;
-      console.error(`第 ${b+1} 批寄送失敗:`, e);
-    }
-  }
-
-  if(failed === 0) {
-    progress.innerHTML = `<div style="background:#e8f5e9;border-radius:10px;padding:12px;font-size:13px;font-weight:700;color:#2e7d32;">
-      ✅ 已成功寄送至 ${email}${batches.length > 1 ? `（共 ${batches.length} 封）` : ''}
-    </div>`;
-    sendBtn.textContent = '✅ 已寄送';
-  } else {
-    progress.innerHTML = `<div style="background:#fce8e6;border-radius:10px;padding:12px;font-size:13px;font-weight:700;color:#c62828;">
-      ⚠️ 部分寄送失敗（${failed}/${batches.length} 封）
-    </div>`;
-    sendBtn.disabled = false;
-    sendBtn.textContent = '🔄 重新寄送';
-  }
-}
 
 // ===== 月份切換 =====
 function changeMonth(offset) {
@@ -3773,9 +3685,7 @@ function renderBottomAction() {
   el.style.flexWrap = 'wrap';
 
   if(perm === 'manager' || perm === 'owner' || perm === 'admin') {
-    const printBtn = canApprove() && s === 'published'
-      ? `<button class="action-btn" style="background:#6366f1;color:white;" onclick="openPayslipModal()">🖨️ 薪資單</button>`
-      : '';
+    const printBtn = '';   // 2026-12-07「🖨️ 薪資單」併進「🗃️ 勞檢資料」（同一份薪資單，店長也看得到已發布的）
     if(s === 'draft') {
       // 草稿：店長可送出
       el.innerHTML = `<button class="action-btn accent" onclick="submitSalary()">📤 送出薪資</button>`;
