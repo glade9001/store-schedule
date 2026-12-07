@@ -405,7 +405,7 @@ async function _confirmLeaveSettle() {
   if(!empName || !c) return;
   try {
     const done = await leaveSettledAlready(empName, _lsCase && _lsCase.effectDate, _lsCase && _lsCase.kind);
-    if(done) { alert(`不能重複結清：${getDisplayName(empName)} ${done}。\n\n如果金額有誤，請直接修改薪資的「特休折現／補休折現」，不要再結清一次。`); return; }
+    if(done) { alert(`不能重複結清：${getDisplayName(empName)} ${done}。\n\n如果金額有誤或要補發，請聯絡管理員調整（薪資畫面上的特休折現、補休折現不能直接改），不要再結清一次。`); return; }
   } catch(e) { showToast('❌ 讀不到結清紀錄，請稍後再試：' + e.message); return; }
   const amount = Math.round(parseFloat(document.getElementById('lsAmount').value) || 0);
   const st = salaryData.status || 'draft';
