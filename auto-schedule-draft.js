@@ -25,6 +25,12 @@ function asdConfigReady(cfg) {
   return hasDemand && hasStaff;
 }
 
+// 2026-12-07 選單整併：「自動排班設定」不再是選單項目，改從排班頁這顆按鈕進入
+function asdOpenSetup() {
+  var store = document.getElementById('storeSelector').value;
+  location.href = 'auto-schedule.html?store=' + encodeURIComponent(store) + '&ref=' + encodeURIComponent('schedule-V2.html?mode=admin');
+}
+
 function asdGoSetup(store) {
   if (confirm('「' + store + '」需先完成自動排班設定（每天各時段需要幾人、每個人可上的班別），才能產生草稿。\n\n要現在前往設定嗎？')) {
     location.href = 'auto-schedule.html?store=' + encodeURIComponent(store) + '&ref=' + encodeURIComponent('schedule-V2.html?mode=admin');
@@ -46,8 +52,10 @@ function asdRefreshBtn() {
   if (!btn) return;
   var store = document.getElementById('storeSelector').value;
   var week = document.getElementById('weekSelector').value;
-  if (!asdAllowedUser(store)) { btn.style.display = 'none'; return; }
+  var cfgBtn = document.getElementById('draftCfgBtn');
+  if (!asdAllowedUser(store)) { btn.style.display = 'none'; if (cfgBtn) cfgBtn.style.display = 'none'; return; }
   btn.style.display = 'inline-flex';
+  if (cfgBtn) cfgBtn.style.display = 'inline-flex';
   var why = asdBlockReason(store, week);
   btn.classList.toggle('disabled', !!why);
   btn.title = why || '依自動排班設定排出這週空白格的草稿，預覽後再決定要不要套用';

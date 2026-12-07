@@ -700,11 +700,10 @@ function dsShowIntro() {
     item('🙌', '幫門市排出剛好的人力', '店長會用這些數字看哪天生意好、哪天人排太多。'),
   ];
   document.getElementById('dsIntro').innerHTML = `<div class="intro-box">
-    <span class="intro-tag">🧪 實驗性功能</span>
     <div class="intro-title">每日營業記錄</div>
     <div class="intro-lead">${lead ? '每天記下營業額、來客數，累積越多天，分析越準。' : '店長指派你負責記錄每天的營業數字。'}</div>
     ${items.join('')}
-    <div class="intro-foot">${lead ? '不強制輸入，有記錄才看得到分析；可以在「作帳人員」指派日結的人代為輸入。功能還在試用，有覺得不好用的地方歡迎回饋。' : '可以修改最近 7 天的資料。功能還在試用，有覺得不好用的地方請跟店長說。'}</div>
+    <div class="intro-foot">${lead ? '可以在「作帳人員」指派日結的人代為輸入。有漏填的日子，作帳人員和店長每天會收到提醒。' : '可以修改最近 7 天的資料。有漏填的日子，每天晚上 8 點會收到提醒。'}</div>
     <button class="btn-primary" onclick="dsCloseIntro()">開始記錄</button>
   </div>`;
   document.getElementById('dsIntro').style.display = 'flex';

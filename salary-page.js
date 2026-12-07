@@ -3764,7 +3764,11 @@ function renderBottomAction() {
   const s = salaryData.status || 'draft';
   const perm = currentUser.permission;
 
-  if(!canEditSalary()) { el.style.display='none'; return; }
+  // 2026-12-07 選單整併：勞檢資料（薪資單・出勤記錄表・輪班表）從選單移到這裡，帶同一家店、同一個月
+  const lrBtn = (perm === 'manager' || perm === 'owner' || perm === 'admin')
+    ? `<button class="action-btn" style="background:#475569;color:white;flex-shrink:0;" onclick="location.href='labor-record.html?store='+encodeURIComponent(currentStore)+'&ym='+encodeURIComponent(currentMonth)+'&ref='+encodeURIComponent('salary.html')">🗃️ 勞檢資料</button>`
+    : '';
+  if(!canEditSalary()) { el.style.display = lrBtn ? 'flex' : 'none'; el.innerHTML = lrBtn; return; }
   el.style.display = 'flex';
   el.style.flexWrap = 'wrap';
 
@@ -3796,6 +3800,7 @@ function renderBottomAction() {
       el.innerHTML = `<button class="action-btn primary" disabled>等待審核中...</button>`;
     }
     el.innerHTML += `<button class="action-btn" style="background:#0891b2;color:white;flex-shrink:0;" onclick="openCostModal()">📊 人事成本</button>`;
+    el.innerHTML += lrBtn;
   }
 }
 

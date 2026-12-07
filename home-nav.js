@@ -19,8 +19,7 @@ var HN_GROUPS = [
   { key: 'goods',  title: '商品查詢',   fav: '', fold: true },   // 2026-11-08 使用者：商品相關三個工具（報廢條碼、條碼查詢、品號查詢）收成一組
   { key: 'sched',  title: '排班・出勤', fav: 'mgmt', fold: true },
   { key: 'people', title: '人事・薪資', fav: 'mgmt', fold: true },
-  { key: 'ops',    title: '營運',       fav: 'mgmt', fold: true },
-  { key: 'docs',   title: '文件報表',   fav: 'mgmt', fold: true },
+  { key: 'ops',    title: '門市經營',   fav: 'mgmt', fold: true },   // 2026-12-07 選單整併：拿掉「文件報表」組，盤點資料移到這裡
   { key: 'tools',  title: '管理工具',   fav: 'mgmt', fold: true },
   { key: 'sys',    title: '系統',       fav: '', fold: true, hint: '設定、教學、登出' },
 ];
@@ -40,17 +39,14 @@ var HOME_FEATURES = [
   { id: 'dailySalesInput', group: 'acct', icon: '🧾', label: '輸入營業額', sub: '早班日結後輸入營業額、來客數', go: 'daily-sales.html', show: function () { return !hnIsLead() && HN_DS_INPUTTER; }, kw: '營業額 來客 日結' },
   { id: 'todo',      group: 'me', icon: '✅', label: '代辦清單',   sub: '待辦事項與公告',           go: 'todo.html', kw: '待辦 公告' },
   // ── 管理（店長以上）──
-  { id: 'adminSchedule', group: 'sched',  icon: '📋', label: '排班',       sub: '排班、發布班表',             go: 'schedule-V2.html?mode=admin', show: hnIsLead },
-  { id: 'autoSchedule',  group: 'sched',  icon: '🤖', label: '自動排班設定', sub: '時段人數需求、人員可上班別', go: 'auto-schedule.html?ref=home.html', show: hnIsLead, kw: 'AI 自動排班 需求 可上班別 寒暑假' },
+  { id: 'adminSchedule', group: 'sched',  icon: '📋', label: '排班',       sub: '排班、發布班表、自動排班草稿', go: 'schedule-V2.html?mode=admin', show: hnIsLead, kw: 'AI 自動排班 草稿 草稿設定 需求 可上班別 寒暑假' },  // 自動排班設定 2026-12-07 併入排班頁「⚙️ 草稿設定」
   { id: 'attendance',    group: 'sched',  icon: '🗂️', label: '出勤管理',   sub: '打卡紀錄、補登審核、缺卡',   go: 'attendance.html', show: hnIsLead, kw: '打卡 補登 審核 遲到' },
-  { id: 'inspection',    group: 'docs',   icon: '📦', label: '盤點資料',   sub: '輪班表、出勤記錄表、薪資單', go: 'inspection.html?ref=home.html', show: hnIsLead },
-  { id: 'laborRecord',   group: 'docs',   icon: '🗃️', label: '勞檢資料', sub: '每月薪資單・出勤記錄表・輪班表一次看', go: 'labor-record.html?ref=home.html', show: hnIsLead, kw: '勞檢 出勤紀錄 出勤表 匯出 簽名' },
-  { id: 'salary',        group: 'people', icon: '💳', label: '算薪水',     sub: '每月薪資計算與發布',         go: 'salary.html', show: hnIsLead, kw: '薪資 匯出 月結 Excel PDF 簽收' },  // 薪資匯出 2026-10-10 併入（加盟主看得到「📤 月結與匯出」）
+  { id: 'salary',        group: 'people', icon: '💳', label: '算薪水',     sub: '每月薪資計算與發布、勞檢資料', go: 'salary.html', show: hnIsLead, kw: '薪資 匯出 月結 Excel PDF 簽收 勞檢 出勤紀錄 出勤表 簽名' },  // 勞檢資料 2026-12-07 併入（薪水頁按鈕列「🗃️ 勞檢資料」）  // 薪資匯出 2026-10-10 併入（加盟主看得到「📤 月結與匯出」）
   { id: 'employees',     group: 'people', icon: '👥', label: '員工資料',   sub: '帳號、職位、調店、離職',     go: 'employee-mgmt.html', show: hnIsLead, kw: '員工 帳號 密碼 離職' },
   { id: 'leaveMgmt',     group: 'people', icon: '📆', label: '員工特補休', sub: '假別管理、紀錄查詢',         go: 'leave.html?mode=mgmt', show: hnIsLead, kw: '特休 補休' },
-  { id: 'performance',   group: 'ops',    icon: '📊', label: '經營績效',   sub: '每月門市損益輸入、同期比較', go: 'performance.html', show: hnIsLead, kw: '損益 營業額 盤損' },
-  { id: 'dailySales',    group: 'ops',    icon: '🧾', label: '每日營業',   sub: '營業額、來客數輸入與分析', go: 'daily-sales.html', show: hnIsLead, kw: '營業額 來客 日結 客單價' },
-  { id: 'monthReport',   group: 'ops',    icon: '📋', label: '月結與月報', sub: '月底檢查、店長月報', go: 'month-report.html', show: hnIsLead, kw: '月結 結帳 月報 檢查 簽收' },
+  // 2026-12-07 選單整併：每日營業＋經營績效合成「門市經營」（兩頁上方共用分頁 store-ops-tabs.js）；月結與月報整頁拿掉
+  { id: 'storeOps',      group: 'ops',    icon: '🏪', label: '門市經營',   sub: '每日營業、每月損益與同期比較', go: 'daily-sales.html', show: hnIsLead, kw: '損益 經營績效 營業額 盤損 來客 日結 客單價 每日營業' },
+  { id: 'inspection',    group: 'ops',    icon: '📦', label: '盤點資料',   sub: '盤點用的輪班表、出勤記錄表、薪資單', go: 'inspection.html?ref=home.html', show: hnIsLead },
   { id: 'owner',         group: 'ops',    tier: 'owner', icon: '👑', label: '決策儀表板', sub: '三店總覽、人事分析、店長管理力',       go: 'owner-dashboard.html', show: hnIsOwner, kw: '加盟主 人事分析 人事成本 加班 跨店支援' },  // 人事分析 2026-10-10 併入儀表板〔人事〕分頁
   { id: 'cityAdmin',     group: 'tools',  tier: 'admin', icon: '🧾', label: 'CITY手順管理', sub: '確認每週同步的變動後發佈', go: 'city-admin.html', show: hnIsAdmin },
   { id: 'audit',         group: 'tools',  tier: 'admin', icon: '🩺', label: '資料健檢',   sub: '假別／到職日／跨店一致性',   go: 'data-audit.html', show: hnIsAdmin },
@@ -139,26 +135,43 @@ function hnGo(id) {
 var hnFavs = null;        // { me:[], mgmt:[] }；null＝尚未設定（用預設）
 var hnUserDoc = null;     // users/{uid} 快照資料（常用＋教學紀錄）
 var hnUserDocPromise = null;
+var hnUserDocRemoteOk = false;   // 這次載入有沒有成功讀到雲端的 users/{uid}
+var hnDsInputterPromise = null;
 
 function hnDefaultFavs() {
   return {
     me: ['schedule', 'leaveReq', 'mySalary'],
-    mgmt: hnIsOwner() ? ['owner', 'performance', 'salary'] : ['adminSchedule', 'salary', 'attendance'],
+    mgmt: hnIsOwner() ? ['owner', 'storeOps', 'salary'] : ['adminSchedule', 'salary', 'attendance'],
   };
+}
+// 已經併掉的入口 → 換成併進去的那一個（2026-12-07 選單整併）；monthReport 整頁拿掉，沒有對應
+var HN_FAV_ALIAS = { performance: 'storeOps', dailySales: 'storeOps', autoSchedule: 'adminSchedule', laborRecord: 'salary' };
+function hnMapFavIds(ids) {
+  var out = [];
+  ids.forEach(function (id) { id = HN_FAV_ALIAS[id] || id; if (hnFeature(id) && out.indexOf(id) < 0) out.push(id); });
+  return out;
 }
 // 兩區各自回退預設：員工只改過「常用功能」時，mgmt 仍是 null，之後升店長／加盟主會拿到對應角色的預設
 function hnCurrentFavs() {
   var d = hnDefaultFavs();
   var me = (hnFavs && Array.isArray(hnFavs.me)) ? hnFavs.me : d.me;
   var mgmt = (hnFavs && Array.isArray(hnFavs.mgmt)) ? hnFavs.mgmt : d.mgmt;
-  // 已經拿掉的入口（例：2026-10-10 人事分析併入儀表板）存在別人的常用裡 → 略過，不讓整排捷徑出錯
-  var ok = function (id) { return !!hnFeature(id); };
-  return { me: me.filter(ok), mgmt: mgmt.filter(ok) };
+  // 已經拿掉的入口（例：2026-10-10 人事分析併入儀表板）存在別人的常用裡 → 換成新入口或略過，不讓整排捷徑出錯
+  return { me: hnMapFavIds(me), mgmt: hnMapFavIds(mgmt) };
 }
 function hnLocalKey() { return 'homeUserDoc:' + (currentUser?.uid || ''); }
 
 // 先用本機快取畫、再讀遠端；同一次載入只讀一次 users/{uid}
+var hnLoadedFor = '';   // 快取是誰的：登出不會重新整理頁面，同一支手機換人登入要重讀（2026-12-07）
+function hnResetIfOtherUser() {
+  var k = (currentUser?.uid || '') + '|' + (currentUser?.store || '') + '|' + (currentUser?.empName || '') + '|' + (currentUser?.permission || '');
+  if (k === hnLoadedFor) return;
+  hnLoadedFor = k;
+  hnUserDocPromise = null; hnUserDoc = null; hnFavs = null; hnUserDocRemoteOk = false;
+  hnDsInputterPromise = null; HN_DS_INPUTTER = false;
+}
 function hnLoadUserDoc() {
+  hnResetIfOtherUser();
   if (hnUserDocPromise) return hnUserDocPromise;
   try {
     var c = JSON.parse(localStorage.getItem(hnLocalKey()) || 'null');
@@ -171,11 +184,13 @@ function hnLoadUserDoc() {
         window.db.collection('users').doc(currentUser.uid).get(),
         new Promise(function (res) { setTimeout(function () { res(null); }, 6000); }), // ⚠️ get 卡住不會 reject
       ]);
+      if (snap && !snap.exists) hnUserDocRemoteOk = true;   // 雲端確定沒有＝真的沒設定過
       if (snap && snap.exists) {
         var d = snap.data() || {};
         hnUserDoc = { homeFavs: d.homeFavs || null, homeTour: d.homeTour || null, pushInvite: d.pushInvite || null, a2hsInvite: d.a2hsInvite || null,
           preStartUntil: d.preStartUntil && d.preStartUntil.toMillis ? d.preStartUntil.toMillis() : 0 };
         hnFavs = hnUserDoc.homeFavs;
+        hnUserDocRemoteOk = true;
         try { localStorage.setItem(hnLocalKey(), JSON.stringify(hnUserDoc)); } catch (e) {}
       }
     } catch (e) { console.warn('讀取首頁常用設定失敗:', e); }
@@ -230,17 +245,30 @@ function renderQuickBtns() {
 
 // 作帳人員旗標：一般員工才需要查（店長以上本來就看得到每日營業）；讀到後重畫首頁常用與抽屜
 function hnLoadDsInputter() {
-  if (!currentUser || hnIsLead() || !currentUser.store || !currentUser.empName || !window.db) return;
-  window.db.collection('stores').doc(currentUser.store).collection('config').doc('dailySales').get().then(function (d) {
+  hnResetIfOtherUser();
+  if (hnDsInputterPromise) return hnDsInputterPromise;
+  if (!currentUser || hnIsLead() || !currentUser.store || !currentUser.empName || !window.db) return (hnDsInputterPromise = Promise.resolve());
+  return (hnDsInputterPromise = window.db.collection('stores').doc(currentUser.store).collection('config').doc('dailySales').get().then(function (d) {
     var on = !!(d.exists && (d.data().inputters || []).indexOf(currentUser.empName) >= 0);
     if (on === HN_DS_INPUTTER) return;
     HN_DS_INPUTTER = on;
     renderQuickBtns(); renderNavDrawer();
-  }).catch(function () {});
+  }).catch(function () {}));
+}
+
+// ⚠️ 2026-12-07 修「常用功能自己回到預設」：
+//   ① 雲端設定還沒讀到時，畫面暫時是預設值；這時按 ☆／編輯會把「預設＋這次改動」存回去，蓋掉原本的自訂。
+//   ② 作帳人員的「輸入營業額」要等作帳身分讀到才顯示；在那之前修改常用，會被當成沒權限而刪掉。
+//   所以修改常用前一定先等兩者都讀完；雲端讀不到就不讓改（寧可請他稍後再試，也不要蓋掉）。
+async function hnFavsReady() {
+  await Promise.all([hnLoadUserDoc(), hnLoadDsInputter()]);
+  if (!hnUserDocRemoteOk) { showToast('⚠️ 還沒讀到你的常用設定，請確認網路後再試一次'); return false; }
+  return true;
 }
 
 // 首頁載入時呼叫：先畫（快取或預設），遠端回來若不同再重畫
 function initHomeNav() {
+  hnResetIfOtherUser();
   renderQuickBtns();
   hnLoadDsInputter();
   hnLoadUserDoc().then(function () {
@@ -337,7 +365,8 @@ function renderNavDrawer() {
   body.innerHTML = html;
 }
 
-function hnToggleFav(id) {
+async function hnToggleFav(id) {
+  if (!(await hnFavsReady())) return;
   var f = hnFeature(id);
   var kind = f && hnFavKind(f);
   if (!kind) return;
@@ -363,7 +392,8 @@ function hnToggleFav(id) {
 // ===== 編輯常用（調順序、移除、恢復預設）=====
 var hnEditDraft = null;
 
-function openFavEditor() {
+async function openFavEditor() {
+  if (!(await hnFavsReady())) return;
   var favs = hnCurrentFavs();
   hnEditDraft = {
     me: favs.me.filter(function (id) { return hnVisible(hnFeature(id)); }),

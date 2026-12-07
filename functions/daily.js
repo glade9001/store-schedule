@@ -1,7 +1,7 @@
 // ===== daily.js（2026-10-16 從 index.js 拆出來；程式原文照搬、只加 require／exports 接線）=====
 const R = require("./runners"); // 排程工作登記處（2026-12-04 排程合併）
 // 拆法：只有這個功能用到的放這裡，兩個以上功能用到的放 common.js。新增共用小函式請放 common.js。
-const { getFirestore, FieldValue } = require("firebase-admin/firestore");
+const { getFirestore, FieldValue, FieldPath } = require("firebase-admin/firestore");
 const { onDocumentWritten, onDocumentCreated, onDocumentWrittenWithAuthContext } = require("firebase-functions/v2/firestore");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { LINE_TOKEN, VAPID_PRIVATE, WEEK_DAYS, deliverToPeople, loadPushIndex, maintenanceOn, notifyOneEmp, notifyStoreManagers, pushFromText, sendPushToUids, taipeiYM, weekMondayDate, weekStrOfTp } = require("./common");
@@ -251,6 +251,47 @@ const missClockReminder = (
   }
 );
 
+// ===== 每日營業漏填（2026-12-07 每日營業轉正式功能）=====
+// 範圍＝「昨天所在月份」的 1 號到昨天（今天還沒日結不算；1 號時檢查上個月整月）。
+// 漏填＝沒有那天的文件、或 sales 是空的（與月結頁原本的判斷一致）。
+async function dsMissingDates(db, store) {
+  const y = new Date(Date.now() + 8 * 3600000 - 86400000).toISOString().slice(0, 10);
+  const first = y.slice(0, 8) + "01";
+  const snap = await db.collection("stores").doc(store).collection("dailySales")
+    .where(FieldPath.documentId(), ">=", first).where(FieldPath.documentId(), "<=", y).get().catch(() => null);
+  if (!snap) return null; // 讀不到就不提醒，免得誤報整個月
+  const have = new Set();
+  snap.forEach((d) => { const x = d.data() || {}; if (x.sales != null && x.sales !== "") have.add(d.id); });
+  const out = [];
+  for (let d = first; d <= y; d = new Date(Date.parse(d + "T00:00:00Z") + 86400000).toISOString().slice(0, 10)) {
+    if (!have.has(d)) out.push(d);
+  }
+  return out;
+}
+const dsDayList = (dates) => dates.slice(0, 6).map((d) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`).join("、") + (dates.length > 6 ? ` 等 ${dates.length} 天` : "");
+
+// 作帳人員（config/dailySales.inputters）：每天 20:00 推播提醒補填，沒漏就不發。店長另在 17:00 待辦摘要裡看到。
+const dailySalesReminder = (
+  async () => {
+    const db = getFirestore();
+    if (await maintenanceOn(db)) return;
+    const cfg = await db.collection("settings").doc("globalConfig").get().catch(() => null);
+    const conf = cfg && cfg.exists ? cfg.data() : {};
+    const stores = (conf.stores || []).filter((s) => s && s !== "人力支援");
+    for (const store of stores) {
+      const c = await db.collection("stores").doc(store).collection("config").doc("dailySales").get().catch(() => null);
+      const inputters = (c && c.exists && c.data().inputters) || [];
+      if (!inputters.length) continue;
+      const miss = await dsMissingDates(db, store);
+      if (!miss || !miss.length) continue;
+      for (const emp of inputters) {
+        await notifyOneEmp(db, emp, store, "", { vapid: VAPID_PRIVATE.value() },
+          { pushOnly: true, push: { title: `🧾 ${store}每日營業還有 ${miss.length} 天沒輸入`, body: `${dsDayList(miss)}\n點這裡補輸入`, url: "daily-sales.html", tag: `ds-miss-${store}` } });
+      }
+    }
+  }
+);
+
 // ===== 店長每日待辦摘要：每天 17:00 一則，沒事就不發 =====
 // 2026-09-02 額度預算化。取代原本六條各自為政的店長端通知（8 月合計約 236 則）：
 //   補登申請待審 170、pnl 未輸入 ~25、上週出勤彙整 13、加班申請待審 9、月底結帳 4、跨店支援另計。
@@ -412,7 +453,7 @@ const managerDigest = (
       if (pnlDue) {
         const pSnap = await db.collection("stores").doc(store).collection("pnl").doc(pnlDueMonth).get().catch(() => null);
         if (!pSnap || !pSnap.exists) {
-          blocks.push(`📊 尚未輸入 ${+pnlDueMonth.slice(5)} 月經營績效（損益表）\n・「更多管理 → 經營績效專區」，請於 10 號前完成`);
+          blocks.push(`📊 尚未輸入 ${+pnlDueMonth.slice(5)} 月經營績效（損益表）\n・「☰ → 門市經營 → 每月損益」，請於 10 號前完成`);
         }
       }
 
@@ -436,6 +477,10 @@ const managerDigest = (
         }
       }
       if (gaps.length) blocks.push(`🆘 待補缺口 ${gaps.length} 格（本週＋下週）　尚無人支援\n${listOf(gaps)}`);
+
+      // 7-2. 每日營業漏填（2026-12-07 轉正式功能；作帳人員另在 20:00 收到提醒）
+      const dsMiss = await dsMissingDates(db, store);
+      if (dsMiss && dsMiss.length) blocks.push(`🧾 每日營業漏填 ${dsMiss.length} 天\n・${dsDayList(dsMiss)}`);
 
       // 8. 月底結帳（原 scheduledMonthEndReminder，改成掛在摘要裡）
       if (isMonthEnd) blocks.push("🧾 今天是月底：結帳 17:00、匯款 17:59 前\n・週轉金請勿超過留存上限");
@@ -476,7 +521,11 @@ async function memoPhoneCleanup(db) {
 const DAILY_REMINDERS = {
   15: { run: salaryAckReminder, retry: true },
   17: { run: managerDigest, retry: false },
-  20: { run: missClockReminder, retry: false },
+  20: { run: async () => {   // 缺卡＋每日營業漏填同一個時段，一件失敗不影響另一件
+    let err = null;
+    for (const f of [missClockReminder, dailySalesReminder]) { try { await f(); } catch (e) { console.error("[dailyReminders] 20:00", e); err = e; } }
+    if (err) throw err;
+  }, retry: false },
 };
 R.scheduledDailyReminders = ( // 2026-12-04 排程合併：由 schedules.js 依時間呼叫（原設定 { schedule: "0 15,17,20 * * *", timeZone: "Asia/Taipei", region: "asia-east1", secrets: [LINE_TOKEN, VAPID_PRIVATE], retryCount: 3 }）
   async () => {

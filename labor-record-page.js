@@ -37,6 +37,10 @@ window.onload = async () => {
   const mSel = document.getElementById('lrMonth'), now = new Date(), opts = [];
   for (let i = 0; i < 13; i++) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); opts.push(`${d.getFullYear()}-${lrPad(d.getMonth() + 1)}`); }
   mSel.innerHTML = opts.map((m, i) => `<option value="${m}"${i === 1 ? ' selected' : ''}>${m.replace('-', ' 年 ')} 月${i === 0 ? '（本月，尚未結束）' : ''}</option>`).join('');
+  // 2026-12-07 從算薪水頁進來會帶 ?store=&ym=：直接打開那家店、那個月
+  const qp = new URLSearchParams(location.search), qs = qp.get('store'), qm = qp.get('ym');
+  if (qs && stores.includes(qs)) sSel.value = qs;
+  if (qm && opts.includes(qm)) { mSel.value = qm; lrLoadAndShow(); }
 };
 
 function lrReset() { lrData = null; document.getElementById('lrResult').innerHTML = ''; }
