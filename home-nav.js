@@ -45,7 +45,7 @@ var HOME_FEATURES = [
   { id: 'employees',     group: 'people', icon: '👥', label: '員工資料',   sub: '帳號、職位、調店、離職',     go: 'employee-mgmt.html', show: hnIsLead, kw: '員工 帳號 密碼 離職' },
   { id: 'leaveMgmt',     group: 'people', icon: '📆', label: '員工特補休', sub: '假別管理、紀錄查詢',         go: 'leave.html?mode=mgmt', show: hnIsLead, kw: '特休 補休' },
   // 2026-12-07 選單整併：每日營業＋經營績效合成「門市經營」（兩頁上方共用分頁 store-ops-tabs.js）；月結與月報整頁拿掉
-  { id: 'storeOps',      group: 'ops',    icon: '🏪', label: '門市經營',   sub: '每日營業、每月損益與同期比較', go: 'daily-sales.html', show: hnIsLead, kw: '損益 經營績效 營業額 盤損 來客 日結 客單價 每日營業' },
+  { id: 'storeOps',      group: 'ops',    icon: '🏪', label: '門市經營',   sub: '每日營業、每月損益、類別毛利', go: 'daily-sales.html', show: hnIsLead, kw: '損益 經營績效 營業額 盤損 來客 日結 客單價 每日營業 類別 毛利 PMA 區平均 報表 上傳' },
   { id: 'inspection',    group: 'ops',    icon: '📦', label: '盤點資料',   sub: '盤點用的輪班表、出勤記錄表、薪資單', go: 'inspection.html?ref=home.html', show: hnIsLead },
   { id: 'owner',         group: 'ops',    tier: 'owner', icon: '👑', label: '決策儀表板', sub: '三店總覽、人事分析、店長管理力',       go: 'owner-dashboard.html', show: hnIsOwner, kw: '加盟主 人事分析 人事成本 加班 跨店支援' },  // 人事分析 2026-10-10 併入儀表板〔人事〕分頁
   { id: 'cityAdmin',     group: 'tools',  tier: 'admin', icon: '🧾', label: 'CITY手順管理', sub: '確認每週同步的變動後發佈', go: 'city-admin.html', show: hnIsAdmin },

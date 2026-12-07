@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1a73e8">
+<title>🏪 門市經營</title>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="firebase-init.js"></script>
+<link rel="stylesheet" href="daily-sales-page.css">
+<link rel="stylesheet" href="category-gp-page.css">
+</head>
+<body>
+<div id="loadingOverlay"><div class="spinner"></div><div id="loadingText">載入中…</div></div>
+
+<div class="header">
+  <button class="header-back" onclick="cgBack()">← 返回</button>
+  <div class="header-title">🏪 門市經營</div>
+  <select id="cgStore" class="store-sel" onchange="cgOnStore()" style="display:none;"></select>
+</div>
+
+<div class="wrap">
+  <div id="cgMonthBar"></div>
+  <div id="cgMain"></div>
+  <div id="cgUpload"></div>
+</div>
+<div id="toast"></div>
+
+<script src="category-gp-page.js"></script>
+<script src="store-ops-tabs.js"></script>
+</body>
+</html>
