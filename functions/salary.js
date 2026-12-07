@@ -534,11 +534,15 @@ exports.onSalaryEditLog = onDocumentWrittenWithAuthContext(
     if (!changed.length) return;
     const db = getFirestore();
     let by = "系統", byPerm = "";
-    if (event.authType === "app_user" && event.authId) {
+    // ⚠️ 2026-12-07 修：原本要 authType === "app_user" 才查名字，實際從 app 存檔 authType 不是這個值 → 全部記成「系統」
+    //    （authId 有記到，加盟主刪品保獎勵還查得到人）。改成有 authId 就查 users，查得到才用名字。
+    if (event.authId) {
       const u = await db.collection("users").doc(event.authId).get().catch(() => null);
-      const ud = u && u.exists ? u.data() : {};
-      by = ud.displayName || ud.empName || "未知使用者";
-      byPerm = ud.permission || "";
+      if (u && u.exists) {
+        const ud = u.data() || {};
+        by = ud.displayName || ud.empName || "未知使用者";
+        byPerm = ud.permission || "";
+      }
     }
     const store = fixStoreName(event.params.store);
     const month = event.params.month;

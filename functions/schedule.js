@@ -189,13 +189,13 @@ exports.onScheduleCellLog = onDocumentWrittenWithAuthContext(
     if (!changed.length) return;
     const db = getFirestore();
     let by = "系統";
-    if (event.authType === "app_user" && event.authId) {
+    // ⚠️ 2026-12-07 修：同薪資修改紀錄，原本 authType 判斷不成立 → 全部記成「系統」，而且沒存 uid（以前的查不回來）
+    if (event.authId) {
       const u = await db.collection("users").doc(event.authId).get().catch(() => null);
-      const ud = u && u.exists ? u.data() : {};
-      by = ud.displayName || ud.empName || "未知使用者";
+      if (u && u.exists) { const ud = u.data() || {}; by = ud.displayName || ud.empName || "未知使用者"; }
     }
     const store = fixStoreName(event.params.store);
-    const items = changed.map((c, i) => ({ ...c, at: now, seq: i, by }));
+    const items = changed.map((c, i) => ({ ...c, at: now, seq: i, by, byUid: event.authId || "" }));
     await db.collection("scheduleChanges").doc(`${store}__${weekStr}`).set({
       store, weekStr, updatedAt: now,
       items: FieldValue.arrayUnion(...items),

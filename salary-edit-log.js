@@ -74,6 +74,12 @@
         const snap = await window.db.collection('salaryEditLog').doc(key).get();
         cache = snap.exists ? (snap.data().items || []) : [];
         cacheKey = key;
+        // 2026-12-07 前的紀錄因後端 bug 都寫「系統」，但有 byUid → 顯示時用帳號查出真正的人（紀錄本身不改）
+        const uids = [...new Set(cache.filter(it => it.by === '系統' && it.byUid).map(it => it.byUid))];
+        const who = {};
+        await Promise.all(uids.map(uid => window.db.collection('users').doc(uid).get()
+          .then(d => { if (d.exists) who[uid] = d.data(); }).catch(() => {})));
+        cache.forEach(it => { const u = it.by === '系統' && who[it.byUid]; if (u) { it.by = u.displayName || u.empName || it.by; it.byPerm = u.permission || ''; } });
       } catch (e) {
         el.innerHTML = `<div style="margin-top:14px;font-size:13px;color:var(--danger,#dc2626);">讀不到修改紀錄（${esc(e.code || e.message)}）</div>`;
         return;
