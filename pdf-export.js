@@ -91,8 +91,23 @@ function pdfxReadyDialog(file, blob) {
  * 一頁一張按 A4 寬（794px）排版，縮到螢幕寬（雙指可再放大）；右上角關閉。
  * @param html 要預覽的 HTML（各頁自己的 <style> 也可以放進來）  @param title 標題
  */
+// 2026-12-07 使用者：預覽保留，按「匯出 PDF」才產生檔案（一頁一張 A4，頁的選擇器自動判斷：薪資單 .payslip-page、其他 .sheet）
+var pdfxCurrent = null;   // 目前開著的預覽 { html, pageSel, filename }；勞檢資料的薪資單框（iframe）從外層呼叫 pdfxExportCurrent
+// iPhone 主畫面 App 不支援 window.print()，按了沒反應 → 那裡不顯示「列印」
+function pdfxCanPrint() { return !(window.navigator && window.navigator.standalone === true); }
+async function pdfxExportCurrent(btn) {
+  if (!pdfxCurrent) return;
+  const c = pdfxCurrent, label = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '產生中…'; }
+  try {
+    await pdfxFromHtml(c.html, c.pageSel, c.filename, (i, n) => { if (btn) btn.textContent = `產生中 ${i}/${n}`; });
+  } catch (e) { alert('匯出失敗：' + (e && e.message || e)); }
+  finally { if (btn) { btn.disabled = false; btn.textContent = label; } }
+}
 function pdfxPreview(html, title) {
   pdfxPrintCss();
+  pdfxCurrent = { html, pageSel: /payslip-page/.test(html) ? '.payslip-page' : '.sheet',
+    filename: String(title || '匯出').replace(/[\\/:*?"<>|（）()]/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf' };
   const ov = document.createElement('div');
   ov.className = 'pdfx-ov';
   // -webkit-text-size-adjust：iPhone 會把縮小顯示的寬版面裡某些字自動放大（「溝通事項」變超大、半頁被擠到裁掉），要關掉
@@ -100,8 +115,9 @@ function pdfxPreview(html, title) {
   const safe = String(title || '預覽').replace(/[<>&]/g, '');
   ov.innerHTML = `<div data-k="bar" style="flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:10px 14px;padding-top:max(10px, env(safe-area-inset-top));background:#0f766e;color:#fff;">
       <div style="flex:1;font-size:16px;font-weight:800;">👀 ${safe}</div>
-      <button data-k="print" style="min-height:40px;padding:0 14px;border:0;border-radius:10px;background:#fbbf24;color:#1c2321;font-size:15px;font-weight:800;">🖨️ 列印 / 存 PDF</button>
-      <button data-k="close" style="min-height:40px;padding:0 16px;border:0;border-radius:10px;background:#fff;color:#0f766e;font-size:15px;font-weight:800;">關閉</button></div>
+      ${pdfxCanPrint() ? '<button data-k="print" style="min-height:40px;padding:0 12px;border:0;border-radius:10px;background:#fff;color:#0f766e;font-size:15px;font-weight:800;">🖨️ 列印</button>' : ''}
+      <button data-k="pdf" style="min-height:40px;padding:0 12px;border:0;border-radius:10px;background:#fbbf24;color:#1c2321;font-size:15px;font-weight:800;">📤 匯出 PDF</button>
+      <button data-k="close" style="min-height:40px;padding:0 14px;border:0;border-radius:10px;background:#fff;color:#0f766e;font-size:15px;font-weight:800;">關閉</button></div>
     <div data-k="scroll" style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:12px;">
       <div data-k="paper" style="width:794px;transform-origin:top left;"></div></div>`;
   const paper = ov.querySelector('[data-k=paper]');
@@ -119,7 +135,8 @@ function pdfxPreview(html, title) {
   ov.addEventListener('click', e => {
     const k = e.target.getAttribute && e.target.getAttribute('data-k');
     if (k === 'print') window.print();   // 同盤點資料：列印對話框裡可以選「另存為 PDF」
-    if (k === 'close') { window.removeEventListener('resize', fit); ov.remove(); document.body.classList.remove('pdfx-open'); }
+    if (k === 'pdf') pdfxExportCurrent(e.target);
+    if (k === 'close') { window.removeEventListener('resize', fit); ov.remove(); document.body.classList.remove('pdfx-open'); pdfxCurrent = null; }
   });
   window.addEventListener('resize', fit);
   document.body.appendChild(ov);

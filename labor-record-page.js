@@ -124,7 +124,7 @@ function lrRender() {
       <button class="lr-big" onclick="lrShowSched()">📋 職員輪班表<span>每週一張</span></button>
       <button class="lr-big" onclick="lrPrint(lrMode, true)">🗂️ 出勤記錄表<span>一人一張</span></button>
       <button class="lr-big" onclick="lrShowPay()">💰 薪資單<span>兩人一頁</span></button>
-      <div class="meta">按下去直接預覽印出來的樣子，右上角「🖨️ 列印 / 存 PDF」可以印或存成 PDF（列印對話框選「另存為 PDF」）。<button class="btn-mini" onclick="lrExcel()">📊 下載 Excel</button></div>
+      <div class="meta">按下去直接預覽印出來的樣子，右上角「📤 匯出 PDF」存成檔案（可傳 LINE、存到檔案）。<button class="btn-mini" onclick="lrExcel()">📊 下載 Excel</button></div>
     </div>
     <div class="meta">電子簽名版：已電子簽署的印出簽名與簽署時間（到分鐘），沒簽或簽後有異動的印出狀態，請手簽；店長欄一律手簽。空白版＝全部手簽。列印對話框可以只選某幾頁。</div>
     ${D.ym >= LR_VIEW_START ? '<div class="meta">員工端出勤表：沒有勞基法紅字的，薪資發布後員工就看得到並一起簽名；有紅字的先暫緩，修正後自動開放，或確認無誤後按「開放給員工」。員工端看不到紅字內容。</div>' : ''}
@@ -158,7 +158,7 @@ async function lrPrint(mode, asPdf) {
   let sigs = {};
   if (mode === 'esign') { lrLoading('讀取電子簽名…'); sigs = await lrLoadSigs(list); lrLoaded(); }
   const html = list.map(x => lrSheetHtml(D, x, mode === 'esign' ? sigs[x.emp.name] : null)).join('');
-  if (asPdf) {   // 預覽（手機用；使用者 2026-11-25：不用 PDF，直接預覽）
+  if (asPdf) {   // 預覽（手機用；2026-12-07 預覽右上角可「📤 匯出 PDF」）
     pdfxPreview(html, `${D.store} ${D.ym.replace('-', ' 年 ')} 月 出勤紀錄表${mode === 'esign' ? '（電子簽名版）' : '（空白版）'}`);
     return;
   }
@@ -192,12 +192,20 @@ function lrShowPay() {
   ov.style.cssText = 'position:fixed;inset:0;z-index:100000;background:#e5e7eb;display:flex;flex-direction:column;';
   ov.innerHTML = `<div style="flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:10px 14px;padding-top:max(10px, env(safe-area-inset-top));background:#0f766e;color:#fff;">
       <div style="flex:1;font-size:16px;font-weight:800;">👀 ${lrEsc(D.store)} ${D.ym.replace('-', ' 年 ')} 月 薪資單${lrMode === 'esign' ? '（電子簽名版）' : '（空白版）'}</div>
-      <button data-k="print" style="min-height:40px;padding:0 14px;border:0;border-radius:10px;background:#fbbf24;color:#1c2321;font-size:15px;font-weight:800;">🖨️ 列印 / 存 PDF</button>
-      <button data-k="close" style="min-height:40px;padding:0 16px;border:0;border-radius:10px;background:#fff;color:#0f766e;font-size:15px;font-weight:800;">關閉</button></div>
+      ${pdfxCanPrint() ? '<button data-k="print" style="min-height:40px;padding:0 12px;border:0;border-radius:10px;background:#fff;color:#0f766e;font-size:15px;font-weight:800;">🖨️ 列印</button>' : ''}
+      <button data-k="pdf" style="min-height:40px;padding:0 12px;border:0;border-radius:10px;background:#fbbf24;color:#1c2321;font-size:15px;font-weight:800;">📤 匯出 PDF</button>
+      <button data-k="close" style="min-height:40px;padding:0 14px;border:0;border-radius:10px;background:#fff;color:#0f766e;font-size:15px;font-weight:800;">關閉</button></div>
     <iframe src="${src}" title="薪資單" style="flex:1;width:100%;border:0;background:#e5e7eb;"></iframe>`;
   // 只留外層這一條標題列（裡面薪資頁的預覽標題列在嵌入時隱藏）；列印＝印裡面那頁的預覽（它自己的列印樣式只印薪資單）
   ov.querySelector('[data-k=close]').onclick = () => ov.remove();
-  ov.querySelector('[data-k=print]').onclick = () => { try { ov.querySelector('iframe').contentWindow.print(); } catch (e) { lrToast('還在載入，請稍候再按'); } };
+  const pb = ov.querySelector('[data-k=print]');
+  if (pb) pb.onclick = () => { try { ov.querySelector('iframe').contentWindow.print(); } catch (e) { lrToast('還在載入，請稍候再按'); } };
+  // 匯出 PDF：用框裡薪資頁自己的預覽內容與樣式產生（PDF 完成視窗也出現在框裡）
+  ov.querySelector('[data-k=pdf]').onclick = e => {
+    const w = ov.querySelector('iframe').contentWindow;
+    if (!w || !w.pdfxCurrent) { lrToast('還在載入，請稍候再按'); return; }
+    w.pdfxExportCurrent(e.target);
+  };
   document.body.appendChild(ov);
 }
 
