@@ -124,6 +124,7 @@ function hnGo(id) {
   var f = hnFeature(id);
   if (!f) return;
   if (hnLocked(id)) { hnPreStartToast(); return; }
+  hnTrack(id);
   closeNavDrawer();
   if (f.run) { f.run(); return; }
   if (f.href && f.browser) { hpOpenInBrowser(f.href); return; }
@@ -267,8 +268,51 @@ async function hnFavsReady() {
 }
 
 // 首頁載入時呼叫：先畫（快取或預設），遠端回來若不同再重畫
+// ===== 選單點擊統計（2026-12-07 使用者：記到每個人，看哪些功能真的有人用）=====
+// featureUsage/{uid}_{YYYY-MM} = { uid, ym, counts:{功能id:次數}, last:{功能id:ISO時間}, updatedAt }（不存姓名門市：報表用 uid 對 users，避免自填冒名）
+// 只有加盟主／admin 讀得到（firestore.rules）。點下去頁面常立刻跳走 → 先記在手機，回首頁時一次寫上去（hnFlushTrack）。
+// 不記：角色預覽、本機測試（localhost 會汙染正式統計，見 reference_dev_analytics_pollution）。
+function hnTrackKey() { return 'hnTrack:' + (currentUser?.uid || ''); }
+function hnTrackOff() {
+  try { if (sessionStorage.getItem('isPreviewMode') === '1') return true; } catch (e) {}
+  // 只在正式網址記錄（區網 IP、本機網域測試都不算）
+  return !currentUser?.uid || !/^(store-schedule-3b056\.(web|firebaseapp)\.(app|com)|glade9001\.github\.io)$/.test(location.hostname);
+}
+function hnTrack(id) {
+  if (hnTrackOff()) return;
+  try {
+    var k = hnTrackKey(), p = JSON.parse(localStorage.getItem(k) || '{}');
+    p[id] = { n: ((p[id] && p[id].n) || 0) + 1, at: new Date().toISOString() };
+    localStorage.setItem(k, JSON.stringify(p));
+  } catch (e) {}
+  var f = hnFeature(id);
+  if (f && f.run) setTimeout(hnFlushTrack, 1500);   // 不換頁的（教學、角色預覽、登出前）就順手送出
+}
+function hnFlushTrack() {
+  if (hnTrackOff() || !window.db) return;
+  var k = hnTrackKey(), p;
+  try { p = JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) { return; }
+  var ids = Object.keys(p);
+  if (!ids.length) return;
+  var n = new Date(), ym = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0');
+  var inc = firebase.firestore.FieldValue.increment, counts = {}, last = {};
+  ids.forEach(function (id) { counts[id] = inc(p[id].n); last[id] = p[id].at; });
+  try { localStorage.removeItem(k); } catch (e) {}   // 先清掉：送出失敗再放回去，避免重複計數
+  window.db.collection('featureUsage').doc(currentUser.uid + '_' + ym).set({
+    uid: currentUser.uid, ym: ym, counts: counts, last: last, updatedAt: n.toISOString(),
+  }, { merge: true }).catch(function (e) {
+    console.warn('點擊統計送出失敗，下次再送:', e);
+    try {
+      var q = JSON.parse(localStorage.getItem(k) || '{}');
+      ids.forEach(function (id) { q[id] = { n: ((q[id] && q[id].n) || 0) + p[id].n, at: (q[id] && q[id].at) || p[id].at }; });
+      localStorage.setItem(k, JSON.stringify(q));
+    } catch (e2) {}
+  });
+}
+
 function initHomeNav() {
   hnResetIfOtherUser();
+  setTimeout(hnFlushTrack, 3000);   // 回首頁時把上次記在手機的點擊送出
   renderQuickBtns();
   hnLoadDsInputter();
   hnLoadUserDoc().then(function () {

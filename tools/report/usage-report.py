@@ -52,3 +52,21 @@ for s in STORES:
                                  '✓' if f"{u['id']}_{prev}" in ack else '✗', c['上班'] + c['下班'], c['缺卡'],
                                  sum(1 for r in req if r.get('empName') == n and str(r.get('targetDate'))[:7] == ym),
                                  sum(1 for r in leave if r.get('empName') == n and str(r.get('createdAt'))[:7] == ym)])))
+
+# ===== 選單點擊統計（2026-12-07 起才有資料；featureUsage/{uid}_{年月}）=====
+fu = [x for x in rows('featureUsage') if x.get('ym') == ym]
+_um = {u['id']: u for u in users}
+for x in fu:   # 文件不存姓名門市（防自填冒名），用 uid 對 users
+    u = _um.get(x.get('uid')) or {}
+    x['empName'] = u.get('displayName') or u.get('empName') or '(帳號已不在名單)'; x['store'] = u.get('store') or ''
+print(f'\n== {ym} 選單點擊（{len(fu)} 人有點）')
+if fu:
+    feat = collections.Counter()
+    for x in fu: feat.update({k: int(v) for k, v in (x.get('counts') or {}).items()})
+    print('功能｜總次數｜幾個人點過：')
+    for k, v in feat.most_common():
+        print(f"  {k}｜{v}｜{sum(1 for x in fu if (x.get('counts') or {}).get(k))}")
+    print('姓名｜門市｜點最多的 5 個功能：')
+    for x in sorted(fu, key=lambda x: (x.get('store') or '', x.get('empName') or '')):
+        c = sorted(((k, int(v)) for k, v in (x.get('counts') or {}).items()), key=lambda kv: -kv[1])[:5]
+        print(f"  {x.get('empName')}｜{x.get('store')}｜" + '、'.join(f'{k}×{v}' for k, v in c))
