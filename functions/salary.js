@@ -427,6 +427,60 @@ exports.getMySalary = onCall({ region: "asia-east1" }, async (request) => {
   return { empName, items };
 });
 
+// ===== 跨店支援成本用的薪資欄位（2026-12-07 收緊薪資讀取權限）=====
+// 規則改成「店長只能讀本店薪資」後，薪資頁算「別店來支援本店的成本」讀不到支援人員原店的薪資紀錄。
+// 這支只回「這個月真的有來支援本店的人」的幾個計費欄位，不回整份薪資（獎金、扣款、實發都不給）。
+// 呼叫者：本店店長，或加盟主／admin。
+const SUPPORT_REC_FIELDS = ["empName", "role", "payAsPartTime", "wage", "baseSalary", "fullAttendBonus", "nightMode", "nightRate"];
+exports.getSupportInSalary = onCall({ region: "asia-east1" }, async (request) => {
+  const auth = request.auth;
+  if (!auth) throw new HttpsError("unauthenticated", "請先登入");
+  const db = getFirestore();
+  const u = (await db.collection("users").doc(auth.uid).get()).data() || {};
+  const d = request.data || {};
+  const store = String(d.store || ""), ym = String(d.month || "");
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) throw new HttpsError("invalid-argument", "月份格式不正確");
+  const all = await getAllStores(db);
+  if (!all.includes(store)) throw new HttpsError("invalid-argument", "門市不存在");
+  const perm = u.permission || "";
+  if (u.disabled === true) throw new HttpsError("permission-denied", "帳號已停用");
+  if (!(perm === "owner" || perm === "admin" || (perm === "manager" && u.store === store))) {
+    throw new HttpsError("permission-denied", "只能查本店的支援成本");
+  }
+  // 這個月每一天 →（週次, 週幾）；用 weekStrOfTp（與班表 weeks 文件同一套週次）
+  const [y, m] = ym.split("-").map(Number);
+  const slots = new Set(), weeks = new Set();
+  for (let day = 1; day <= new Date(Date.UTC(y, m, 0)).getUTCDate(); day++) {
+    const dt = new Date(Date.UTC(y, m - 1, day, 12));
+    const wk = weekStrOfTp(dt);
+    weeks.add(wk); slots.add(wk + "|" + WEEK_DAYS[(dt.getUTCDay() + 6) % 7]);
+  }
+  // 本店班表裡，別店來支援的人（supportEmp＝「原店-名字」）
+  const want = {};   // homeStore -> Set(empName)
+  for (const wk of weeks) {
+    const snap = await db.collection("stores").doc(store).collection("weeks").doc(wk).get().catch(() => null);
+    if (!snap || !snap.exists) continue;
+    for (const r of (snap.data().records || [])) {
+      // 只算已核准的支援（同薪資頁 getSupportIn）；未核准、待審的不回，免得改班表就能查人
+      if (!r || !r.supportEmp || r.approvalStatus !== "approved" || !slots.has(wk + "|" + r.day)) continue;
+      const i = String(r.supportEmp).indexOf("-");
+      if (i < 0) continue;
+      const home = r.supportEmp.slice(0, i), name = r.supportEmp.slice(i + 1);
+      if (!home || home === store || !all.includes(home) || !name) continue;
+      (want[home] = want[home] || new Set()).add(name);
+    }
+  }
+  const stores = {};
+  for (const [home, names] of Object.entries(want)) {
+    const snap = await db.collection("stores").doc(home).collection("salary").doc(ym).get().catch(() => null);
+    const data = snap && snap.exists ? snap.data() : null;
+    const recs = (data ? (data.records || []) : []).filter((r) => r && names.has(r.empName))
+      .map((r) => Object.fromEntries(SUPPORT_REC_FIELDS.filter((k) => r[k] !== undefined).map((k) => [k, r[k]])));
+    stores[home] = { frozen: !!(data && data.status === "published"), records: recs };
+  }
+  return { store, month: ym, stores };
+});
+
 // ===== 薪資修改紀錄（2026-10-16）=====
 // 薪資每存一次 → 逐人逐欄比對「原本→改成」，記下誰改的、什麼時候改的，存到 salaryEditLog/{店}__{月}。
 // 原本只有整份文件的 updatedBy（每存一次就被蓋掉），查不到某個金額是誰填的。

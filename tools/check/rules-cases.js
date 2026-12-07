@@ -7,7 +7,7 @@ const F=o=>({fields:Object.fromEntries(Object.entries(o).map(([k,v])=>[k,tv(v)])
 const enc=p=>p.split('/').map(encodeURIComponent).join('/');
 async function call(method,path,uid,body,mask){const h={'Content-Type':'application/json'};h.Authorization=uid==='ADMIN'?'Bearer owner':'Bearer '+jwt(uid);
  const u=B+'/'+enc(path)+(mask?'?'+mask.map(m=>'updateMask.fieldPaths='+encodeURIComponent(m)).join('&'):'');const r=await fetch(u,{method,headers:h,body:body?JSON.stringify(body):undefined});return r.status;}
-const seed=async()=>{await call('PATCH','users/pre1','ADMIN',{fields:{permission:{stringValue:'employee'},store:{stringValue:'美德'},preStartUntil:{timestampValue:'2099-01-01T00:00:00Z'}}});await call('PATCH','users/pre2','ADMIN',{fields:{permission:{stringValue:'employee'},store:{stringValue:'美德'},preStartUntil:{timestampValue:'2020-01-01T00:00:00Z'}}});await call('PATCH','storeMemos/m1','ADMIN',F({store:'美德',status:0}));await call('PATCH','cityRecipes/r1','ADMIN',F({x:'1'}));await call('PATCH','gb_orders/o1','ADMIN',F({store:'x'}));await call('PATCH','users/emp1/notifications/n1','ADMIN',F({title:'t',read:false}));for(const [uid,perm,store] of [['emp1','employee','美德'],['mgr1','manager','美德'],['mgr2','manager','錦花'],['own1','owner','美德']])await call('PATCH',`users/${uid}`,'ADMIN',F({permission:perm,store,empName:uid}));
+const seed=async()=>{await call('PATCH','users/pre1','ADMIN',{fields:{permission:{stringValue:'employee'},store:{stringValue:'美德'},preStartUntil:{timestampValue:'2099-01-01T00:00:00Z'}}});await call('PATCH','users/pre2','ADMIN',{fields:{permission:{stringValue:'employee'},store:{stringValue:'美德'},preStartUntil:{timestampValue:'2020-01-01T00:00:00Z'}}});await call('PATCH','storeMemos/m1','ADMIN',F({store:'美德',status:0}));await call('PATCH','cityRecipes/r1','ADMIN',F({x:'1'}));await call('PATCH','gb_orders/o1','ADMIN',F({store:'x'}));await call('PATCH','users/emp1/notifications/n1','ADMIN',F({title:'t',read:false}));for(const [uid,perm,store] of [['emp1','employee','美德'],['mgr1','manager','美德'],['mgr2','manager','錦花'],['own1','owner','美德']])await call('PATCH',`users/${uid}`,'ADMIN',F({permission:perm,store,empName:uid}));await call('PATCH','users/emp2','ADMIN',F({permission:'employee',store:'美德',empName:'emp2'}));await call('PATCH','users/tr1','ADMIN',F({permission:'employee',store:'美德',empName:'tr1',pendingStore:'錦花',transferDate:'2026-01-01'}));
  await call('PATCH','employees/員工甲/leaveLog/2026-10','ADMIN',F({x:'1'}));await call('PATCH','settings/holidays/years/2026','ADMIN',F({x:'1'}));
  await call('PATCH','settings/globalConfig','ADMIN',F({stores:'美德',clockIn:{geo:{lat:'1'},tolByStore:{美德:5}}}));
  await call('PATCH','salaryAck/emp1_2026-09','ADMIN',F({m:'1'}));await call('PATCH','salaryAck/mgr1_2026-09','ADMIN',F({m:'1'}));await call('PATCH','todos/t1','ADMIN',F({x:'1'}));await call('PATCH','stores/美德/attRelease/2026-10','ADMIN',F({names:{x:{by:'s'}}}));await call('PATCH','stores/美德/attendance/a1','ADMIN',F({x:'1'}));
@@ -115,6 +115,30 @@ const T=[ // [說明, method, path, uid, body, mask, 預期通過?]
  ['員工偽造新的薪資修改紀錄','PATCH','salaryEditLog/美德__2026-11','emp1',F({store:'美德'}),null,false],
  ['未登入讀薪資修改紀錄','GET','salaryEditLog/美德__2026-10',null,null,null,false],
  ['未登入讀帳本','GET','employees/員工甲/leaveLog/2026-10',null,null,null,false],
+ // 改門市／職稱（2026-12-07 Codex 審查發現：本人可自設 pendingStore 再套用、店長可改自己的門市 → 繞過所有 myStore() 規則）
+ ['員工自己設預定調店','PATCH','users/emp1','emp1',F({pendingStore:'錦花'}),['pendingStore'],false],
+ ['員工直接改自己門市','PATCH','users/emp1','emp1',F({store:'錦花'}),['store'],false],
+ ['員工自己設預定職稱','PATCH','users/emp1','emp1',F({pendingRole:'店長'}),['pendingRole'],false],
+ ['員工套用店長排好的調店','PATCH','users/tr1','tr1',F({store:'錦花'}),['store','pendingStore','transferDate'],true],
+ ['員工套用時改成別家店','PATCH','users/tr1','tr1',F({store:'聯鑫'}),['store','pendingStore','transferDate'],false],
+ ['員工套用時改預定門市','PATCH','users/tr1','tr1',F({store:'聯鑫',pendingStore:'聯鑫'}),['store','pendingStore'],false],
+ ['員工改自己常用功能','PATCH','users/emp1','emp1',F({homeFavs:{me:'x'}}),['homeFavs'],true],
+ ['店長改自己門市','PATCH','users/mgr1','mgr1',F({store:'錦花'}),['store'],false],
+ ['店長幫自己設預定調店','PATCH','users/mgr1','mgr1',F({pendingStore:'錦花',transferDate:'2026-12-31'}),['pendingStore','transferDate'],false],
+ ['店長改自己職稱','PATCH','users/mgr1','mgr1',F({role:'加盟主'}),['role'],false],
+ ['店長排本店員工調去別店','PATCH','users/emp2','mgr1',F({pendingStore:'錦花',transferDate:'2026-12-31'}),['pendingStore','transferDate'],true],
+ ['店長直接把本店員工調去別店','PATCH','users/emp2','mgr1',F({store:'錦花'}),['store'],true],
+ ['店長把別店員工改到第三家店','PATCH','users/emp1','mgr2',F({store:'聯鑫'}),['store'],false],
+ ['店長改自己常用功能','PATCH','users/mgr1','mgr1',F({homeFavs:{me:'x'}}),['homeFavs'],true],
+ // 門市薪資（2026-12-07 收緊：店長只能讀本店，跨店支援成本改走 getSupportInSalary）
+ ['店長讀本店薪資','GET','stores/美德/salary/2026-10','mgr1',null,null,true],
+ ['店長讀別店薪資','GET','stores/錦花/salary/2026-10','mgr1',null,null,false],
+ ['店長列出別店整個薪資集合','GET','stores/錦花/salary','mgr1',null,null,false],
+ ['加盟主讀別店薪資','GET','stores/錦花/salary/2026-10','own1',null,null,true],
+ ['員工讀本店薪資','GET','stores/美德/salary/2026-10','emp1',null,null,false],
+ ['未登入讀薪資','GET','stores/美德/salary/2026-10',null,null,null,false],
+ ['店長改別店薪資','PATCH','stores/錦花/salary/2026-10','mgr1',F({status:'draft'}),null,false],
+ ['店長改本店薪資','PATCH','stores/美德/salary/2026-10','mgr1',F({status:'draft'}),null,true],
 ];
 (async()=>{await seed();await seedPromo();let fail=0;
  for(const [d,u,c,f,exp] of QT){const st=await q(u,c,f);const ok=st<300;const pass=ok===exp;if(!pass)fail++;console.log(pass?'✅':'❌',d,'→',ok?'允許':'拒絕',`(${st})`);}

@@ -4156,16 +4156,23 @@ function getSupportIn() {
 async function fetchSupportInRates(supportInList) {
   const uniqueStores = [...new Set(supportInList.map(s => s.fromStore))];
   const salByStore = {}, empByStore = {}, frozenByStore = {};
+  // 2026-12-07 店長只能讀本店薪資 → 支援人員原店的計費欄位改問伺服器（只回有來支援本店的人、幾個計費欄位）
+  let remote = {};
+  if(uniqueStores.length) {
+    try {
+      const fn = firebase.app().functions('asia-east1').httpsCallable('getSupportInSalary');
+      remote = ((await fn({ store: currentStore, month: currentMonth })).data || {}).stores || {};
+    } catch(e) { console.warn('支援人員薪資欄位讀取失敗:', e); }
+  }
   await Promise.all(uniqueStores.map(async store => {
     try {
-      const [salSnap, empSnap, accSnap] = await Promise.all([
-        window.db.collection('stores').doc(store).collection('salary').doc(currentMonth).get(),
+      const [empSnap, accSnap] = await Promise.all([
         window.db.collection('stores').doc(store).collection('employees').get(),
         window.db.collection('account').where('store','==',store).get().catch(()=>null)
       ]);
       // 該月是否已凍結：以「來源門市自己那個月的狀態」判斷，不是用本店的
-      frozenByStore[store] = salSnap.exists && salSnap.data().status === 'published';
-      salByStore[store] = salSnap.exists ? (salSnap.data().records||[]) : [];
+      frozenByStore[store] = !!(remote[store] && remote[store].frozen);
+      salByStore[store] = (remote[store] && remote[store].records) || [];
       empByStore[store] = {};
       empSnap.forEach(d => { empByStore[store][d.id] = d.data(); });
       // 補充外店員工的 displayName

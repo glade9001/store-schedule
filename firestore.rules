@@ -35,13 +35,21 @@ service cloud.firestore {
               'role', 'store', 'pendingRole', 'pendingStore', 'roleChangeDate', 'transferDate'];
     }
     function changedKeys() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    // ⚠️ 2026-12-07 修（Codex 審查發現）：本人原本可以自己寫 pendingStore／pendingRole 再套用＝任何人都能改自己的門市、職稱，
+    //    所有用 myStore() 判斷的規則（薪資、出勤開放…）都會被繞過。預定值只能由店長以上設定；本人只能「刪掉」（套用時一起刪）。
+    function selfClearOnly(k) { return !changedKeys().hasAny([k]) || !(k in request.resource.data); }
     function selfPendingApplyOk() {
       return (!changedKeys().hasAny(['role']) || request.resource.data.get('role', '') == resource.data.get('pendingRole', ''))
-        && (!changedKeys().hasAny(['store']) || request.resource.data.get('store', '') == resource.data.get('pendingStore', ''));
+        && (!changedKeys().hasAny(['store']) || request.resource.data.get('store', '') == resource.data.get('pendingStore', ''))
+        && selfClearOnly('pendingStore') && selfClearOnly('pendingRole')
+        && selfClearOnly('transferDate') && selfClearOnly('roleChangeDate');
     }
-    function managerTargetOk() {
+    // 店長：可調本店員工（含調去別店），但不能改「自己」的門市／職稱／預定值（否則把自己改成別店店長就能讀別店資料）
+    function managerTargetOk(uid) {
       return (resource.data.get('store', '') == myStore() || request.resource.data.get('store', '') == myStore())
-        && !changedKeys().hasAny(['permission', 'disabled', 'ID', 'empName']);
+        && !changedKeys().hasAny(['permission', 'disabled', 'ID', 'empName'])
+        && (uid != request.auth.uid
+            || !changedKeys().hasAny(['store', 'role', 'pendingStore', 'pendingRole', 'transferDate', 'roleChangeDate']));
     }
     match /users/{uid} {
       allow read: if request.auth != null;
@@ -49,7 +57,7 @@ service cloud.firestore {
                     || (isManagerUp() && request.resource.data.get('store', '') == myStore()
                         && request.resource.data.get('permission', '') in ['employee', 'manager']);
       allow update: if isOwnerOrAdmin()
-                    || (isManagerUp() && managerTargetOk())
+                    || (isManagerUp() && managerTargetOk(uid))
                     || (request.auth != null && request.auth.uid == uid
                         && changedKeys().hasOnly(selfEditableKeys()) && selfPendingApplyOk());
       allow delete: if isOwnerOrAdmin();
@@ -179,11 +187,12 @@ service cloud.firestore {
     }
     // ── salary：一個月一份、records[] 含全店員工薪資 ──
     // 原本走 catch-all＝任何登入者都能讀（員工開 console 就看得到全店同事薪資）、甚至能改。
-    // ・讀：店長以上（含別店——薪資頁算「跨店支援費率」要讀支援人員原店的記錄，見 salary-page.js fetchSupportInRates）
+    // ・讀：店長只能讀本店；加盟主／admin 不限（2026-12-07 收緊。原本店長可讀別店，因為薪資頁算「跨店支援費率」
+    //   要讀支援人員原店的記錄——改走 Cloud Function getSupportInSalary，只回有來支援本店的人的幾個計費欄位）。
     //   員工看自己的薪資一律走 Cloud Function getMySalary（只回本人那筆）。
     // ・寫：店長只能寫本店；加盟主／admin 不限。發薪排程等走 Admin SDK 不受影響。
     match /stores/{st}/salary/{ym} {
-      allow read: if isManagerUp();
+      allow read: if isOwnerOrAdmin() || (myPerm() == 'manager' && st == myStore());
       allow write: if isOwnerOrAdmin() || (myPerm() == 'manager' && st == myStore());
     }
 
