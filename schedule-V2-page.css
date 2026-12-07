@@ -85,8 +85,6 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); font-family:
 .tool-btn { border: none; border-radius: 8px; padding: 8px 6px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; }
 /* 只有「工具列內」的按鈕撐滿網格欄位；其他地方的 .tool-btn(如看板認領鈕)維持自然寬度 */
 #adminToolBar > button { width: 100%; min-width: 0; justify-content: center; }
-.tool-btn.paint { background: #fce4ec; color: #c2185b; }
-.tool-btn.paint.active { background: #c2185b; color: white; box-shadow: inset 0 2px 4px rgba(0,0,0,0.2); }
 .tool-btn.undo { background: #f1f3f4; color: var(--text); }
 .tool-btn.save { background: var(--primary); color: white; }
 .tool-btn.img { background: var(--night); color: white; }
@@ -97,20 +95,6 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); font-family:
 .tool-btn.clearall.disabled { opacity: .45; }
 
 /* ===== PAINT TOOLBAR ===== */
-.paint-bar {
-  background: #e8f0fe; border-bottom: 2px solid var(--primary);
-  padding: 8px 12px; display: none; align-items: center; gap: 8px; flex-wrap: wrap;
-  flex-shrink: 0;
-}
-.paint-bar.active { display: flex; }
-.paint-bar-label { font-size: 12px; font-weight: 800; color: var(--primary); }
-.paint-shift-btn {
-  padding: 6px 12px; border-radius: 8px; border: 1.5px solid var(--border);
-  background: white; font-size: 12px; font-weight: 700; cursor: pointer;
-  transition: all 0.15s;
-}
-.paint-shift-btn.active-paint { background: #ffd54f; border-color: #f9ab00; color: #5d4037; transform: scale(1.05); }
-.paint-shift-btn.off-shift { color: var(--danger); border-color: var(--danger); background: #fce8e6; }
 
 /* ===== SCHEDULE TABLE ===== */
 .table-wrap { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; padding-bottom: calc(env(safe-area-inset-bottom) + 120px); }
@@ -149,8 +133,6 @@ th:first-child { background: #1557b0; z-index: 12; }
 .cell-btn.locked-off .lock-ico { font-size:12px; opacity:.45; filter:grayscale(1); }   /* 到職前／離職後：淡灰小鎖 */
 .quick-shift-btn.annual-leave { color: #7c3aed; border-color: #7c3aed; background: #f5f3ff; }
 .quick-shift-btn.comp-leave   { color: #0891b2; border-color: #0891b2; background: #ecfeff; }
-.paint-shift-btn.annual-leave { color: #7c3aed; border-color: #7c3aed; background: #f5f3ff; }
-.paint-shift-btn.comp-leave   { color: #0891b2; border-color: #0891b2; background: #ecfeff; }
 @keyframes conflict-blink { 0%,100%{border-color:var(--danger);} 50%{border-color:var(--warn);} }
 .ot-text { color: var(--danger); font-weight: 900; }
 .warn-tag { display: inline-block; background: #fce8e6; color: var(--danger); font-size: 10px; padding: 1px 4px; border-radius: 4px; margin-top: 2px; border: 1px solid var(--danger); }

@@ -97,7 +97,6 @@
 
       <!-- 工具列 -->
       <div class="tool-bar" id="adminToolBar">
-        <button class="tool-btn paint" id="paintModeBtn" onclick="togglePaintMode()">🖌️ 畫筆</button>
         <button class="tool-btn undo" onclick="undoLastAction()">↩️ 上一步</button>
         <button class="tool-btn save" onclick="saveScheduleData(true)">💾 儲存</button>
         <button class="tool-btn img" onclick="exportImage()">📸 產圖</button>
@@ -109,12 +108,6 @@
         <button class="tool-btn log" onclick="openLogModal()">📜 畫休紀錄</button>
         <button id="editHistoryBtn" class="tool-btn" style="display:none;background:#fef3c7;color:#92400e;border:1.5px solid #fcd34d;" onclick="unlockHistoryEdit()">✏️ 編輯歷史班表</button>
         <!-- 🔧 補休修復：一次性朔及既往工具，已於 2026-05-06 執行完成，從工具列移除（函式 runHistoricalCompFix 保留備用） -->
-      </div>
-
-      <!-- 畫筆選色列 -->
-      <div class="paint-bar" id="paintBar">
-        <span class="paint-bar-label">🖌️ 選擇班別：</span>
-        <div id="paintBtns"></div>
       </div>
 
       <!-- 班表 -->

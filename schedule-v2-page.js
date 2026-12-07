@@ -10,9 +10,6 @@ let virtualRowNames = [];
 let undoStack = [];
 let currentCell = null;
 let autoSaveTimer = null;
-let isPaintMode = false;
-let paintShift = '';
-let isDragging = false;
 // 員工視角週次
 let empWeekStr = '';
 

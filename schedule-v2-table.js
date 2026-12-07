@@ -1,4 +1,4 @@
-// 排班頁之六：排班表格、點格子改班、班別檢查與勞基法軟擋、畫筆、每日／每週合計。2026-10-16 從 schedule-v2-page.js 原封不動切出來（整理第 4 階段）。
+// 排班頁之六：排班表格、點格子改班、班別檢查與勞基法軟擋、每日／每週合計（畫筆 2026-12-07 拿掉）。2026-10-16 從 schedule-v2-page.js 原封不動切出來（整理第 4 階段）。
 
 // 建一顆排班格按鈕（.cell-btn + 完整 dataset 契約）；經典／單日／單人檢視共用，
 // 確保三種檢視都走同一套編輯(handleCellClick/applyShift)與同步(syncUIToMemory)邏輯。
@@ -95,10 +95,7 @@ function buildCellButton(emp, eIdx, day, store, weekStr, isReadonly) {
   if(isFullDaySupport) {
     btn.onclick = () => alert(`此班別為跨店支援（前往 ${supportOutRec._store}）\n請由需求門市修改或取消！`);
   } else if(!isReadonly) {
-    btn.onmousedown = (e) => { if(isPaintMode) { e.preventDefault(); isDragging=true; applyPaintToCell(btn,eIdx); } };
-    btn.onmouseenter = () => { if(isPaintMode && isDragging) applyPaintToCell(btn,eIdx); };
-    btn.ontouchstart = () => { if(isPaintMode) { isDragging=true; applyPaintToCell(btn,eIdx); } };
-    btn.onclick = () => { if(!isPaintMode) handleCellClick(btn, eIdx, isVirtual); };
+    btn.onclick = () => handleCellClick(btn, eIdx, isVirtual);   // 畫筆 2026-12-07 拿掉（使用者），改班一律走點格子（含勞基法檢查）
   }
   return btn;
 }
@@ -765,116 +762,6 @@ async function applyShift() {
   syncUIToMemory();
   renderSchedule();
   closeModal('shiftModal');
-  triggerAutoSave();
-}
-
-// ===== 畫筆模式 =====
-document.addEventListener('mouseup', ()=>{ isDragging=false; });
-document.addEventListener('touchend', ()=>{ isDragging=false; });
-document.addEventListener('DOMContentLoaded', ()=>{
-  const tbl = document.getElementById('scheduleTable');
-  if(tbl) tbl.addEventListener('touchmove', (e)=>{
-    if(isPaintMode && isDragging) {
-      e.preventDefault();
-      const touch=e.touches[0];
-      const el=document.elementFromPoint(touch.clientX, touch.clientY);
-      const btn=el?.closest('.cell-btn');
-      if(btn) applyPaintToCell(btn, parseInt(btn.dataset.eidx));
-    }
-  }, { passive:false });
-});
-
-function togglePaintMode() {
-  isPaintMode=!isPaintMode;
-  const btn=document.getElementById('paintModeBtn');
-  const bar=document.getElementById('paintBar');
-  if(isPaintMode) {
-    btn.classList.add('active');
-    btn.textContent='🛑 關閉畫筆';
-    bar.classList.add('active');
-    renderPaintBtns();
-  } else {
-    btn.classList.remove('active');
-    btn.textContent='🖌️ 畫筆';
-    bar.classList.remove('active');
-    paintShift='';
-  }
-}
-function renderPaintBtns() {
-  let h=`<button class="paint-shift-btn ${paintShift==='清空'?'active-paint':''}" onclick="setPaintShift('清空')">🗑️ 清空</button>`;
-  // ✅ 內建班別：特休/補休
-  h+=`<button class="paint-shift-btn annual-leave ${paintShift==='特休'?'active-paint':''}" onclick="setPaintShift('特休')">🏖️ 特休</button>`;
-  h+=`<button class="paint-shift-btn comp-leave ${paintShift==='補休'?'active-paint':''}" onclick="setPaintShift('補休')">🗓️ 補休</button>`;
-  (appConfig.shifts||[]).filter(s=>s!=='清空').forEach(s=>{
-    const isOff=(s==='排休'||s==='指休');
-    h+=`<button class="paint-shift-btn ${isOff?'off-shift':''} ${paintShift===s?'active-paint':''}" onclick="setPaintShift('${s}')">${s}</button>`;
-  });
-  document.getElementById('paintBtns').innerHTML=h;
-}
-function setPaintShift(s) { paintShift=s; renderPaintBtns(); }
-function applyPaintToCell(btn, eIdx) {
-  if(!paintShift) { if(!isDragging) alert('請先選擇畫筆班別！'); return; }
-  // 歷史班表鎖定保護
-  const _weekStr = document.getElementById('weekSelector')?.value;
-  if(_weekStr && isHistoryWeek(_weekStr) && !historyEditUnlocked) {
-    showToast('🔒 歷史班表已鎖定，請點「✏️ 編輯歷史班表」解鎖後再操作');
-    return;
-  }
-  const target=paintShift==='清空' ? '' : paintShift;
-  if(btn.dataset.shift===target) return;
-  pushToUndo(btn);
-  btn.dataset.draft=''; // 畫筆＝店長手動 → 不再算草稿格
-  const isVirtual=btn.dataset.emp.startsWith('🆘');
-  const prevShift = btn.dataset.shift; // 記錄原班別
-  btn.dataset.lawoverrides=''; // 畫筆不跑勞基法偵測 → 清掉舊放行標記避免殘留
-  if(paintShift==='清空') {
-    btn.dataset.shift=''; btn.dataset.hours=0; btn.dataset.ot='false'; btn.dataset.note='';
-    if(isVirtual) { btn.dataset.support=''; btn.dataset.approval=''; }
-    else btn.dataset.reqoff='false';
-  } else {
-    btn.dataset.shift=paintShift;
-    let h=(appConfig.shiftHours||{})[paintShift]||0;
-    if(!h && paintShift!=='排休' && paintShift!=='指休' && paintShift!=='特休' && paintShift!=='補休') {
-      const m=paintShift.match(/(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)/);
-      if(m) { let sT=parseFloat(m[1]),eT=parseFloat(m[2]); if(eT<=sT) eT+=24; h=eT-sT; }
-    }
-    btn.dataset.hours=h; btn.dataset.ot='false';
-    if(!isVirtual) { btn.dataset.loc='本店'; btn.dataset.reqoff='false'; }
-  }
-  // ✅ 特休/補休：扣天數（非虛擬行才扣）
-  if(!isVirtual) {
-    const week = document.getElementById('weekSelector').value;
-    const _ded = deductLeave(btn.dataset.emp, btn.dataset.day, week, prevShift, btn.dataset.shift||'');
-    // 畫筆排補休：不能中途問，扣完之後提醒補休還沒生效（2026-09-22）
-    if(btn.dataset.shift === '補休' && prevShift !== '補休' && typeof caCompAvailability === 'function') {
-      const _emp = btn.dataset.emp;
-      Promise.resolve(_ded).then(() => caCompAvailability(_emp)).then(ca => {
-        if(ca.effective < 0) showToast(`⚠️ ${getDisplayName(_emp)}可用補休不足（${ca.effective} 天）` + (ca.pending.length ? `；國定假日補休 ${caPendingText(ca.pending)}` : ''));
-      }).catch(()=>{});
-    }
-
-    // 🎌 國定假日補休偵測
-    const dates3 = getWeekDates(week);
-    const dIdx3  = dayNames.indexOf(btn.dataset.day);
-    if(dIdx3 >= 0) {
-      const [m3, d3] = dates3[dIdx3].split('/');
-      const fullDate3 = `${week.split('-W')[0]}-${m3.padStart(2,'0')}-${d3.padStart(2,'0')}`;
-      const emp3 = appData.employees?.find(e => e.name === btn.dataset.emp);
-      checkHolidayCompOnSave(btn.dataset.emp, fullDate3, prevShift, btn.dataset.shift||'', emp3);
-    }
-  }
-  // 局部更新記憶體
-  invalidateDayViewCache(document.getElementById('storeSelector').value);   // 本店資料已變，單日檢視要重抓（別店沒變）
-  const week=document.getElementById('weekSelector').value;
-  const idx=appData.records.findIndex(r=>r.name===btn.dataset.emp&&r.day===btn.dataset.day&&r.week===week);
-  const data={ week, day:btn.dataset.day, name:btn.dataset.emp, shift:btn.dataset.shift||'', location:btn.dataset.loc||'本店', note:btn.dataset.note||'', actualHours:parseFloat(btn.dataset.hours||0), isOT:btn.dataset.ot==='true', isHourly:btn.dataset.hourly==='true', supportEmp:btn.dataset.support||'', approvalStatus:btn.dataset.approval||'', supportUpdatedAt:btn.dataset.supportat||'', requestOff:btn.dataset.reqoff==='true', lawOverrides: btn.dataset.lawoverrides ? JSON.parse(btn.dataset.lawoverrides) : [] };
-  const hasData=btn.dataset.shift||btn.dataset.note||btn.dataset.ot==='true'||btn.dataset.support||btn.dataset.reqoff==='true';
-  if(hasData) { if(idx!==-1) appData.records[idx]=data; else appData.records.push(data); }
-  else { if(idx!==-1) appData.records.splice(idx,1); }
-  updateCellUI(btn, btn.dataset.badges||'');
-  updateDailyTotals();
-  const empObj=appData.employees.find(e=>e.name===btn.dataset.emp)||{name:btn.dataset.emp,role:'待補'};
-  updateSummary(eIdx,empObj);
   triggerAutoSave();
 }
 
