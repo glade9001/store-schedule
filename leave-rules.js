@@ -128,3 +128,14 @@ async function lvRecomputeLeaveCounters(empName, yearStr) {
 
   await Promise.all(writes);
 }
+
+// 首頁特補休提醒是每店每天算一次存在手機（home-pending.js hpLeaveCacheKey）。
+// 會改到特休批次、到職日、補休的頁面（特補休頁、薪資頁、員工資料、排班頁）一打開就清掉，回首頁時重算（2026-12-07）。
+function hpClearLeaveCache() {
+  try {
+    for (var i = localStorage.length - 1; i >= 0; i--) {
+      var k = localStorage.key(i);
+      if (k && k.indexOf('hpLeaveCache:') === 0) localStorage.removeItem(k);
+    }
+  } catch (e) {}
+}

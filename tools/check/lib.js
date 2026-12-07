@@ -37,16 +37,30 @@ function cv(v) {
 const docData = d => cv({ mapValue: d });
 const enc = p => p.split('/').map(encodeURIComponent).join('/');
 
-async function getDoc(p) {
+// 讀取計數（2026-12-07 第 10 項：量部署檢查讀了多少正式資料；CHECK_READS=1 時結束印出前 15 名）
+const READS = { n: 0, by: {} };
+const countRead = (p, k) => { READS.n += k; const c = p.replace(/\/[^/]+(\/|$)/g, '/*$1'); READS.by[c] = (READS.by[c] || 0) + k; };
+if (process.env.CHECK_READS) process.on('exit', () => {
+  console.error(`\n[讀取計數] ${process.argv[1].split('/').pop()}：共 ${READS.n} 份文件`);
+  Object.entries(READS.by).sort((a, b) => b[1] - a[1]).slice(0, 15).forEach(([k, v]) => console.error('  ' + v + '\t' + k));
+});
+// 同一次檢查裡，同一份文件／集合只讀一次（檢查全是唯讀；smoke 原本對每日營業整包讀了 11 次＝1.19 萬份，2026-12-07）
+const MEMO = new Map();
+const memo = (k, f) => { if (!MEMO.has(k)) MEMO.set(k, f().catch(e => { MEMO.delete(k); throw e; })); return MEMO.get(k); };
+function getDoc(p) { return memo('doc:' + p, () => getDocRaw(p)); }
+function list(p) { return memo('list:' + p, () => listRaw(p)); }
+async function getDocRaw(p) {
   const r = await fetch(`${DOCS}/${enc(p)}`, { headers: { Authorization: 'Bearer ' + await token() } });
+  countRead(p, 1);
   if (r.status === 404) return null;
   const j = await r.json(); return j.fields ? { id: p.split('/').pop(), data: docData(j) } : null;
 }
-async function list(p) {
+async function listRaw(p) {
   const out = []; let pt = '';
   do {
     const r = await fetch(`${DOCS}/${enc(p)}?pageSize=300${pt ? '&pageToken=' + pt : ''}`, { headers: { Authorization: 'Bearer ' + await token() } });
     const j = await r.json();
+    countRead(p + '/x', (j.documents || []).length || 1);
     (j.documents || []).forEach(d => out.push({ id: d.name.split('/').pop(), path: d.name.split('/documents/')[1], data: docData(d) }));
     pt = j.nextPageToken;
   } while (pt);
@@ -56,7 +70,8 @@ async function list(p) {
 async function group(coll) {
   const r = await fetch(`${DOCS}:runQuery`, { method: 'POST', headers: { Authorization: 'Bearer ' + await token(), 'Content-Type': 'application/json' },
     body: JSON.stringify({ structuredQuery: { from: [{ collectionId: coll, allDescendants: true }] } }) });
-  return (await r.json()).filter(x => x.document).map(x => ({ id: x.document.name.split('/').pop(), path: x.document.name.split('/documents/')[1], data: docData(x.document) }));
+  const _g = (await r.json()).filter(x => x.document); countRead('group:' + coll, _g.length || 1);
+  return _g.map(x => ({ id: x.document.name.split('/').pop(), path: x.document.name.split('/documents/')[1], data: docData(x.document) }));
 }
 
 /** 假的 Firestore（前端 compat SDK 形狀，唯讀）：給在 Node 裡直接跑頁面函式用 */

@@ -95,7 +95,16 @@ async function loadPendingItems() {
         } catch(e){}
 
         // ===== 特休 / 補休 週年提醒與到期提醒 =====
-        if(empSnap) {
+        // ⚠️ 2026-12-07 讀取量：原本每開一次首頁就對全店每人讀 4 份（12 月再加 3 份），三天約 7 萬次讀取。
+        //    這些提醒一天才會變一次 → 每店每天算一次存手機（hpLeaveCacheKey），特補休頁改了批次會清掉（hpClearLeaveCache）。
+        const _lvKey = hpLeaveCacheKey(store);
+        let _lvCached = null;
+        try { _lvCached = JSON.parse(localStorage.getItem(_lvKey) || 'null'); } catch(e) {}
+        const _lvStart = storePending.length;
+        let _lvComplete = false;
+        if(Array.isArray(_lvCached)) {
+          storePending.push(..._lvCached);
+        } else if(empSnap) {
           const emps = [];
           empSnap.forEach(d => { if(!['離職','調走'].includes(d.data().status)) emps.push({ id:d.id, ...d.data() }); });
 
@@ -122,8 +131,9 @@ async function loadPendingItems() {
                 return { emp, batchSnap, leaveLegacySnap, compSnap, compPrevSnap, compAv };
               } catch(e) { return null; }
             })),
-            new Promise(res => setTimeout(() => res([]), 8000))
-          ]);
+            new Promise(res => setTimeout(() => res(null), 8000))
+          ]) || [];
+          _lvComplete = leaveResults.length === emps.length && leaveResults.every(Boolean);   // 逾時或有人讀失敗就不存，下次重算
 
           leaveResults.forEach(item => {
             if(!item) return;
@@ -209,6 +219,7 @@ async function loadPendingItems() {
               }
             }
           });
+          if(_lvComplete) { try { localStorage.setItem(_lvKey, JSON.stringify(storePending.slice(_lvStart))); } catch(e) {} }
         }
         return storePending;
       });
@@ -479,3 +490,9 @@ async function reinstateEmp(empName, store) {
   hideLoading();
 }
 
+
+// 首頁特補休提醒的每日暫存：key 帶日期，隔天自然失效；特補休頁、薪資頁結清改了批次就呼叫 hpClearLeaveCache()
+function hpLeaveCacheKey(store) {
+  const n = new Date(), d = new Date(n - n.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  return 'hpLeaveCache:' + store + ':' + d;
+}

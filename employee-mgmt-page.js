@@ -1,4 +1,5 @@
 // ===== 狀態 =====
+if (typeof hpClearLeaveCache === 'function') hpClearLeaveCache();   // 這頁可能改到特補休 → 首頁提醒重算（2026-12-07）
 let currentUser = null;
 let appConfig = { stores: [] };
 

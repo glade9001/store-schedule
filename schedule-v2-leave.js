@@ -6,6 +6,7 @@
 // annualUsage/{YYYY-MM-DD}、compUsage/{YYYY-MM-DD} 每格一筆(存在=該日使用)。
 // 冪等：排上→set、塗掉→delete；counter 一律從帳本集合重算 → cell 與帳本永遠一致，
 // 不論走一般改班、畫筆或 undo 都不會漂（不再依賴 leaveLog 淨額累計）。
+if (typeof hpClearLeaveCache === 'function') hpClearLeaveCache();   // 這頁可能改到特補休 → 首頁提醒重算（2026-12-07）
 async function deductLeave(empName, day, weekStr, prevShift, newShift) {
   const prevIsAnnual = prevShift === '特休';
   const prevIsComp   = prevShift === '補休';

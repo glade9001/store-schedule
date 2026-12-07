@@ -1,5 +1,6 @@
 // ===== 台灣國定假日 2026-2027 =====
 // 國定假日：全專案唯一來源在 holidays.js（原本各頁一份拷貝、五份互相矛盾且全錯）
+if (typeof hpClearLeaveCache === 'function') hpClearLeaveCache();   // 這頁可能改到特補休 → 首頁提醒重算（2026-12-07）
 const TW_HOLIDAYS = builtinHolidayMap();
 
 // 取得某月的國定假日
