@@ -87,13 +87,14 @@ function cgPmaCard(p) {
     return { ...r, sg: g(r.storeLy, r.storeTy), ag: g(r.areaLy, r.areaTy), gap };
   });
   const worst = rows.filter(r => r.gap != null && r.storeLy > 0).sort((a, b) => a.gap - b.gap);
-  const lost = worst.reduce((s, r) => s + r.gap, 0);
+  // 整體用表頭「合計」算（表上沒列出全部類別，類別加總會跟整體漲跌對不上：聯鑫 11 月整體比區好、類別加總卻是少賣）
+  const lost = t.areaLy ? (+t.storeTy || 0) - (+t.storeLy || 0) * t.areaTy / t.areaLy : 0;
   const row = r => `<tr><td>${cgEsc(r.cat)}</td><td>${cgMoney(r.storeLy)} → ${cgMoney(r.storeTy)}</td>
     <td class="${r.sg < 0 ? 'lo' : 'hi'}">${cgPct(r.sg, 0)}</td><td>${cgPct(r.ag, 0)}</td><td class="${r.gap < 0 ? 'lo' : 'hi'}">${r.gap == null ? '—' : (r.gap >= 0 ? '+' : '−') + cgMoney(Math.abs(r.gap))}</td></tr>`;
   const head = '<tr><th>類別</th><th>本店 去年→今年</th><th>本店</th><th>區</th><th>比照區</th></tr>';
   return `<div class="card"><div class="card-title">📊 跟台中區平均比（每天平均銷售額）</div>
     <div class="cg-big">本店每天 <b>${cgMoney(t.storeTy)}</b> 元，去年同月 ${cgMoney(t.storeLy)}（${cgPct(g(t.storeLy, t.storeTy))}）；台中區 ${cgPct(g(t.areaLy, t.areaTy))}。</div>
-    ${lost < 0 ? `<div class="cg-big">照區的成長算，每天少賣約 <b>${cgMoney(-lost)}</b> 元。差最多的：</div>` : ''}
+    <div class="cg-big">照區的成長算，每天${lost < 0 ? '少' : '多'}賣約 <b>${cgMoney(Math.abs(lost))}</b> 元。${worst.length && worst[0].gap < 0 ? '比區差最多的：' : ''}</div>
     <div class="cg-scroll"><table class="cg-tbl"><thead>${head}</thead><tbody>${worst.slice(0, 6).map(row).join('')}</tbody></table></div>
     <details class="fold sub-fold"><summary>看全部 ${rows.length} 類</summary>
       <div class="cg-scroll"><table class="cg-tbl"><thead>${head}</thead><tbody>${rows.map(row).join('')}</tbody></table></div></details>
