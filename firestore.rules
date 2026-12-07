@@ -189,8 +189,41 @@ service cloud.firestore {
     // ⚠️ 必須被上面 stores/{st}/{sub} 那條排除（opsReportSubs），否則任何登入者都能讀寫。
     // ・catGp／pmaDaily／opsReview：本店店長、加盟主／admin 讀；app 一律不能寫（由 admin 用管理工具抄錄、驗算後寫入）。
     // ・reportUploads：本店店長、加盟主／admin 可上傳（只能新增、欄位固定、照片 ≤ 約 900KB、上傳者＝自己）；不能改、不能刪。
-    function opsReportSubs() { return ['catGp', 'pmaDaily', 'opsReview', 'reportUploads']; }
+    function opsReportSubs() { return ['catGp', 'pmaDaily', 'opsReview', 'reportUploads', 'employees', 'employeesPriv']; }   // employees／employeesPriv 另見下方（2026-12-07）
     function opsReader(st) { return isOwnerOrAdmin() || (myPerm() == 'manager' && st == myStore()); }
+    // ── 門市員工資料 stores/{店}/employees（2026-12-07 收緊；原本任何登入者可讀、改、刪，含時薪）──
+    // ・讀：登入即可（員工看班表要名單）。⚠️ 時薪 wage 仍在這裡、員工讀得到 → 待第二階段搬到 employeesPriv。
+    // ・寫：加盟主／admin 不限；店長只能寫本店；調店時店長可在目的店「新建」或寫入「調走」狀態的回任資料（transferFrom＝自己的店）；
+    //   本人只能把 role 改成帳號上已生效的 role（auth.js 套用預定職稱時順手同步）。
+    function selfEmpRoleSync(st, emp) {
+      let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return u.get('empName', '') == emp && u.get('store', '') == st
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+        && request.resource.data.role == u.get('role', '');
+    }
+    // 跨店調店：目的店的資料必須是「從我店調出去的同一個人」——本店要有同名員工資料、transferFrom＝我店、狀態在職（Codex 2026-12-07）
+    function transferInOk(st, emp) {
+      return myPerm() == 'manager' && st != myStore()
+        && request.resource.data.get('transferFrom', '') == myStore()
+        && request.resource.data.get('status', '') == '在職'
+        && exists(/databases/$(database)/documents/stores/$(myStore())/employees/$(emp));
+    }
+    match /stores/{st}/employees/{emp} {
+      allow read: if request.auth != null;
+      allow create: if isOwnerOrAdmin()
+        || (myPerm() == 'manager' && st == myStore())
+        || transferInOk(st, emp);
+      allow update: if isOwnerOrAdmin()
+        || (myPerm() == 'manager' && st == myStore())
+        || (resource.data.get('status', '') == '調走' && transferInOk(st, emp))
+        || (request.auth != null && selfEmpRoleSync(st, emp));
+      allow delete: if isOwnerOrAdmin() || (myPerm() == 'manager' && st == myStore());
+    }
+    // ── 員工敏感資料 stores/{店}/employeesPriv（身分證字號等）：只有加盟主／admin ──
+    match /stores/{st}/employeesPriv/{emp} {
+      allow read, write: if isOwnerOrAdmin();
+    }
+
     match /stores/{st}/catGp/{ym} {
       allow read: if opsReader(st);
       allow write: if false;

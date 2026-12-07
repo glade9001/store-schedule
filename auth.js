@@ -140,7 +140,11 @@ async function handleGoogleRedirectResult() {
 }
 
 // ===== 掃描並套用所有到期的待轉換職稱（管理者登入後呼叫）=====
-async function applyOverduePendingRoles() {
+async function applyOverduePendingRoles(me) {
+  // ⚠️ 2026-12-07：店長只能寫本店員工資料（firestore.rules）。這裡是同一批 batch，混到別店的一筆就整批失敗、
+  //    連本店的都套不上 → 店長只處理本店；別店的由加盟主／admin 登入或本人登入時（_loadProfile）套用。
+  const canAll = !!me && ['owner', 'admin'].includes(me.permission);
+  const mine = d => canAll || (!!me && d.store === me.store);
   const today = new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().split('T')[0];
   try {
     const batch = window.db.batch();
@@ -152,6 +156,7 @@ async function applyOverduePendingRoles() {
     roleSnap.forEach(doc => {
       const data = doc.data();
       if (!data.pendingRole || data.pendingStore) return; // 跳過無效或調店中的
+      if (!mine(data)) return;                             // 別店的交給有權限的人
 
       // 更新 account
       batch.update(doc.ref, {
