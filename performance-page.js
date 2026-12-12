@@ -225,11 +225,9 @@ async function showComparison(m){
     return `<div class="cmp-delta neu">（較同期${word} ${fmt(Math.abs(d))}${unit}）</div>`;
   };
   rows.push(`<div class="cmp-row"><div class="cmp-metric">營業淨額 ${money(cur.netSales)}</div>${upDown(cur.netSales,prev?.netSales,'元',true,money)}</div>`);
-  // 壞品率＝壞品÷營業淨額（2026-12-12 使用者要求放在壞品金額旁）；營業額每月不同，跟同期比要看率
-  const badR=d=>(d&&d.netSales&&d.badGoodsCost!=null)?d.badGoodsCost/d.netSales*100:null;
-  const br=badR(cur), brP=badR(prev);
-  const brCmp=(br!=null&&brP!=null)?`<div class="cmp-delta ${br<=brP?'up':'down'}">（壞品率較同期${br<=brP?'減少 ✅':'增加 ❌'} ${Math.abs(br-brP).toFixed(2)} 個百分點）</div>`:'';
-  rows.push(`<div class="cmp-row"><div class="cmp-metric">壞品 ${money(cur.badGoodsCost)}元・壞品率 ${br!=null?br.toFixed(2)+'%':'—'}</div>${upDown(cur.badGoodsCost,prev?.badGoodsCost,'元',false,money)}${brCmp}</div>`);
+  // 壞品率＝壞品÷營業淨額，放在壞品金額旁；只顯示這個比率、不加其他比較（2026-12-12 使用者）
+  const br=(cur.netSales&&cur.badGoodsCost!=null)?cur.badGoodsCost/cur.netSales*100:null;
+  rows.push(`<div class="cmp-row"><div class="cmp-metric">壞品 ${money(cur.badGoodsCost)}元・壞品率 ${br!=null?br.toFixed(2)+'%':'—'}</div>${upDown(cur.badGoodsCost,prev?.badGoodsCost,'元',false,money)}</div>`);
   // 盤損
   let invCmp;
   if(prev==null||prev.noStocktake||prev.invResult==null) invCmp=`<div class="cmp-delta neu">（同期無盤點）</div>`;

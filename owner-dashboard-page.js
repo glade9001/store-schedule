@@ -434,19 +434,12 @@ function renderOverview(m,only){
     ${lossKpi(m,only,P)}
   </div>`;
 }
-// 損耗卡（2026-12-12 使用者選 B）：壞品率＝壞品÷營業淨額；旁邊放營業額跟去年比（業績掉、訂貨沒跟著減，壞品率會被墊高）
-// 淨損耗＝壞品＋盤損（月攤）＋現金短少；單店畫面另有「損耗 vs 門市餘裕」圖
+// 壞品率卡（2026-12-12 使用者選 B）：只顯示 壞品÷營業淨額，不加其他比較（使用者：單純顯示）
 function lossKpi(m,only,P){
-  const my=ymMinus12(m), PL=window.PnlLoss;
-  const agg=x=>{ let bad=0,net=0,loss=0,ok=false,lossOk=false; only.forEach(s=>{ const pn=pnlOf(s,x); if(pn&&pn.badGoodsCost!=null&&n(pn.netSales)){ bad+=n(pn.badGoodsCost); net+=n(pn.netSales); ok=true;
-      const nl=PL?PL.netLoss(pn,amortOf(s,x)):null; if(nl!=null){ loss+=nl; lossOk=true; } } });
-    return ok?{bad,net,br:bad/net*100,loss:lossOk?loss:null}:null; };
-  const c=agg(m); if(!c) return '';
-  const y=agg(my);
-  const brTxt=y?`<div class="kpi-yoy ${c.br<=y.br?'up':'down'}">去年同月 ${y.br.toFixed(2)}%・營業額 ${c.net>=y.net?'+':''}${((c.net-y.net)/y.net*100).toFixed(1)}%</div>`:'<div class="kpi-yoy flat">去年同月無資料</div>';
-  const lossTxt=c.loss!=null?`<div class="kpi-yoy flat">淨損耗 ${wan(Math.round(c.loss))}（${(c.loss/c.net*100).toFixed(2)}%）</div>`:'';
-  const sp=sparkSvg(monthsUpTo(m,12).map(x=>{ const a=agg(x); return a?a.br:null; }),'#c5221f');
-  return `<div class="kpi" style="grid-column:1/-1;"><div class="kpi-label">${P}壞品率<span style="font-weight:600;color:var(--muted);">・壞品 ${wan(c.bad)}</span></div><div class="kpi-val">${c.br.toFixed(2)}%</div>${brTxt}${lossTxt}${sp}<div style="font-size:10.5px;color:var(--muted);margin-top:2px;">淨損耗＝壞品＋盤損（攤到每月）＋現金短少</div></div>`;
+  let bad=0,net=0,ok=false;
+  only.forEach(s=>{ const pn=pnlOf(s,m); if(pn&&pn.badGoodsCost!=null&&n(pn.netSales)){ bad+=n(pn.badGoodsCost); net+=n(pn.netSales); ok=true; } });
+  if(!ok) return '';
+  return `<div class="kpi"><div class="kpi-label">${P}壞品率</div><div class="kpi-val">${(bad/net*100).toFixed(2)}%</div></div>`;
 }
 
 // ===== 店長管理力計分卡（benchmark 對標分數 0-100 × 權重；獲益優先）=====
