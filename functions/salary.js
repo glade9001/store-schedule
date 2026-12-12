@@ -202,7 +202,11 @@ function buildPnlText(store, month, cur, prev){
     return `（較同期${word} ${better ? "✅" : "❌"} ${abs}${unit}）`;
   };
   L.push(`營業淨額 ${pnlMoney(cur.netSales)}`, upDown(cur.netSales, prev && prev.netSales, "元", true, pnlMoney), "");
-  L.push(`壞品 ${pnlMoney(cur.badGoodsCost)}元`, upDown(cur.badGoodsCost, prev && prev.badGoodsCost, "元", false, pnlMoney), "");
+  // 壞品率＝壞品÷營業淨額（2026-12-12 使用者要求放在壞品金額旁）
+  const badR = d => (d && d.netSales && d.badGoodsCost != null) ? d.badGoodsCost / d.netSales * 100 : null;
+  const br = badR(cur), brP = prev ? badR(prev) : null;
+  const brCmp = (br != null && brP != null) ? [`（壞品率較同期${br <= brP ? "減少 ✅" : "增加 ❌"} ${Math.abs(br - brP).toFixed(2)} 個百分點）`] : [];
+  L.push(`壞品 ${pnlMoney(cur.badGoodsCost)}元・壞品率 ${br != null ? br.toFixed(2) + "%" : "—"}`, upDown(cur.badGoodsCost, prev && prev.badGoodsCost, "元", false, pnlMoney), ...brCmp, "");
   let invCmp;
   if(!prev || prev.noStocktake || prev.invResult == null) invCmp = "（同期無盤點）";
   else if(cur.noStocktake || cur.invResult == null) invCmp = "（本月無盤點）";
