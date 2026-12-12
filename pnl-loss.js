@@ -50,6 +50,15 @@
     const nl = netLoss(pn, a);
     return (nl != null && num(pn.netSales)) ? nl / num(pn.netSales) * 100 : null;
   }
+  // 經營報酬（盤損月攤）：經營報酬已扣「盤點當月整筆盤損」→ 盤點月大跌、其他月偏好看。
+  // 改成扣掉攤到這個月的那一份：原值 − 當月整筆盤損 ＋ 當月攤提。沒有任何盤點紀錄（無攤提）就回原值。
+  // 儀表板與經營績效頁的「門市餘裕」一律用這個（2026-12-12 使用者定案，兩頁同一算法）。
+  function rewardAmort(pn, a){
+    if (!pn || pn.operatingReward == null) return null;
+    const raw = num(pn.operatingReward);
+    if (!a || a.amort == null) return raw;
+    return raw - (isStocktake(pn) ? num(pn.invResult) : 0) + a.amort;
+  }
   // 給 UI 的說明字串
   function note(a){
     if (!a || a.amort == null) return '尚無盤點紀錄，無法攤提';
@@ -59,5 +68,5 @@
       : `盤損攤提 ${amt}/月（${a.srcYm} 盤點結果分攤至 ${a.months} 個月）`;
   }
 
-  global.PnlLoss = { build, netLoss, lossRate, note, isStocktake };
+  global.PnlLoss = { build, netLoss, lossRate, note, isStocktake, rewardAmort };
 })(window);

@@ -1,4 +1,4 @@
-let currentUser=null, appConfig={}, DATA={}, STORES=[], curHealthStore='';
+let currentUser=null, appConfig={}, DATA={}, STORES=[];
 const STORE_COLORS={'美德':'#1a73e8','聯鑫':'#e67e22','錦花':'#34a853'};
 const PERF_EXCLUDE=new Set(['2026-04']); // 系統剛上線該月人事成本不完整
 const isOwner=()=>['owner','admin'].includes(currentUser?.permission);
@@ -91,6 +91,9 @@ function pnlOf(s,m){return DATA[s]&&DATA[s].pnl[m];}
 function perfOf(s,m){return (DATA[s]&&!PERF_EXCLUDE.has(m))?DATA[s].perf[m]:null;}
 // 盤損攤提：盤點 60~90 天一次，盤損屬整個區間 → 攤到每個月，口徑見 pnl-loss.js
 function amortOf(s,m){return (DATA[s]&&DATA[s].amort)?DATA[s].amort[m]:null;}
+// 門市餘裕一律「盤損月攤」（2026-12-12 使用者定案）：盤點月不再整筆背盤損、其他月不再偏好看；跟經營績效頁同一算法（PnlLoss.rewardAmort）
+function rewAmOf(s,m){ const pn=pnlOf(s,m); if(!pn) return null; return window.PnlLoss?window.PnlLoss.rewardAmort(pn,amortOf(s,m)):n(pn.operatingReward); }
+function surAmOf(s,m){ const r=rewAmOf(s,m), pf=perfOf(s,m); return (r!=null&&pf)?r-n(pf.laborCost):null; }
 
 // ===== 主渲染 =====
 // 檢視切換：'main'＝儀表板全貌（計分卡只留摘要）、'score'＝只看計分卡
@@ -128,9 +131,7 @@ async function renderAll(m){
   // 方案 D（2026-10-10）：最上面先看「這個月要處理」，其餘收成一行摘要的摺疊區塊；
   // 頂端切換三店／單店，單店時同樣版面只顯示那一家。
   const scope=OwnerScope.get(), only=scope?[scope]:STORES;
-  if(scope) curHealthStore=scope;
   const al=collectAlerts(m,c.extra);
-  const hs=healthSummary(curHealthStore||STORES[0]);
   const dsc=only.filter(s=>c.extra[s]&&c.extra[s].disc);
   const worstMiss=dsc.slice().sort((a,b)=>(c.extra[b].disc.missRate||0)-(c.extra[a].disc.missRate||0))[0];
   const discSum=!dsc.length?'無資料':scope?`缺卡 ${fmtPct(c.extra[scope].disc.missRate)}・未處理 ${c.extra[scope].disc.missOpen} 張`:`${worstMiss} 缺卡率最高 ${fmtPct(c.extra[worstMiss].disc.missRate)}`;
@@ -147,14 +148,12 @@ async function renderAll(m){
   const dsRows=odDailyRows(only); // 沒有店輸入每日營業就整區不出現
   if(dsRows.length) html+=fold('ds','🧾',`${+lbDash._ym.slice(5)}月每日營業`,dsDashSummary(dsRows),renderDailyDash(dsRows));
   html+=fold('score','👔','店長計分卡',scoreSummary(m,c.extra,scope),scope?renderScorecard(m,c.extra,'store',scope):renderScorecard(m,c.extra,'body'));
-  html+=fold('health','🩺','成本體檢',hs,renderHealthSection(!!scope));
   html+=fold('disc','🕐','出勤紀律',discSum,renderDiscipline(m,c.extra,only,true));
   html+=fold('review','📋','營運檢討',reviewSum,renderReview(m,c.review,true));
   html+=renderLinks();
   destroyCharts();
   el.innerHTML=html;
   drawPendingCharts();
-  renderStoreHealth();
 }
 const fmtPct=v=>v==null?'—':v+'%';
 // ===== 圖表版工具（2026-10-10）=====
@@ -192,13 +191,14 @@ const mLabel=ym=>`${+ym.slice(5)}月`;
 function renderGroupCharts(m){
   const ms=monthsUpTo(m,12).filter(x=>STORES.some(s=>pnlOf(s,x)));
   const net=queueChart('chNet',{ type:'line', data:{ labels:ms.map(mLabel), datasets:STORES.map(s=>({ label:s, data:ms.map(x=>{ const pn=pnlOf(s,x); return pn?Math.round(n(pn.netSales)/1000)/10:null; }), borderColor:STORE_COLORS[s]||'#888', backgroundColor:STORE_COLORS[s]||'#888', borderWidth:2, pointRadius:2, tension:.3, spanGaps:false })) }, options:chartOpts(v=>v+' 萬') });
-  const sur=STORES.map(s=>{ const pn=pnlOf(s,m), pf=perfOf(s,m); return {s, v:(pn&&pf)?n(pn.operatingReward)-n(pf.laborCost):null}; });
+  // 括號＝佔經營報酬 %：經營報酬是跟總部分完之後的錢，三店毛利率、分配比例不同也能直接比（人事吃掉的＝100% − 這個）
+  const sur=STORES.map(s=>{ const v=surAmOf(s,m), r=rewAmOf(s,m); return {s, v, sh:(v!=null&&r)?v/r*100:null}; });
   const mx=Math.max(1,...sur.filter(x=>x.v!=null).map(x=>Math.abs(x.v)));
-  const bars=sur.sort((a,b)=>(b.v??-1e12)-(a.v??-1e12)).map(x=>`<div class="hbar" style="cursor:pointer;" onclick="OwnerScope.set('${x.s}')"><span class="nm">${x.s}</span><span class="trk">${x.v==null?'':`<i class="fil" style="left:0;width:${Math.max(3,Math.abs(x.v)/mx*100)}%;background:${x.v>=0?'#34a853':'#d93025'};"></i>`}</span><span class="v" style="color:${x.v==null?'#94a3b8':x.v>=0?'#137333':'#c5221f'}">${x.v==null?'無資料':(x.v>0?'+':'')+wan(x.v)}</span></div>`).join('');
+  const bars=sur.sort((a,b)=>(b.v??-1e12)-(a.v??-1e12)).map(x=>`<div class="hbar" style="cursor:pointer;" onclick="OwnerScope.set('${x.s}')"><span class="nm">${x.s}</span><span class="trk">${x.v==null?'':`<i class="fil" style="left:0;width:${Math.max(3,Math.abs(x.v)/mx*100)}%;background:${x.v>=0?'#34a853':'#d93025'};"></i>`}</span><span class="v" style="color:${x.v==null?'#94a3b8':x.v>=0?'#137333':'#c5221f'}">${x.v==null?'無資料':(x.v>0?'+':'')+wan(Math.round(x.v))+(x.sh!=null?`<span style="font-weight:600;font-size:11px;">（${Math.round(x.sh)}%）</span>`:'')}</span></div>`).join('');
   const rms=monthsUpTo(m,12).filter(x=>STORES.some(s=>pnlOf(s,x)&&perfOf(s,x)));
   const rate=rms.length?queueChart('chRate',{ type:'line', data:{ labels:rms.map(mLabel), datasets:STORES.map(s=>({ label:s, data:rms.map(x=>{ const pn=pnlOf(s,x), pf=perfOf(s,x); return (pn&&pf&&n(pn.netSales))?Math.round(n(pf.laborCost)/n(pn.netSales)*1000)/10:null; }), borderColor:STORE_COLORS[s]||'#888', backgroundColor:STORE_COLORS[s]||'#888', borderWidth:2, pointRadius:2, tension:.3 })) }, options:chartOpts(v=>v+'%') }):'<div class="empty">尚無人事資料</div>';
   return `<div class="chart-card"><div class="chart-t">📈 營業淨額走勢</div><div class="chart-s">近 12 個月・單位萬元</div>${net}</div>
-  <div class="chart-card"><div class="chart-t">💰 ${mLabel(m)}門市餘裕</div><div class="chart-s">經營報酬－人事成本（含支援）・綠＝賺、紅＝虧・點門市看那一家</div>${bars}</div>
+  <div class="chart-card"><div class="chart-t">💰 ${mLabel(m)}門市餘裕</div><div class="chart-s">經營報酬（盤損攤到每月）－人事成本（含支援）・括號＝佔經營報酬・點門市看那一家</div>${bars}</div>
   <div class="chart-card"><div class="chart-t">📐 人事費率</div><div class="chart-s">人事成本÷營業淨額・人事資料 2026/4 起</div>${rate}</div>`;
 }
 // 單店：今年 vs 去年同月、每工時人事成本＋合理範圍、出勤長條
@@ -222,7 +222,16 @@ function renderStoreCharts(m,s,extra){
   const d=(extra[s]||{}).disc;
   const bar=(lbl,v,col,bg)=>`<div class="hbar"><span class="nm" style="min-width:52px;">${lbl}</span><span class="trk" style="background:${bg};">${v==null?'':`<i class="fil" style="left:0;width:${Math.min(100,Math.max(2,v))}%;background:${col};"></i>`}</span><span class="v">${v==null?'—':v+'%'}</span></div>`;
   const disc=d?bar('缺卡率',d.missRate,'#d93025','#fce8e6')+bar('補登率',d.reqRate,'#e67e22','#fff3e0')+bar('遲到率',d.lateRate,'#e67e22','#fff3e0')+`<div style="font-size:11px;color:var(--muted);margin-top:4px;">未處理缺卡 ${d.missOpen} 張・班數 ${d.shifts}</div>`:'<div class="empty">本月尚無打卡資料</div>';
+  // 損耗 vs 門市餘裕（2026-12-12）：三段損耗疊起來，線是門市餘裕；看損耗吃掉多少
+  const wn=v=>v==null?null:Math.round(v/1000)/10;
+  const lossCh=queueChart('chLoss',{ type:'bar', data:{ labels:ms.map(mLabel), datasets:[
+    { label:'壞品', data:ms.map(x=>{ const p=pnlOf(s,x); return p&&p.badGoodsCost!=null?wn(n(p.badGoodsCost)):null; }), backgroundColor:'#c5221f', stack:'loss' },
+    { label:'盤損（月攤）', data:ms.map(x=>{ const a=amortOf(s,x); return a&&a.amort!=null?wn(-a.amort):null; }), backgroundColor:'#f59e0b', stack:'loss' },
+    { label:'現金短少', data:ms.map(x=>{ const p=pnlOf(s,x); return p&&p.cashDiff!=null?wn(n(p.cashDiff)):null; }), backgroundColor:'#7c3aed', stack:'loss' },
+    { type:'line', label:'門市餘裕', data:ms.map(x=>wn(surAmOf(s,x))), borderColor:'#137333', backgroundColor:'#137333', borderWidth:2.5, pointRadius:3, tension:.3, stack:'sur' } ] },
+    options:chartOpts(v=>v+' 萬',{ scales:{ x:{stacked:true,ticks:{font:{size:10}},grid:{display:false}}, y:{stacked:true,ticks:{callback:v=>v+' 萬',font:{size:10}},grid:{color:'#f1f5f9'}} } }) });
   return `<div class="chart-card"><div class="chart-t">📈 營業淨額：今年 vs 去年同月</div><div class="chart-s">近 6 個月・單位萬元</div>${yoy}</div>
+  <div class="chart-card"><div class="chart-t">🛡️ 損耗 vs 門市餘裕</div><div class="chart-s">近 6 個月・單位萬元・盤損攤到每月，還沒盤點的月份是估的</div>${lossCh}</div>
   <div class="chart-card"><div class="chart-t">⏱️ 每工時人事成本</div><div class="chart-s">含公司負擔・近 6 個月</div>${cph}</div>
   <div class="chart-card"><div class="chart-t">🕐 ${mLabel(m)}出勤</div><div class="chart-s">缺卡率＝缺卡單÷班數（已補登的照算）</div>${disc}</div>`;
 }
@@ -298,31 +307,7 @@ function renderCatGp(s){
   ${al?`<div style="font-size:12.5px;margin-top:6px;font-weight:800;color:#c5221f;">毛利率比去年掉 5 個百分點以上</div><ul style="margin:2px 0 0;padding-left:1.2em;font-size:12.5px;line-height:1.7;">${al}</ul>`:''}
   <div style="font-size:11.5px;color:var(--muted);line-height:1.6;margin-top:6px;">咖啡＋促銷折扣合計貢獻（咖啡優惠記帳位置不固定，要合起來看）：${mix}。合計毛利率已扣促銷折扣與壞品，跟損益表毛利率口徑不同。資料：總部類別進貨毛利分析表 II，每月拍照匯入。</div></div>`;
 }
-// ===== 單店成本體檢（每工時人事成本／加班佔比／合理帶／決策提示；讀 monthly 聚合，缺則 perfSnapshot）=====
-function renderHealthSection(fixed){
-  if(!curHealthStore) curHealthStore=STORES[0]||'';
-  const inp='padding:5px 7px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-weight:700;';
-  return `<div class="card">
-    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-      ${fixed?'':`<select id="healthStore" onchange="curHealthStore=this.value;renderStoreHealth();" style="${inp}">${STORES.map(s=>`<option value="${s}"${s===curHealthStore?' selected':''}>${s}</option>`).join('')}</select>`}
-    </div>
-    <div id="storeHealth"></div>
-  </div>`;
-}
-function renderStoreHealth(){
-  const el=document.getElementById('storeHealth'); if(!el)return;
-  const s=curHealthStore;
-  const otTarget=parseFloat((document.getElementById('otTarget')||{}).value)||8;
-  const bandPct=(parseFloat((document.getElementById('bandPct')||{}).value)||10)/100;
-  const series=healthSeries(s);
-  if(!series.length){ el.innerHTML='<div class="empty">此店尚無成本資料（發布薪資後產生聚合）</div>'; return; }
-  const last=series[series.length-1], prev=series[series.length-2];
-  const hist=series.slice(0,-1).map(x=>x.cph).filter(v=>v>0);
-  const avg=hist.length?Math.round(hist.reduce((a,b)=>a+b,0)/hist.length):last.cph;
-  const lo=Math.round(avg*(1-bandPct)), hi=Math.round(avg*(1+bandPct));
-  const cphSt=last.cph>hi?{c:'#c5221f',t:'偏高'}:last.cph<lo?{c:'#137333',t:'偏低(佳)'}:{c:'#137333',t:'合理'};
-  return renderStoreHealthBody(el,series,last,prev,avg,lo,hi,cphSt,otTarget);
-}
+// 單店成本體檢區塊 2026-12-12 拿掉（使用者：跟人事分頁、單店「每工時人事成本」圖重疊）；序列仍給單店圖表用
 // 單店成本序列（monthly 聚合優先，缺則 perfSnapshot）
 function healthSeries(s){
   const M=DATA[s]||{};
@@ -335,42 +320,6 @@ function healthSeries(s){
     return null;
   }).filter(x=>x&&(x.cph>0||x.cost>0));
 }
-function healthSummary(s){
-  const se=healthSeries(s); if(!se.length) return '尚無資料';
-  const last=se[se.length-1], hist=se.slice(0,-1).map(x=>x.cph).filter(v=>v>0);
-  const avg=hist.length?hist.reduce((a,b)=>a+b,0)/hist.length:last.cph;
-  const t=last.cph>avg*1.1?'偏高':last.cph<avg*0.9?'偏低':'合理';
-  return `${s} 每工時 $${money(last.cph)}・${t}`;
-}
-function renderStoreHealthBody(el,series,last,prev,avg,lo,hi,cphSt,otTarget){
-  const otSt=last.otRatio==null?{c:'#64748b',t:'—'}:last.otRatio>otTarget?{c:'#c5221f',t:'超標'}:{c:'#137333',t:'達標'};
-  const mom=(cur,pv)=>pv?`<span style="font-size:11px;font-weight:800;color:${cur>pv?'#c5221f':'#137333'};">${cur>pv?'▲':'▼'}${Math.abs(Math.round((cur-pv)/pv*1000)/10)}%</span>`:'';
-  const kpi=`<div class="kpi-grid" style="margin-bottom:4px;">
-    <div class="kpi"><div class="kpi-label">⏱️ 每工時人事成本</div><div class="kpi-val" style="color:${cphSt.c};">$${money(last.cph)}</div><div class="kpi-yoy flat">含公司負擔 ${prev?mom(last.cph,prev.cph):''}</div><div class="kpi-yoy" style="color:${cphSt.c};">${cphSt.t}（帶 $${money(lo)}–$${money(hi)}）</div></div>
-    <div class="kpi"><div class="kpi-label">⚡ 加班佔比</div><div class="kpi-val" style="color:${otSt.c};">${last.otRatio==null?'—':last.otRatio+'%'}</div><div class="kpi-yoy flat">${last.ot!=null?`加班${last.ot}h / 總${last.hours}h`:'需薪資聚合'} ${(prev&&last.otRatio!=null&&prev.otRatio!=null)?mom(last.otRatio,prev.otRatio):''}</div><div class="kpi-yoy" style="color:${otSt.c};">${otSt.t}（目標 ≤${otTarget}%）</div></div>
-    <div class="kpi"><div class="kpi-label">💰 月總成本</div><div class="kpi-val">$${money(last.cost)}</div><div class="kpi-yoy flat">${last.ym} ${prev?mom(last.cost,prev.cost):''}</div></div>
-    <div class="kpi"><div class="kpi-label">👥 人數(正/工/店長)</div><div class="kpi-val" style="font-size:19px;">${last.head?`${last.head.full||0}/${last.head.part||0}/${last.head.manager||0}`:'—'}</div><div class="kpi-yoy flat">總工時 ${last.hours}h</div></div>
-  </div>`;
-  const tips=[];
-  if(last.otRatio!=null&&last.otRatio>otTarget){ const tH=Math.round(last.hours*otTarget/100*10)/10; const save=Math.round((last.ot-tH)*10)/10; tips.push(`⚡ 加班佔比 ${last.otRatio}% 超過目標 ${otTarget}%：降到目標約可少 <b>${save}h</b> 加班（檢視排班密度／增補人力）。`); }
-  if(last.cph>hi) tips.push(`⏱️ 每工時成本 $${money(last.cph)} 高於近期均 $${money(avg)}（+${Math.round((last.cph-avg)/avg*1000)/10}%），留意人力配置／薪資結構。`);
-  if(!tips.length) tips.push('✅ 本月每工時成本與加班佔比皆在合理範圍。');
-  const tipsHtml=`<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:11px 13px;margin:10px 0;font-size:12.5px;line-height:1.8;">${tips.map(t=>`<div>${t}</div>`).join('')}</div>`;
-  // 2026-10-10 圖表版：月度明細表改成趨勢圖；單店模式第一頁已有同一張圖，這裡就不重複
-  const showTrend=!OwnerScope.get();
-  el.innerHTML=kpi+tipsHtml+(showTrend?`<div style="font-size:12px;font-weight:800;color:var(--muted);margin:6px 0 4px;">📈 每工時人事成本（淺綠帶＝合理範圍 $${money(lo)}–$${money(hi)}）</div><div class="chart-box" style="height:160px;"><canvas id="chHealth"></canvas></div>`:'');
-  if(_healthChart){ try{ _healthChart.destroy(); }catch(e){} _healthChart=null; }
-  const cv=document.getElementById('chHealth');
-  if(cv&&window.Chart){
-    const se=series.slice(-6);
-    _healthChart=new Chart(cv,{ type:'line', data:{ labels:se.map(x=>mLabel(x.ym)), datasets:[
-      { label:'合理上限', data:se.map(()=>hi), borderColor:'rgba(52,168,83,.25)', backgroundColor:'rgba(52,168,83,.10)', pointRadius:0, borderWidth:1, fill:'+1' },
-      { label:'合理下限', data:se.map(()=>lo), borderColor:'rgba(52,168,83,.25)', pointRadius:0, borderWidth:1, fill:false },
-      { label:'每工時成本', data:se.map(x=>x.cph), borderColor:STORE_COLORS[curHealthStore]||'#1a73e8', backgroundColor:STORE_COLORS[curHealthStore]||'#1a73e8', borderWidth:2.5, pointRadius:3, tension:.3 } ] },
-      options:chartOpts(v=>'$'+v,{ plugins:{ legend:{display:false}, tooltip:{callbacks:{label:c=>`${c.dataset.label}：$${c.parsed.y}`}} } }) });
-  }
-}
-let _healthChart=null;
 
 async function scanMonth(store,ym){
   const out={law:0, late:0, turnover:null, head:null, left:null, mgr:''};
@@ -445,10 +394,10 @@ function renderOverview(m,only){
   only.forEach(s=>{
     const pn=pnlOf(s,m), pf=perfOf(s,m);
     if(pn){ net+=n(pn.netSales); rew+=n(pn.operatingReward); }
-    if(pn&&pf){ sur+=n(pn.operatingReward)-n(pf.laborCost); rateNum+=n(pf.laborCost); rateDen+=n(pn.netSales); }
+    if(pn&&pf){ sur+=surAmOf(s,m); rateNum+=n(pf.laborCost); rateDen+=n(pn.netSales); }
     const pnY=pnlOf(s,my), pfY=perfOf(s,my);
     if(pnY){ netY+=n(pnY.netSales); rewY+=n(pnY.operatingReward); hasPrev=true; }
-    if(pnY&&pfY){ surY+=n(pnY.operatingReward)-n(pfY.laborCost); }
+    if(pnY&&pfY){ surY+=surAmOf(s,my); }
   });
   const rate=rateDen>0?(rateNum/rateDen*100):null;
   // 門市餘裕 vs 目標利潤率（2026-11-06 使用者定案）：目標＝經營報酬 × 工時上限區的目標利潤率（config/laborBudget.ownerPct，跟 lbPlan 同口徑）。
@@ -456,7 +405,7 @@ function renderOverview(m,only){
   // 目標比例用目前設定（沒有歷史紀錄），改了設定過去月份的比較會跟著變；lbDash 還沒載入就先不顯示。
   let tgt=null, rewL=0;
   if(lbDash&&only.every(s=>lbDash[s])){
-    only.forEach(s=>{ const pn=pnlOf(s,m), pf=perfOf(s,m); if(pn&&pf){ tgt=(tgt||0)+n(pn.operatingReward)*(lbDash[s].loaded.ownerPct||0); rewL+=n(pn.operatingReward); } });
+    only.forEach(s=>{ const pn=pnlOf(s,m), pf=perfOf(s,m); if(pn&&pf){ const ra=rewAmOf(s,m); tgt=(tgt||0)+ra*(lbDash[s].loaded.ownerPct||0); rewL+=ra; } });
   }
   let surVsTgt='';
   if(tgt!=null&&rewL>0){
@@ -466,13 +415,13 @@ function renderOverview(m,only){
   }
   // 上月（門市餘裕、人事費率沒有去年同期的人事資料，改跟上月比）
   const pm=prevYm(m); let surP=null, rateNP=0, rateDP=0;
-  only.forEach(s=>{ const pn=pnlOf(s,pm), pf=perfOf(s,pm); if(pn&&pf){ surP=(surP||0)+n(pn.operatingReward)-n(pf.laborCost); rateNP+=n(pf.laborCost); rateDP+=n(pn.netSales); } });
+  only.forEach(s=>{ const pn=pnlOf(s,pm), pf=perfOf(s,pm); if(pn&&pf){ surP=(surP||0)+surAmOf(s,pm); rateNP+=n(pf.laborCost); rateDP+=n(pn.netSales); } });
   const rateP=rateDP>0?rateNP/rateDP*100:null;
   const mom=(cur,prev,txt,goodUp)=>{ if(prev==null||cur==null) return '<div class="kpi-yoy flat">—</div>'; const up=cur>prev; const good=goodUp?up:!up; return `<div class="kpi-yoy ${cur===prev?'flat':good?'up':'down'}">上月 ${txt(prev)}</div>`; };
   const ms=monthsUpTo(m,12);
   const spNet=sparkSvg(ms.map(x=>sumOf(only,x,(pn)=>pn&&n(pn.netSales))),'#1a73e8');
   const spRew=sparkSvg(ms.map(x=>sumOf(only,x,(pn)=>pn&&n(pn.operatingReward))),'#1a73e8');
-  const spSur=sparkSvg(ms.map(x=>sumOf(only,x,(pn,pf)=>pn&&pf&&(n(pn.operatingReward)-n(pf.laborCost)))),'#c5221f',true);
+  const spSur=sparkSvg(ms.map(x=>{ let t=0,ok=false; only.forEach(s=>{ const v=surAmOf(s,x); if(v!=null){ t+=v; ok=true; } }); return ok?t:null; }),'#c5221f',true);
   const spRate=sparkSvg(ms.map(x=>{ let a=0,b=0,ok=false; only.forEach(s=>{ const pn=pnlOf(s,x), pf=perfOf(s,x); if(pn&&pf){ a+=n(pf.laborCost); b+=n(pn.netSales); ok=true; } }); return ok&&b?a/b*100:null; }),'#e67e22');
   const yoy=(cur,prev)=>{ if(!hasPrev||!prev) return '<div class="kpi-yoy flat">—</div>'; const d=cur-prev; const p=prev?Math.round(d/Math.abs(prev)*1000)/10:0; const cls=d>0?'up':d<0?'down':'flat'; const ar=d>0?'▲':d<0?'▼':'—'; return `<div class="kpi-yoy ${cls}">${ar} ${p>0?'+':''}${p}% vs 去年同期</div>`; };
   const one=only.length===1, P=one?'':'全體';
@@ -480,9 +429,24 @@ function renderOverview(m,only){
   <div class="kpi-grid" style="margin-bottom:10px;">
     <div class="kpi"><div class="kpi-label">${P}營業淨額</div><div class="kpi-val">${wan(net)}</div>${yoy(net,netY)}${spNet}</div>
     <div class="kpi"><div class="kpi-label">${P}經營報酬</div><div class="kpi-val">${wan(rew)}</div>${yoy(rew,rewY)}${spRew}</div>
-    <div class="kpi"><div class="kpi-label">${P}門市餘裕<span style="font-weight:600;color:var(--muted);">(含支援)</span></div><div class="kpi-val" style="color:${sur>=0?'#137333':'#c5221f'}">${wan(sur)}</div>${surVsTgt}${mom(sur,surP,wan,true)}${spSur}</div>
+    <div class="kpi"><div class="kpi-label">${P}門市餘裕<span style="font-weight:600;color:var(--muted);">(含支援・盤損月攤)</span></div><div class="kpi-val" style="color:${sur>=0?'#137333':'#c5221f'}">${wan(sur)}</div>${surVsTgt}${mom(sur,surP,wan,true)}${spSur}</div>
     <div class="kpi"><div class="kpi-label">${one?'人事費率':'平均人事費率'}</div><div class="kpi-val">${rate!=null?rate.toFixed(1)+'%':'—'}</div>${mom(rate,rateP,v=>v.toFixed(1)+'%',false)}${spRate}</div>
+    ${lossKpi(m,only,P)}
   </div>`;
+}
+// 損耗卡（2026-12-12 使用者選 B）：壞品率＝壞品÷營業淨額；旁邊放營業額跟去年比（業績掉、訂貨沒跟著減，壞品率會被墊高）
+// 淨損耗＝壞品＋盤損（月攤）＋現金短少；單店畫面另有「損耗 vs 門市餘裕」圖
+function lossKpi(m,only,P){
+  const my=ymMinus12(m), PL=window.PnlLoss;
+  const agg=x=>{ let bad=0,net=0,loss=0,ok=false,lossOk=false; only.forEach(s=>{ const pn=pnlOf(s,x); if(pn&&pn.badGoodsCost!=null&&n(pn.netSales)){ bad+=n(pn.badGoodsCost); net+=n(pn.netSales); ok=true;
+      const nl=PL?PL.netLoss(pn,amortOf(s,x)):null; if(nl!=null){ loss+=nl; lossOk=true; } } });
+    return ok?{bad,net,br:bad/net*100,loss:lossOk?loss:null}:null; };
+  const c=agg(m); if(!c) return '';
+  const y=agg(my);
+  const brTxt=y?`<div class="kpi-yoy ${c.br<=y.br?'up':'down'}">去年同月 ${y.br.toFixed(2)}%・營業額 ${c.net>=y.net?'+':''}${((c.net-y.net)/y.net*100).toFixed(1)}%</div>`:'<div class="kpi-yoy flat">去年同月無資料</div>';
+  const lossTxt=c.loss!=null?`<div class="kpi-yoy flat">淨損耗 ${wan(Math.round(c.loss))}（${(c.loss/c.net*100).toFixed(2)}%）</div>`:'';
+  const sp=sparkSvg(monthsUpTo(m,12).map(x=>{ const a=agg(x); return a?a.br:null; }),'#c5221f');
+  return `<div class="kpi" style="grid-column:1/-1;"><div class="kpi-label">${P}壞品率<span style="font-weight:600;color:var(--muted);">・壞品 ${wan(c.bad)}</span></div><div class="kpi-val">${c.br.toFixed(2)}%</div>${brTxt}${lossTxt}${sp}<div style="font-size:10.5px;color:var(--muted);margin-top:2px;">淨損耗＝壞品＋盤損（攤到每月）＋現金短少</div></div>`;
 }
 
 // ===== 店長管理力計分卡（benchmark 對標分數 0-100 × 權重；獲益優先）=====
@@ -499,7 +463,7 @@ function renderScorecard(m,extra,mode){
   };
   const rows=STORES.map(s=>{
     const pn=pnlOf(s,m), pf=perfOf(s,m), ex=extra[s]||{};
-    const net=pn?n(pn.netSales):null, labor=pf?n(pf.laborCost):null, hours=pf?n(pf.totalHours):null, rew=pn?n(pn.operatingReward):null;
+    const net=pn?n(pn.netSales):null, labor=pf?n(pf.laborCost):null, rew=rewAmOf(s,m);   // 經營報酬用盤損月攤
     const pnY=pnlOf(s,ymMinus12(m)), pfY=perfOf(s,ymMinus12(m));
     const netY=pnY?n(pnY.netSales):null, laborY=pfY?n(pfY.laborCost):null;
     const head=ex.head||null;
@@ -510,7 +474,6 @@ function renderScorecard(m,extra,mode){
     const lossRate=window.PnlLoss?window.PnlLoss.lossRate(pn,am):null;
     return {
       s, net, rew, head, turnover:ex.turnover, late:ex.late, law:ex.law, amort:am,
-      perHr:(net!=null&&hours)? net/hours : null,
       surplusAbs:(rew!=null&&labor!=null)? rew-labor : null,
       surplusRate:(rew!=null&&labor!=null&&net)? (rew-labor)/net*100 : null,        // 餘裕率(貢獻率)
       lossRate,                                                                     // 淨損耗率
@@ -528,7 +491,6 @@ function renderScorecard(m,extra,mode){
     {key:'laborRate', w:0.6, plain:'人事成本佔營收，越低代表人力用得越有效率', ic:'📐', name:'人事費率水準', val:r=>r.laborRate, sc:v=>clamp(100-Math.max(0,v-9)*10), fmt:v=>`人事費率 ${v.toFixed(1)}%`, sub:r=>'含公司負擔÷營業淨額（越低越好）'},
     {key:'law', w:0.3, plain:'排班時系統提醒違反勞基法、店長仍然照排的次數，越少越好', ic:'⚖️', name:'合規紀律', val:r=>r.law, sc:v=>clamp(100-v*15), fmt:v=>`知情放行 ${v} 次`, sub:r=>'越少越守法'},
     {key:'lateRate', w:0.3, plain:'平均每位員工遲到、早退、缺卡幾次，看店長帶人的紀律', ic:'⏰', name:'團隊出勤紀律（每人）', val:r=>r.lateRate, sc:v=>clamp(100-v/0.5*20), fmt:v=>`出勤異常 ${v.toFixed(2)} 次/人`, sub:r=>`遲到/早退/缺卡 ${r.late!=null?r.late:'—'} 次 · ${r.head||'—'} 人`},
-    {key:'perHr', w:0.3, plain:'每排 1 小時班做出多少營收，看人力的生產力', ic:'🏭', name:'坪效（每工時營收）', val:r=>r.perHr, sc:v=>clamp(50+(v-1500)/100*4), fmt:v=>`每工時營收 $${money(v)}`, sub:r=>'營業淨額÷總工時'},
     {key:'laborImprove', w:0.6, plain:'人事費率比去年同月降了多少；要有去年同期的人事資料才會計分', ic:'📉', name:'人事費率改善（同期）', val:r=>r.laborImprove, sc:v=>clamp(50+v*15), fmt:v=>`費率同期 ${v>=0?'↓改善 '+v.toFixed(1):'↑惡化 '+Math.abs(v).toFixed(1)}pt`, sub:r=>'需去年同期人事資料'},
   ];
   // 計分：benchmark 分數 × 權重 加總
@@ -690,11 +652,18 @@ function renderLeaveDetail(scope){
 // ===== 這個月要處理（2026-10-10 取代原本一條條的決策警示，改成依門市分組）=====
 // 去掉「本月遲到/缺卡 N 次 ≥5」：三店每月都觸發（46／108／86），而且把已補登的也算進去，等於沒有參考價值。
 // 改看遲到率與「還沒處理的缺卡單」。
+const CASH_SHORT_MIN=1500;
 function collectAlerts(m,extra){
   const out={};
   STORES.forEach(s=>{
     const pn=pnlOf(s,m), pf=perfOf(s,m), ex=extra[s]||{}, L=out[s]=[];
-    if(pn&&pf){ const sur=n(pn.operatingReward)-n(pf.laborCost); if(sur<0) L.push({sev:'red',t:'門市餘裕為負',v:money(sur)}); }
+    { const sur=surAmOf(s,m); if(sur!=null&&sur<0) L.push({sev:'red',t:'門市餘裕為負',v:money(Math.round(sur))}); }
+    // 現金連續短少（2026-12-12）：每月短少 ≥1,500 連續 3 個月以上，不是偶發
+    { let k=0, amt=0, x=m; while(k<60){ const p=pnlOf(s,x); if(!p||!(n(p.cashDiff)>=CASH_SHORT_MIN)) break; k++; amt+=n(p.cashDiff); x=prevYm(x); }
+      if(k>=3) L.push({sev:'warn',t:`現金連續 ${k} 個月短少`,v:'合計 '+money(amt)}); }
+    // 雜支比平常高（2026-12-12）：超過自己前 12 個月中位數 2 倍、且多 5,000 以上
+    if(pn&&pn.miscCost!=null){ const hist=monthsUpTo(prevYm(m),12).map(x=>pnlOf(s,x)).filter(p=>p&&p.miscCost!=null).map(p=>n(p.miscCost)).sort((a,b)=>a-b);
+      if(hist.length>=6){ const med=hist[Math.floor(hist.length/2)], cur=n(pn.miscCost); if(cur>med*2&&cur-med>=5000) L.push({sev:'warn',t:'雜支比平常高',v:money(cur)+'（平常 '+money(med)+'）'}); } }
     if(pn&&pf&&n(pn.netSales)){ const rate=n(pf.laborCost)/n(pn.netSales)*100; if(rate>35) L.push({sev:'red',t:'人事費率偏高',v:rate.toFixed(1)+'%'}); }
     if(pn&&n(pn.netSales)&&n(pn.badGoodsCost)){ const br=n(pn.badGoodsCost)/n(pn.netSales)*100; if(br>3) L.push({sev:'warn',t:'壞品率偏高',v:br.toFixed(1)+'%'}); }
     if(window.PnlLoss){ const am=amortOf(s,m), lr=window.PnlLoss.lossRate(pn,am); if(lr!=null&&lr>2.5) L.push({sev:'warn',t:'淨損耗率偏高',v:lr.toFixed(2)+'%'}); }
@@ -740,13 +709,12 @@ function openScoreHelp(){
   <div style="font-size:12px;color:#64748b;margin-bottom:12px;line-height:1.6;"><b>計分方式</b>：每個指標對「<b>固定標準</b>」打 <b>0–100 分</b>（不是跟另兩家比名次），再 <b>× 權重</b> 加總排名。好處：分數直接反映「多好/多差」，又不會被單一離群值或單月異常扭曲。整體<b>以加盟主獲益為優先</b>。</div>
 
   <div style="font-weight:900;font-size:13px;color:#4338ca;margin:6px 0 2px;">📌 各指標代表什麼</div>
-  ${item('💰','獲利貢獻（餘裕率×金額）','（經營報酬 − 含支援人事成本）÷ 營收＝門市替加盟主留下的貢獻率。<b>正＝賺、負＝虧</b>，虧損自然低分。電費、雜支、壞品、盤損已在經營報酬裡扣掉；營業稅是代收代付不影響；<b>只有加盟主的所得稅沒扣</b>。')}
+  ${item('💰','獲利貢獻（餘裕率×金額）','（經營報酬 − 含支援人事成本）÷ 營收＝門市替加盟主留下的貢獻率。<b>正＝賺、負＝虧</b>，虧損自然低分。電費、雜支、壞品、盤損已在經營報酬裡扣掉（盤損改成攤到每個月，盤點月不會整筆被扣）；營業稅是代收代付不影響；<b>只有加盟主的所得稅沒扣</b>。')}
   ${item('🛡️','損耗控制（淨損耗率）','（壞品＋盤損＋現金短少）÷ 營收。店長最可控、最直接侵蝕獲利的破口（越低越好）。盤點約 60~90 天一次，盤損會平均攤到它涵蓋的每個月（整筆記在盤點當月的話，該月店長要背整個區間、其他月份又虛高）；還沒盤點的區間先沿用上次的月均估算，所以無盤點的月份一樣有分數、也能跟盤點月互相比較。')}
   ${item('📈','業績成長（營收 YoY）','本月營收 vs <b>去年同月</b>成長率。同月比同月，消除規模與淡旺季，衡量把生意做大的能力。')}
   ${item('📐','人事費率水準','人事成本 ÷ 營收。超商最關鍵的成本指標，越低越有效率（可直接跨店比）。')}
   ${item('⚖️','合規紀律','排班觸犯勞基法軟性規則、店長「知情放行」次數，越少越守法。')}
   ${item('⏰','團隊出勤紀律（每人）','遲到／早退／缺卡 ÷ 人數，用「每人」正規化避免大店吃虧。')}
-  ${item('🏭','坪效（每工時營收）','營收 ÷ 總工時，衡量人力生產力。')}
   ${item('📉','人事費率改善（同期）','人事費率 vs 去年同月降了多少。需去年同期人事資料，2025 年尚無、將於累積後啟用。')}
 
   <div style="font-weight:900;font-size:13px;color:#4338ca;margin:14px 0 2px;">⚖️ 權重（獲益優先）</div>
@@ -755,7 +723,6 @@ function openScoreHelp(){
   ${wt('📈 業績成長',1.0,'把餅做大＝未來獲益。')}
   ${wt('📐 人事費率水準',0.6,'最大可控成本(部分已在餘裕率)。')}
   ${wt('⚖️ 合規 / ⏰ 出勤',0.3,'風險與團隊管理，屬過程指標故低於獲益指標。')}
-  ${wt('🏭 坪效',0.3,'生產力(輔助)。')}
   ${wt('📉 費率改善',0.6,'同期效率(資料累積中)。')}
 
   <div style="font-size:11px;color:#94a3b8;margin-top:12px;line-height:1.6;">＊分數對標固定標準：人事費率≤9%＝100 分、淨損耗率≤1%＝100 分；💰獲利貢獻的滿分門檻是<b>餘裕率 4%</b>與<b>餘裕金額 $100,000</b>（率分每 ±1%＝±12.5 分）。缺去年同期或打卡資料顯示「資料累積中」不計分。標準與權重可依加盟主偏好調整。</div>

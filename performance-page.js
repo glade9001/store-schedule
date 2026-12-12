@@ -1,4 +1,6 @@
 let currentUser=null, appConfig={}, curStore='', pnlCache={}, perfCache={}, amortCache={}, editMonth='';
+// 本店某月經營報酬（盤損月攤），門市餘裕一律用這個（跟加盟主儀表板同一算法，見 pnl-loss.js rewardAmort）
+function pfRewAm(m){ const d=pnlCache[m]; if(!d) return null; return window.PnlLoss?window.PnlLoss.rewardAmort(d,amortCache[m]):+d.operatingReward; }
 const PERF_EXCLUDE=new Set(['2026-04']); // 2026/4 系統剛上線、薪資未完整結算，人事成本一律不列入分析
 const START='2025-07';
 const isAdminOwner=()=>['owner','admin'].includes(currentUser?.permission);
@@ -469,7 +471,7 @@ function pfRecentTable(months){
     {t:'人事費用（元）',f:money,p:m=>pf(m)?pf(m).laborCost:null,noYoy:1},
     {t:'人事費率（%）',f:v=>v.toFixed(1),p:m=>(pf(m)&&pn(m)&&pn(m).netSales)?pf(m).laborCost/pn(m).netSales*100:null,noYoy:1},
     {t:'每工時營收（元/h）',f:v=>money(v),p:m=>(pf(m)&&pn(m)&&pf(m).totalHours)?pn(m).netSales/pf(m).totalHours:null,noYoy:1},
-    {t:'門市餘裕（元）',f:money,p:m=>(pf(m)&&pn(m))?pn(m).operatingReward-pf(m).laborCost:null,noYoy:1},
+    {t:'門市餘裕（元，盤損月攤）',f:money,p:m=>(pf(m)&&pn(m))?pfRewAm(m)-pf(m).laborCost:null,noYoy:1},
   ];
   const em='<td class="rt-v rt-em">—</td>';
   let body='';
@@ -623,7 +625,7 @@ function renderAnalysis(){
   let rateKpi='';
   let surplusKpi='';
   if(lp){const yp=prevYearMonth(lp);const cur=perfCache[lp].laborCost/pnlCache[lp].netSales*100;const ymv=(perfCache[yp]&&pnlCache[yp]&&pnlCache[yp].netSales)?perfCache[yp].laborCost/pnlCache[yp].netSales*100:null;rateKpi=kpi('人事費率',cur,ymv,v=>v.toFixed(1),'%',false);
-    const sCur=pnlCache[lp].operatingReward-perfCache[lp].laborCost;const sYm=(perfCache[yp]&&pnlCache[yp])?pnlCache[yp].operatingReward-perfCache[yp].laborCost:null;surplusKpi=kpi('門市餘裕',sCur,sYm,money,'',true);}
+    const sCur=pfRewAm(lp)-perfCache[lp].laborCost;const sYm=(perfCache[yp]&&pnlCache[yp])?pfRewAm(yp)-perfCache[yp].laborCost:null;surplusKpi=kpi('門市餘裕（盤損月攤）',sCur,sYm,money,'',true);}
   const kpiHtml=`<div class="kpi-row">
     ${kpi('營業淨額',L.netSales,yoyD&&yoyD.netSales,money,'',true)}
     ${kpi('毛利率',L.grossMargin,yoyD&&yoyD.grossMargin,v=>v.toFixed(2),'%',true)}
@@ -641,7 +643,7 @@ function renderAnalysis(){
     const usable=perfUsable(p.m), pm=prevYearMonth(p.m);
     const pf=perfCache[p.m],pn=p.d;
     const det=usable?`營業淨額 ${money(pn.netSales)} 元｜經營報酬 ${money(pn.operatingReward)} 元｜人事成本(含支援) ${money(pf.laborCost)} 元｜總工時 ${pf.totalHours}h（本店${pf.ownHours} 支入${pf.supportInHours||0} 支出${pf.supportOutHours||0}）`:'';
-    return {label:lbl(p.m),value:usable?fn(pf,pn):null,prev:perfUsable(pm)?fn(perfCache[pm],pnlCache[pm]):null,detail:det};
+    return {label:lbl(p.m),value:usable?fn(pf,pn,p.m):null,prev:perfUsable(pm)?fn(perfCache[pm],pnlCache[pm],pm):null,detail:det};
   });if(!dp.some(x=>x.value!=null))return '';return `<div class="chart-card"><div class="chart-title">${title}</div>${lineChart(dp,Object.assign({fmt:v=>fmt(v)+unit,color},span||{}))}</div>`;};
   // 淨損耗拆成三段（壞品／盤損攤提／現金短少），盤損負號存（盤損<0）故取負變成正的損失
   const PL=window.PnlLoss;
@@ -665,7 +667,7 @@ function renderAnalysis(){
     +chart('現金短少（元，正＝短少為成本）','cashDiff',money,'#c0620f','')
     +`<div style="font-size:12px;color:var(--text-muted);font-weight:700;margin:8px 4px 8px;">人力效率（含支援，需該月薪資已結算，2026/5 起；2026/4 系統剛上線不列入）</div>`
     +derived('每工時營收（營業淨額÷總工時，元/h）','#0891b2',(pf,pn)=>pf.totalHours?pn.netSales/pf.totalHours:null,v=>Math.round(v).toLocaleString('en-US'),'',{minSpanPct:40})
-    +derived('門市實際餘裕（經營報酬−人事成本，元）','#137333',(pf,pn)=>pn.operatingReward-pf.laborCost,money,'',{minSpanPct:80})
+    +derived('門市實際餘裕（經營報酬−人事成本，盤損月攤，元）','#137333',(pf,pn,m)=>pfRewAm(m)-pf.laborCost,money,'',{minSpanPct:80})
     +`</details>`
     +(isAdminOwner()?`<div class="chart-card">
       <div class="chart-title" style="margin-bottom:10px;">🏪 三店比較</div>
@@ -697,7 +699,7 @@ const METRICS={
   netLoss:{t:'淨損耗(元,含攤提盤損)',fmt:money,get:(pn,pf,am)=>window.PnlLoss?window.PnlLoss.netLoss(pn,am):null,agg:'sum'},
   laborRate:{t:'人事費率(%)',fmt:v=>v.toFixed(1),get:(pn,pf)=>(pn&&pf&&pn.netSales)?pf.laborCost/pn.netSales*100:null},
   revPerHour:{t:'每工時營收',fmt:money,get:(pn,pf)=>(pn&&pf&&pf.totalHours)?pn.netSales/pf.totalHours:null},
-  surplus:{t:'門市餘裕(報酬−人事)',fmt:money,get:(pn,pf)=>(pn&&pf)?pn.operatingReward-pf.laborCost:null,agg:'sum'}
+  surplus:{t:'門市餘裕(報酬−人事,盤損月攤)',fmt:money,get:(pn,pf,am)=>(pn&&pf)?(window.PnlLoss?window.PnlLoss.rewardAmort(pn,am):+pn.operatingReward)-pf.laborCost:null,agg:'sum'}
 };
 async function loadAllForCompare(){
   if(cmpData)return;
