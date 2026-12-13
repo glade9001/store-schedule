@@ -809,6 +809,9 @@ async function doUnworkedAction(empName, action, maxDays) {
   if(action === 'pay') {
     // 換薪資：可跟補休混用（X 天換薪資，剩下的發補休或不發）
     if(unworkedPayRate(rec) <= 0) { alert('加班費計算基礎是 0，請先填底薪或設定加班費計算基礎'); return; }
+    // 按鈕上的天數是畫面開著時算的；排班若之後改過（補排休），以現在重算的為準，避免多發
+    maxDays = Math.min(maxDays, Math.max(0, getMonthWeekendDays(currentMonth).total - calcMonthOffDays(empName, currentMonth)));
+    if(maxDays <= 0) { showToast('排班已更新，本月已無應休未休'); return; }
     const input = prompt(`要發休息日加班費幾天？（1～${maxDays} 天）\n每天加發 $${unworkedPayAmount(rec,1).toLocaleString()}（時薪 $${unworkedPayRate(rec)} × 12.70 小時）`, maxDays);
     if(input === null) return;
     const payDays = parseInt(input);
