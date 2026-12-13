@@ -739,12 +739,13 @@ async function settleCarriedComp(empName, carriedYear, days, note, key) {
 
 // ===== 應休未休換薪資（2026-12-13）=====
 // 一天＝休息日上 8 小時：前 2 小時 ×1.34、第 3～8 小時 ×1.67（照平日加班 ×1.34 的寫法），
-// 合計 12.70 小時。時薪＝加班費計算基礎（同平日加班：有自訂加班時薪用自訂，否則 ⌈月薪÷240⌉）。
+// 合計 12.70 小時。時薪＝加班費計算基礎 ⌈(底薪＋全勤基準＋其他基準)÷240⌉＝法定平日每小時工資額；
+// 平日加班的「自訂」時薪不套用（使用者 2026-12-13 定案：自訂沒勾 ×1.34 時可能已含加成，再乘會多算）。
 // 「另再加給」：月薪已含休息日不上班的那天工資，上班要再全額加 12.70 小時，不扣當天本薪。
 // 金額加進 restDayOtPay（休息日加班費），應發／匯出／儀表板都已經算這欄；取消時扣回。
 const UNWORKED_PAY_HOURS_X100 = 2*134 + 6*167;   // 1270＝12.70 小時（用整數避免浮點讓無條件進位多 1 元）
 function unworkedPayRate(rec) {
-  return rec.customOtEnabled === true ? parseFloat(rec.customOtRate||0) : Math.ceil(hourlyRate(rec));
+  return Math.ceil(hourlyRate(rec));
 }
 function unworkedPayAmount(rec, days) {
   return Math.ceil(Math.round(unworkedPayRate(rec) * UNWORKED_PAY_HOURS_X100 * days) / 100);
@@ -762,14 +763,10 @@ function unworkedPayFormulaLines(rec, days) {
   const r = unworkedPayRate(rec);
   const f = x => (Math.round(x*100)/100).toLocaleString();
   const lines = [];
-  if(rec.customOtEnabled === true) {
-    lines.push(`時薪 $${f(r)}（平日加班「自訂」時薪）`);
-  } else {
-    const b = parseFloat(rec.baseSalary)||0, fa = parseFloat(rec.fullAttendBase)||0, o = parseFloat(rec.otherBase)||0;
-    const raw = (b + fa + o) / 240;
-    lines.push(`時薪＝加班費計算基礎（底薪 ${b.toLocaleString()}＋全勤基準 ${fa.toLocaleString()}＋其他基準 ${o.toLocaleString()}）÷ 240`);
-    lines.push(`　　＝ ${f(raw)} → 無條件進位 $${r}`);
-  }
+  const b = parseFloat(rec.baseSalary)||0, fa = parseFloat(rec.fullAttendBase)||0, o = parseFloat(rec.otherBase)||0;
+  lines.push(`時薪＝加班費計算基礎（底薪 ${b.toLocaleString()}＋全勤基準 ${fa.toLocaleString()}＋其他基準 ${o.toLocaleString()}）÷ 240`);
+  lines.push(`　　＝ ${f((b + fa + o) / 240)} → 無條件進位 $${r}`);
+  if(rec.customOtEnabled === true) lines.push('（平日加班的「自訂」時薪不套用在休息日加班費）');
   const a1 = r*1.34*2, a2 = r*1.67*6;
   lines.push(`前 2 小時：${f(r)} × 1.34 × 2 ＝ ${f(a1)}`);
   lines.push(`第 3～8 小時：${f(r)} × 1.67 × 6 ＝ ${f(a2)}`);
