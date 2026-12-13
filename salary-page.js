@@ -757,6 +757,27 @@ function undoUnworkedPay(rec) {
   rec.unworkedPayDays = 0;
   rec.unworkedPayAmt = 0;
 }
+/** 休息日加班費的算式（一行一步），按鈕輸入框與結果區塊共用 */
+function unworkedPayFormulaLines(rec, days) {
+  const r = unworkedPayRate(rec);
+  const f = x => (Math.round(x*100)/100).toLocaleString();
+  const lines = [];
+  if(rec.customOtEnabled === true) {
+    lines.push(`時薪 $${f(r)}（平日加班「自訂」時薪）`);
+  } else {
+    const b = parseFloat(rec.baseSalary)||0, fa = parseFloat(rec.fullAttendBase)||0, o = parseFloat(rec.otherBase)||0;
+    const raw = (b + fa + o) / 240;
+    lines.push(`時薪＝加班費計算基礎（底薪 ${b.toLocaleString()}＋全勤基準 ${fa.toLocaleString()}＋其他基準 ${o.toLocaleString()}）÷ 240`);
+    lines.push(`　　＝ ${f(raw)} → 無條件進位 $${r}`);
+  }
+  const a1 = r*1.34*2, a2 = r*1.67*6;
+  lines.push(`前 2 小時：${f(r)} × 1.34 × 2 ＝ ${f(a1)}`);
+  lines.push(`第 3～8 小時：${f(r)} × 1.67 × 6 ＝ ${f(a2)}`);
+  lines.push(`每天 ${f(a1+a2)}${days > 1 ? ` × ${days} 天 ＝ ${f((a1+a2)*days)}` : ''} → 無條件進位 $${unworkedPayAmount(rec, days).toLocaleString()}`);
+  return lines;
+}
+
+
 function applyUnworkedPay(rec, days) {
   undoUnworkedPay(rec);   // 防重複加
   const amt = unworkedPayAmount(rec, days);
@@ -812,7 +833,7 @@ async function doUnworkedAction(empName, action, maxDays) {
     // 按鈕上的天數是畫面開著時算的；排班若之後改過（補排休），以現在重算的為準，避免多發
     maxDays = Math.min(maxDays, Math.max(0, getMonthWeekendDays(currentMonth).total - calcMonthOffDays(empName, currentMonth)));
     if(maxDays <= 0) { showToast('排班已更新，本月已無應休未休'); return; }
-    const input = prompt(`要發休息日加班費幾天？（1～${maxDays} 天）\n每天加發 $${unworkedPayAmount(rec,1).toLocaleString()}（時薪 $${unworkedPayRate(rec)} × 12.70 小時）`, maxDays);
+    const input = prompt(`要發休息日加班費幾天？（1～${maxDays} 天）\n\n每天的算法：\n${unworkedPayFormulaLines(rec,1).join('\n')}`, maxDays);
     if(input === null) return;
     const payDays = parseInt(input);
     if(isNaN(payDays) || payDays <= 0 || payDays > maxDays) { alert(`天數必須介於 1 ~ ${maxDays} 天`); return; }
@@ -3159,7 +3180,7 @@ function renderSalaryForm(emp, rec, idx, readonly) {
     const payLabel = `💰 休息日加班費 ${_payD} 天 +$${(rec.unworkedPayAmt||0).toLocaleString()}`
       + (unworkedDays > 0 ? `<br>🗓️ 補休 ${unworkedDays} 天` : '')
       + (_payRest > 0 ? `<br>⛔ 不發放 ${_payRest} 天` : '')
-      + `<div style="font-size:10px;color:var(--text-muted);font-weight:600;">已加進下方休息日加班金額（時薪 $${unworkedPayRate(rec)} × 12.70h × ${_payD} 天）</div>`;
+      + `<details style="font-size:10.5px;color:#475569;font-weight:600;margin-top:4px;"><summary style="cursor:pointer;color:#1e40af;">看公式（已加進下方休息日加班金額）</summary><div style="line-height:1.7;margin-top:4px;">${_payD > 0 ? unworkedPayFormulaLines(rec,_payD).join('<br>') : ''}</div></details>`;
     const empNameEsc6 = emp.name.replace(/'/g,"\\'");
 
     let unworkedHtml = '';
