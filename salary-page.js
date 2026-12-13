@@ -737,15 +737,46 @@ async function settleCarriedComp(empName, carriedYear, days, note, key) {
   await recalcComp(empName, String(parseInt(y) + 1));
 }
 
-// ===== 應休未休三選一操作 =====
+// ===== 應休未休換薪資（2026-12-13）=====
+// 一天＝休息日上 8 小時：前 2 小時 ×1.34、第 3～8 小時 ×1.67（照平日加班 ×1.34 的寫法），
+// 合計 12.70 小時。時薪＝加班費計算基礎（同平日加班：有自訂加班時薪用自訂，否則 ⌈月薪÷240⌉）。
+// 「另再加給」：月薪已含休息日不上班的那天工資，上班要再全額加 12.70 小時，不扣當天本薪。
+// 金額加進 restDayOtPay（休息日加班費），應發／匯出／儀表板都已經算這欄；取消時扣回。
+const UNWORKED_PAY_HOURS_X100 = 2*134 + 6*167;   // 1270＝12.70 小時（用整數避免浮點讓無條件進位多 1 元）
+function unworkedPayRate(rec) {
+  return rec.customOtEnabled === true ? parseFloat(rec.customOtRate||0) : Math.ceil(hourlyRate(rec));
+}
+function unworkedPayAmount(rec, days) {
+  return Math.ceil(Math.round(unworkedPayRate(rec) * UNWORKED_PAY_HOURS_X100 * days) / 100);
+}
+/** 把換薪資的金額從休息日加班費扣回（取消重選／撤回時用）；手填在同一欄的其他金額保留 */
+function undoUnworkedPay(rec) {
+  const amt = parseFloat(rec.unworkedPayAmt) || 0, d = parseFloat(rec.unworkedPayDays) || 0;
+  if(amt > 0) rec.restDayOtPay = Math.max(0, (parseFloat(rec.restDayOtPay)||0) - amt);
+  if(d > 0) rec.restDayOtHours = Math.max(0, (parseFloat(rec.restDayOtHours)||0) - d*8);
+  rec.unworkedPayDays = 0;
+  rec.unworkedPayAmt = 0;
+}
+function applyUnworkedPay(rec, days) {
+  undoUnworkedPay(rec);   // 防重複加
+  const amt = unworkedPayAmount(rec, days);
+  rec.restDayOtPay = (parseFloat(rec.restDayOtPay)||0) + amt;
+  rec.restDayOtHours = (parseFloat(rec.restDayOtHours)||0) + days*8;
+  rec.unworkedPayDays = days;
+  rec.unworkedPayAmt = amt;
+  return amt;
+}
+
+// ===== 應休未休處理（發補休／部分／換薪資／不發）=====
 function cancelUnworkedAction(empName) {
   const rec = getSalaryRecord(empName);
   if(!rec) return;
-  // 若已實際寫入補休，先執行撤回
+  // 若已實際寫入補休，先執行撤回（撤回成功時會一併扣回換薪資的金額）
   if(rec.unworkedCompGranted) {
     confirmCompEarned(empName); // 撤回模式
     return;
   }
+  undoUnworkedPay(rec);
   rec.unworkedAction = null;
   rec.unworkedCompDays = 0;
   rec.unworkedCompGranted = false;
@@ -772,6 +803,46 @@ async function doUnworkedAction(empName, action, maxDays) {
     document.getElementById('empModalBody').innerHTML = renderSalaryForm(emp, rec, 0, isReadonly());
     switchModalTab(currentModalTab, false);
     showToast('已標記為不發放');
+    return;
+  }
+
+  if(action === 'pay') {
+    // 換薪資：可跟補休混用（X 天換薪資，剩下的發補休或不發）
+    if(unworkedPayRate(rec) <= 0) { alert('加班費計算基礎是 0，請先填底薪或設定加班費計算基礎'); return; }
+    const input = prompt(`要發休息日加班費幾天？（1～${maxDays} 天）\n每天加發 $${unworkedPayAmount(rec,1).toLocaleString()}（時薪 $${unworkedPayRate(rec)} × 12.70 小時）`, maxDays);
+    if(input === null) return;
+    const payDays = parseInt(input);
+    if(isNaN(payDays) || payDays <= 0 || payDays > maxDays) { alert(`天數必須介於 1 ~ ${maxDays} 天`); return; }
+    const rest = maxDays - payDays;
+    const amt = unworkedPayAmount(rec, payDays);
+    if(rest > 0) {
+      const giveComp = confirm(`${getDisplayName(empName)}：${payDays} 天發休息日加班費 +$${amt.toLocaleString()}\n\n剩下 ${rest} 天要發補休嗎？\n按「確定」＝發 ${rest} 天補休\n按「取消」＝剩下的不發放`);
+      if(giveComp) {
+        rec.unworkedAction = 'pay';
+        rec.unworkedCompDays = rest;
+        await _doGrantUnworked(empName, rec, emp, rest);
+        if(!rec.unworkedCompGranted) {   // 補休沒發成功（取消或失敗）→ 整個不算
+          rec.unworkedAction = null; rec.unworkedCompDays = 0;
+          return;
+        }
+        applyUnworkedPay(rec, payDays);
+        clearTimeout(autoSaveTimer);
+        await autoSaveDraft();
+        document.getElementById('empModalBody').innerHTML = renderSalaryForm(emp, rec, 0, isReadonly());
+        switchModalTab(currentModalTab, false);
+        showToast(`✅ ${payDays} 天發休息日加班費 +$${amt.toLocaleString()}、${rest} 天發補休`);
+        return;
+      }
+    } else if(!confirm(`確認 ${getDisplayName(empName)} 應休未休 ${payDays} 天全部發休息日加班費？\n休息日加班費 +$${amt.toLocaleString()}`)) return;
+    rec.unworkedAction = 'pay';
+    rec.unworkedCompDays = 0;
+    rec.unworkedCompGranted = false;
+    applyUnworkedPay(rec, payDays);
+    clearTimeout(autoSaveTimer);
+    await autoSaveDraft();
+    document.getElementById('empModalBody').innerHTML = renderSalaryForm(emp, rec, 0, isReadonly());
+    switchModalTab(currentModalTab, false);
+    showToast(`✅ ${payDays} 天發休息日加班費 +$${amt.toLocaleString()}`);
     return;
   }
 
@@ -927,6 +998,7 @@ async function confirmCompEarned(empName) {
       // 不清掉 unworkedAction 的話，unworkedPendingDays() 會判成已處理 →
       // 結清的硬擋不會鎖回去，等於撤回後還能結清一個少算的金額（2026-08-28 回報）。
       rec.unworkedAction = null;
+      undoUnworkedPay(rec);   // 混用時換薪資的金額也一起扣回，重新選
       // ⚠️ 同步存檔，不能用 triggerAutoSave() 的 2 秒 debounce（2026-08-29 修）：
       //    這條路已經直接寫了 leaveLog／comp/{年} 到 Firestore，薪資記錄上的
       //    unworkedAction／unworkedCompGranted 卻走 debounce。使用者若在 2 秒內
@@ -3080,6 +3152,11 @@ function renderSalaryForm(emp, rec, idx, readonly) {
     }
 
     const unworkedDays = rec.unworkedCompDays || 0;
+    const _payD = rec.unworkedPayDays || 0, _payRest = Math.max(0, shortRest - _payD - unworkedDays);
+    const payLabel = `💰 休息日加班費 ${_payD} 天 +$${(rec.unworkedPayAmt||0).toLocaleString()}`
+      + (unworkedDays > 0 ? `<br>🗓️ 補休 ${unworkedDays} 天` : '')
+      + (_payRest > 0 ? `<br>⛔ 不發放 ${_payRest} 天` : '')
+      + `<div style="font-size:10px;color:var(--text-muted);font-weight:600;">已加進下方休息日加班金額（時薪 $${unworkedPayRate(rec)} × 12.70h × ${_payD} 天）</div>`;
     const empNameEsc6 = emp.name.replace(/'/g,"\\'");
 
     let unworkedHtml = '';
@@ -3087,6 +3164,7 @@ function renderSalaryForm(emp, rec, idx, readonly) {
       // 唯讀模式：只顯示選擇結果
       const actionLabel = unworkedAction === 'granted' ? `✅ 已發放補休 ${unworkedDays} 天`
         : unworkedAction === 'partial' ? `✅ 部分發放補休 ${unworkedDays} 天`
+        : unworkedAction === 'pay' ? payLabel
         : unworkedAction === 'none' ? '⛔ 不發放（已確認）'
         : '（尚未處理）';
       const actionColor = unworkedAction ? '#065f46' : '#94a3b8';
@@ -3095,6 +3173,7 @@ function renderSalaryForm(emp, rec, idx, readonly) {
       // 已選擇：顯示結果 + 取消按鈕
       const actionLabel = unworkedAction === 'granted' ? `✅ 已發放補休 ${unworkedDays} 天`
         : unworkedAction === 'partial' ? `✅ 部分發放補休 ${unworkedDays} 天`
+        : unworkedAction === 'pay' ? payLabel
         : '⛔ 不發放（已確認）';
       unworkedHtml = `
         <div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:8px;padding:8px 10px;margin-top:8px;display:flex;align-items:center;justify-content:space-between;">
@@ -3107,7 +3186,7 @@ function renderSalaryForm(emp, rec, idx, readonly) {
       // 未選擇：顯示三個選項按鈕
       unworkedHtml = `
         <div style="margin-top:8px;">
-          <div style="font-size:11px;color:#92400e;font-weight:700;margin-bottom:6px;">請選擇處理方式（應補休 ${shortRest} 天）：</div>
+          <div style="font-size:11px;color:#92400e;font-weight:700;margin-bottom:6px;">請選擇處理方式（未休 ${shortRest} 天）：</div>
           <div style="display:flex;flex-direction:column;gap:6px;">
             <button onclick="doUnworkedAction('${empNameEsc6}','granted',${shortRest})"
               style="width:100%;padding:8px;background:#dcfce7;color:#065f46;border:1.5px solid #86efac;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;">
@@ -3116,6 +3195,10 @@ function renderSalaryForm(emp, rec, idx, readonly) {
             <button onclick="doUnworkedAction('${empNameEsc6}','partial',${shortRest})"
               style="width:100%;padding:8px;background:#fef9c3;color:#92400e;border:1.5px solid #fcd34d;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;">
               📋 部分發放（填入天數）
+            </button>
+            <button onclick="doUnworkedAction('${empNameEsc6}','pay',${shortRest})"
+              style="width:100%;padding:8px;background:#dbeafe;color:#1e40af;border:1.5px solid #93c5fd;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;">
+              💰 發休息日加班費（每天 +$${unworkedPayAmount(rec,1).toLocaleString()}，可跟補休混用）
             </button>
             <button onclick="doUnworkedAction('${empNameEsc6}','none',${shortRest})"
               style="width:100%;padding:8px;background:#fee2e2;color:#991b1b;border:1.5px solid #fca5a5;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;">
