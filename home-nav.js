@@ -62,6 +62,7 @@ var HOME_FEATURES = [
   { id: 'itemno',  group: 'goods', icon: '🔍', label: '品號查詢',   sub: '外部網站・品號／PMA類別', href: 'https://7-11howhowfun.netlify.app/', kw: '品號 商品號 PMA 7-11' },
   { id: 'wds',     group: 'store', icon: '💬', label: '大智通小智', sub: '外部網站',       href: 'https://www.wds.com.tw/webchat/?action=dispatch2&bb=2&openExternalBrowser=1' },
   { id: 'learn',   group: 'store', icon: '📚', label: '學習平台',   sub: '外部網站・線上課程', href: 'https://e-learning.unipcsc.com.tw/eHRD/eHRDOrg', browser: true, kw: '教育訓練 課程 e-learning' },
+  { id: 'logiAI',  group: 'store', icon: '🚚', label: '物流AI客服', sub: '外部網站・要登入', href: 'https://lumineai.pic.net.tw/logistic/sso', browser: true, kw: '物流 客服 交貨單 進貨 配送 LumineOne' },
   // ── 帳號與系統 ──
   // 2026-09-23：帳號、通知、加入主畫面、更新日誌、系統設定原本是 ☰ 的五個項目，
   // 全部收進「設定」一頁（設定頁最上面是所有人都有的「我的」，其餘依權限折疊）。
