@@ -154,7 +154,7 @@ exports.promoMyStatus = onCall({ region: REGION }, async (request) => {
   const ts = await db().collection("promo_tickets").where("campaignId", "==", cid).where("userId", "==", who.sub).get();
   const tickets = ts.docs.map((x) => x.data()).sort((a, b) => a.ticketNo - b.ticketNo)
     .map((x) => ({ ticketNo: x.ticketNo, shortCode: x.shortCode || "", valid: x.valid !== false }));
-  let wins = null, totalTickets = null;
+  let wins = null, totalTickets = null, sealCode = "", seedText = "";
   if (camp.status === "drawn") {
     const ws = await db().collection("promo_wins").where("campaignId", "==", cid).where("userId", "==", who.sub).get();
     wins = ws.docs.map((x) => x.data()).sort((a, b) => a.i - b.i).map((x) => ({ rank: x.rank, prizeName: x.prizeName, ticketNo: x.ticketNo }));
@@ -162,6 +162,9 @@ exports.promoMyStatus = onCall({ region: REGION }, async (request) => {
   if (["locked", "drawn"].includes(camp.status)) {
     const dr = await db().collection("promo_draws").doc(cid).get();
     totalTickets = dr.exists ? dr.data().totalTickets : null;
+    // 12/24 使用者：不在群組公告，改在活動網頁顯示「封存編號」（＝名單雜湊值前 8 碼，客人看不懂雜湊值這個詞）
+    sealCode = dr.exists ? String(dr.data().listHash || "").slice(0, 8) : "";
+    seedText = dr.exists && camp.status === "drawn" ? String(dr.data().seedText || "") : "";
   } else totalTickets = camp.ticketCounter || 0;
   const u = (await userRef(cid, who.sub).get()).data() || {};
   return {
@@ -172,7 +175,7 @@ exports.promoMyStatus = onCall({ region: REGION }, async (request) => {
       // 摸彩獎公開名稱與數量（2026-12-05 使用者：活動首頁、活動辦法直接列出）
       prizes: (camp.prizePlan || []).map((p) => ({ name: p.name, count: p.count })),
     },
-    blacklisted: !!u.blacklisted, tickets, wins, totalTickets, phoneMasked: await myPhoneMasked(cid, who.sub),
+    blacklisted: !!u.blacklisted, tickets, wins, totalTickets, sealCode, seedText, phoneMasked: await myPhoneMasked(cid, who.sub),
   };
 });
 
@@ -655,7 +658,7 @@ async function buildAnnouncement(cid, camp, link) {
   const expired = Date.now() > ms(camp.claimDeadline);
   const lines = ws.docs.map((x) => x.data()).sort((a, b) => a.i - b.i).map((w) => `${w.prizeName}｜券號 ${pad(w.ticketNo, 4)}｜${w.masked || "（資料已刪除）"}`);
   return `【${STORE_NAME[camp.storeId] || ""}門市 ${camp.name || "聖誕歡樂抽"} 得獎名單】\n` +
-    `本次共 ${d.totalTickets} 張摸彩券參加（名單雜湊值 ${String(d.listHash || "").slice(0, 8)}）\n` +
+    `本次共 ${d.totalTickets} 張摸彩券參加（名單封存編號 ${String(d.listHash || "").slice(0, 8)}）\n` +
     `開獎種子：${d.seedText || ""}\n` +
     lines.join("\n") + "\n" +
     (expired ? `領獎已於 ${dl} 截止，謝謝參加` : `請於 ${dl} 前到${STORE_NAME[camp.storeId] || ""}門市報 LINE 名稱領獎`) + link;

@@ -345,11 +345,11 @@ async function paDraw(body) {
   else html += `<div class="ok">已鎖定：${dr.totalTickets} 張摸彩券、${dr.participants} 人參加</div>`;
   html += '</div>';
   // 2 公告雜湊
-  html += step(2, '開獎前先公告到群組', !!dr);
+  html += step(2, '活動網頁自動公告（不用貼群組）', !!dr);
   if (dr) {
-    const pre = `【${c.storeName}門市 ${c.name}】\n登錄已截止，本次共 ${dr.totalTickets} 張摸彩券參加。\n名單雜湊值 ${dr.listHash.slice(0, 8)}\n將用 ${c.drawDateText} 中午 12:00 那一期台灣彩券 BINGO BINGO 開獎號碼當抽獎種子，結果任何人都能重算。`;
-    html += `<textarea id="tPre" readonly style="min-height:110px">${paEsc(pre)}</textarea><div class="row"><button class="btn small" onclick="paCopy('tPre')">複製</button><button class="btn small" onclick="paDownloadList()">下載公開名單（券號｜參加者代號）</button></div>
-      <div class="note">完整雜湊值：<span class="mono">${dr.listHash}</span><br>公開名單沒有任何個資，有人質疑時可以貼出來讓他重算。</div>`;
+    html += `<div class="ok">活動首頁已自動顯示「參加名單已封存」：${dr.totalTickets} 張摸彩券、封存編號 <b class="mono">${dr.listHash.slice(0, 8)}</b></div>
+      <div class="row"><button class="btn small" onclick="paDownloadList()">下載公開名單（券號｜參加者代號）</button></div>
+      <div class="note">完整編號（雜湊值）：<span class="mono">${dr.listHash}</span><br>公開名單沒有任何個資，有人質疑時可以貼出來讓他重算。</div>`;
   }
   html += '</div>';
   // 3 抽獎
@@ -383,7 +383,7 @@ async function paDraw(body) {
 }
 function paAnnouncement(c, dr, ws) {
   const link = PA.settings.liffId ? `\n查詢是否中獎：https://liff.line.me/${PA.settings.liffId}?p=result` : '';
-  return `【${c.storeName}門市 ${c.name} 摸彩獎得獎名單】\n本次共 ${dr.totalTickets} 張摸彩券參加（名單雜湊值 ${dr.listHash.slice(0, 8)}）\n開獎種子：${dr.seedText}\n` +
+  return `【${c.storeName}門市 ${c.name} 摸彩獎得獎名單】\n本次共 ${dr.totalTickets} 張摸彩券參加（名單封存編號 ${dr.listHash.slice(0, 8)}）\n開獎種子：${dr.seedText}\n` +
     ws.map((w) => `${w.prizeName}｜券號 ${paNo(w.ticketNo)}｜${w.masked || '（已刪除）'}`).join('\n') +
     `\n請於 ${paShortDate(paMs(c.claimDeadline))} 前到${c.storeName}門市報 LINE 名稱領獎${link}`;
 }

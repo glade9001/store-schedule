@@ -45,11 +45,28 @@ async function pmHome() {
     if (!r.campaign) { box.innerHTML = '<div class="sub">目前沒有進行中的活動</div>'; return; }
     var n = (r.tickets || []).filter(function (t) { return t.valid; }).length;
     var drawn = r.campaign.status === 'drawn';
+    phRenderSeal(r);
     box.innerHTML = '<div class="num" style="margin-top:0;">你目前有 <b>' + n + '</b> 張摸彩券</div>' +
       (drawn ? '<button type="button" class="btn red" onclick="pmResult()">查看中獎結果</button>' : '<button type="button" class="btn plain" onclick="pmMine()">看我的摸彩券</button>');
   } catch (e) {
     var b2 = document.getElementById('phMine'); if (b2) b2.innerHTML = '<button type="button" class="btn plain" onclick="pmMine()">看我的摸彩券</button>';
   }
+}
+
+// 鎖定名單後的公告（12/24：不貼群組，改在活動首頁顯示）。封存編號＝名單雜湊值前 8 碼
+function phRenderSeal(r) {
+  var c = r.campaign || {};
+  if (!r.sealCode || (c.status !== 'locked' && c.status !== 'drawn')) return;
+  var card = document.createElement('div');
+  card.className = 'card'; card.style.textAlign = 'left';
+  card.innerHTML = '<div class="title" style="font-size:18px;margin-bottom:6px;">📦 參加名單已封存</div>' +
+    '<div class="sub">登錄已截止，共 <b>' + (r.totalTickets || 0) + '</b> 張摸彩券參加。</div>' +
+    (c.status === 'drawn'
+      ? '<div class="sub" style="margin-top:6px;">已用台灣彩券 BINGO BINGO 開出的號碼開獎：<br><span style="word-break:break-all;">' + pmEsc(r.seedText) + '</span></div>'
+      : '<div class="sub" style="margin-top:6px;">12/25 中午 12:00 用那一期台灣彩券 BINGO BINGO 開出的號碼決定得主，台彩官網查得到。</div>') +
+    '<div class="sub" style="margin-top:6px;">封存編號 <b style="font-family:monospace;letter-spacing:1px;">' + pmEsc(r.sealCode) + '</b>：名單只要改一張，這組編號就會變，證明開獎前名單沒有動過。</div>';
+  var mine = document.getElementById('phMine');
+  if (mine && mine.parentNode) mine.parentNode.insertBefore(card, mine);
 }
 
 // 摸彩獎項清單（名稱＋份數）；活動辦法（promo-liff.js pmRules）也讀同一份 PM.camp.prizes
