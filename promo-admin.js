@@ -365,7 +365,7 @@ async function paDraw(body) {
     PA._wins = ws; PA._draw = dr;
     const ann = paAnnouncement(c, dr, ws);
     html += `<div class="card"><h3>4. 公告得獎名單</h3><textarea id="tAnn" readonly>${paEsc(ann)}</textarea>
-      <div class="row"><button class="btn red small" onclick="paShow()">🎬 播放開獎動畫</button><button class="btn small" onclick="paCopy('tAnn')">複製公告</button><button class="btn small" onclick="paVerify()">重算驗證</button></div>
+      <div class="row"><button class="btn red small" onclick="paShow()">🎬 播放開獎動畫</button><button class="btn small" onclick="paListImage()">🖼️ 得獎名單圖片</button><button class="btn small" onclick="paCopy('tAnn')">複製公告</button><button class="btn small" onclick="paVerify()">重算驗證</button></div>
       <div class="note">動畫只顯示遮罩名，可以重播（不會重抽）；要錄影就先開手機螢幕錄影再按。</div>
       <div class="note">貼到群組後，照下表的 LINE 名稱手動 @ 在群組裡的得獎者。群組有人打「查中獎」，機器人也會回這份名單。</div>
       <div class="row"><button class="btn small" onclick="paWinnerPhones()">📞 顯示中獎者電話</button><span class="note">只顯示自願留電話的中獎者，用來打電話通知領獎；請勿另外抄寫或外傳。</span></div>
@@ -419,7 +419,7 @@ function paShow() {
       <div id="psNo" style="font-size:54px;font-weight:900;font-family:monospace;letter-spacing:4px;margin-top:6px;">----</div>
       <div id="psName" style="font-size:24px;font-weight:800;min-height:32px;"></div>
     </div>
-    <div id="psList" style="width:100%;max-width:520px;flex:1;overflow-y:auto;font-size:15px;line-height:1.9;"></div>`;
+    <div id="psList" style="width:100%;max-width:520px;flex:1;overflow-y:auto;font-size:14px;line-height:1.8;"></div>`;
   document.body.appendChild(el);
   let stop = false;
   el.querySelector('#psX').onclick = () => { stop = true; el.remove(); };
@@ -427,24 +427,36 @@ function paShow() {
   const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
   (async () => {
     await wait(1000);
-    for (let k = 0; k < ws.length && !stop; k++) {
-      const w = ws[k];
-      $('psPrize').textContent = '🎁 ' + w.prizeName;
+    // 12/24 使用者：同樣的禮物一次抽出多個號碼 → 連續、名稱相同（去掉「N 號｜」）的獎合成一輪
+    const gift = (w) => String(w.prizeName || '').replace(/^\s*\d+\s*號\s*[｜|]\s*/, '');
+    const groups = [];
+    ws.forEach((w) => { const g = groups[groups.length - 1]; if (g && gift(g[0]) === gift(w)) g.push(w); else groups.push([w]); });
+    const no = (w) => String(w.prizeName || '').match(/^\s*(\d+)/);
+    for (let k = 0; k < groups.length && !stop; k++) {
+      const grp = groups[k], n = grp.length;
+      const a = no(grp[0]), b = no(grp[n - 1]);
+      $('psPrize').textContent = '🎁 ' + (n > 1 && a && b ? `${a[1]}～${b[1]} 號｜${gift(grp[0])}（${n} 份）` : grp[0].prizeName);
       $('psName').textContent = '';
+      const fs = n === 1 ? 54 : n <= 2 ? 40 : n <= 4 ? 32 : 26;
+      const cols = n === 1 ? 1 : n <= 4 ? 2 : 3;
+      $('psNo').innerHTML = `<div style="display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));gap:6px 10px;">` +
+        grp.map((_, j) => `<div><div class="psN" style="font-size:${fs}px;">----</div><div class="psM" style="font-size:${n === 1 ? 24 : 15}px;font-family:inherit;letter-spacing:0;min-height:20px;"></div></div>`).join('') + '</div>';
+      const ns = [...$('psNo').querySelectorAll('.psN')], ms = [...$('psNo').querySelectorAll('.psM')];
       $('psNo').style.color = '#fff';
-      const t0 = Date.now(), dur = k < 3 ? 1600 : 800; // 30 個獎：前 3 個滾久一點，其餘快（全程約 50 秒）
-      while (Date.now() - t0 < dur && !stop) { $('psNo').textContent = paNo(1 + Math.floor(Math.random() * Math.max(total, 1))); await wait(50 + (Date.now() - t0) / dur * 90); }
+      const t0 = Date.now(), dur = k < 3 ? 1600 : 1000;
+      while (Date.now() - t0 < dur && !stop) { ns.forEach((x) => { x.textContent = paNo(1 + Math.floor(Math.random() * Math.max(total, 1))); }); await wait(50 + (Date.now() - t0) / dur * 90); }
       if (stop) return;
-      $('psNo').textContent = paNo(w.ticketNo);
       $('psNo').style.color = '#fde68a';
-      $('psName').textContent = w.masked || '';
-      const row = document.createElement('div');
-      row.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:8px;border-bottom:1px dashed rgba(255,255,255,.25);';
-      row.innerHTML = `<span>${paEsc(w.prizeName)}</span><span style="white-space:nowrap;">券號 ${paNo(w.ticketNo)}｜${paEsc(w.masked || '')}</span>`;
-      $('psList').prepend(row);
-      await wait(k < 3 ? 1400 : 600);
+      grp.forEach((w, j) => { ns[j].textContent = paNo(w.ticketNo); ms[j].textContent = w.masked || ''; });
+      grp.slice().reverse().forEach((w) => {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:8px;border-bottom:1px dashed rgba(255,255,255,.25);';
+        row.innerHTML = `<span>${paEsc(w.prizeName)}</span><span style="white-space:nowrap;">券號 ${paNo(w.ticketNo)}｜${paEsc(w.masked || '')}</span>`;
+        $('psList').prepend(row);
+      });
+      await wait(k < 3 ? 1800 : 1400 + n * 150);
     }
-    if (!stop) { $('psPrize').textContent = '🎉 全部開獎完成'; $('psNo').textContent = '恭喜'; $('psName').textContent = '請於領獎期限內到門市報 LINE 名稱領獎'; }
+    if (!stop) { $('psPrize').textContent = '🎉 全部開獎完成'; $('psNo').textContent = '恭喜'; $('psName').textContent = '請於領獎期限內到門市報 LINE 名稱領獎'; const b = document.createElement('button'); b.textContent = '🖼️ 得獎名單圖片'; b.style.cssText = 'margin-top:10px;background:#fbbf24;color:#450a0a;border:0;border-radius:99px;padding:10px 20px;font-size:16px;font-weight:800;'; b.onclick = paListImage; $('psName').after(b); }
   })();
 }
 
@@ -490,6 +502,52 @@ function paPrint(staff) {
     <table><tr>${staff ? '<th>獎項</th><th>券號</th><th>LINE 名稱</th><th>已領 ✓</th><th>領獎日期</th>' : '<th>獎項</th><th>券號</th><th>得獎者</th>'}</tr>${rows}</table>
     <script>window.onload=function(){window.print();}<\/script></body></html>`);
   w.document.close();
+}
+// 得獎名單圖片（12/24 使用者：手機直接產圖、下載列印）。A4 直式 1240×1754，只用遮罩名
+function paListImage() {
+  const c = PA.camp, ws = PA._wins || [], dr = PA._draw || {};
+  if (!ws.length) { paToast('還沒有得獎名單'); return; }
+  const W = 1240, H = 1754, M = 70, F = '"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#b91c1c'; g.fillRect(0, 0, W, 190);
+  g.fillStyle = '#fff'; g.textAlign = 'center';
+  g.font = `900 58px ${F}`; g.fillText(`🎄 ${c.storeName}門市 ${c.name}`, W / 2, 95);
+  g.font = `800 40px ${F}`; g.fillText('摸彩獎得獎名單', W / 2, 160);
+  g.fillStyle = '#111'; g.font = `700 28px ${F}`;
+  g.fillText(`請於 ${paShortDate(paMs(c.claimDeadline))} 前到${c.storeName}門市，跟店員說你的 LINE 名稱領獎`, W / 2, 245);
+  g.fillStyle = '#555'; g.font = `400 20px ${F}`;
+  g.fillText(`共 ${dr.totalTickets || 0} 張摸彩券・封存編號 ${String(dr.listHash || '').slice(0, 8)}`, W / 2, 285);
+  g.fillText(`開獎號碼 ${String(dr.seedText || '').slice(0, 100)}`, W / 2, 315);
+  const top = 345, rowH = Math.min(46, Math.floor((H - top - 60) / (ws.length + 1)));
+  const col = [M, M + 640, M + 820, W - M];
+  const fs = Math.round(rowH * 0.55);
+  for (let k = 0; k <= ws.length; k++) {
+    const y = top + k * rowH;
+    if (k === 0) { g.fillStyle = '#fde68a'; g.fillRect(M, y, W - 2 * M, rowH); }
+    else if (k % 2 === 0) { g.fillStyle = '#f8fafc'; g.fillRect(M, y, W - 2 * M, rowH); }
+    g.strokeStyle = '#94a3b8'; g.lineWidth = 1; g.strokeRect(M, y, W - 2 * M, rowH);
+    const cells = k === 0 ? ['獎項', '券號', '得獎者'] : [ws[k - 1].prizeName, paNo(ws[k - 1].ticketNo), ws[k - 1].masked || '（已刪除）'];
+    g.fillStyle = '#111'; g.font = `${k === 0 ? 800 : 500} ${fs}px ${F}`; g.textAlign = 'left';
+    cells.forEach((t, j) => {
+      let s2 = String(t); const maxW = col[j + 1] - col[j] - 24;
+      while (g.measureText(s2).width > maxW && s2.length > 1) s2 = s2.slice(0, -1);
+      if (s2 !== String(t)) s2 = s2.slice(0, -1) + '…';
+      g.fillText(s2, col[j] + 12, y + rowH * 0.68);
+    });
+  }
+  const url = cv.toDataURL('image/png');
+  const name = `${c.storeName}${c.name}-得獎名單.png`;
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;inset:0;z-index:210;background:rgba(15,23,42,.92);display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px;overflow:auto;box-sizing:border-box;';
+  box.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+      <a class="btn red" href="${url}" download="${paEsc(name)}">⬇️ 下載圖片</a>
+      <button class="btn" id="liX">✕ 關閉</button></div>
+    <div style="color:#e2e8f0;font-size:13px;">iPhone：長按圖片 →「加入照片」，再從照片列印</div>
+    <img src="${url}" alt="得獎名單" style="width:100%;max-width:620px;background:#fff;border-radius:6px;">`;
+  document.body.appendChild(box);
+  box.querySelector('#liX').onclick = () => box.remove();
 }
 async function paResultQr() {
   if (!PA.settings.liffId) { paToast('請先在〔活動設定〕填 LIFF ID'); return; }
