@@ -347,15 +347,15 @@ async function paDraw(body) {
   // 2 公告雜湊
   html += step(2, '開獎前先公告到群組', !!dr);
   if (dr) {
-    const pre = `【${c.storeName}門市 ${c.name}】\n登錄已截止，本次共 ${dr.totalTickets} 張摸彩券參加。\n名單雜湊值 ${dr.listHash.slice(0, 8)}\n將用 ${c.drawDateText} 今彩539 開獎號碼當抽獎種子，結果任何人都能重算。`;
+    const pre = `【${c.storeName}門市 ${c.name}】\n登錄已截止，本次共 ${dr.totalTickets} 張摸彩券參加。\n名單雜湊值 ${dr.listHash.slice(0, 8)}\n將用 ${c.drawDateText} 中午 12:00 那一期台灣彩券 BINGO BINGO 開獎號碼當抽獎種子，結果任何人都能重算。`;
     html += `<textarea id="tPre" readonly style="min-height:110px">${paEsc(pre)}</textarea><div class="row"><button class="btn small" onclick="paCopy('tPre')">複製</button><button class="btn small" onclick="paDownloadList()">下載公開名單（券號｜參加者代號）</button></div>
       <div class="note">完整雜湊值：<span class="mono">${dr.listHash}</span><br>公開名單沒有任何個資，有人質疑時可以貼出來讓他重算。</div>`;
   }
   html += '</div>';
   // 3 抽獎
   html += step(3, '抽獎', c.status === 'locked');
-  if (c.status === 'locked' && PA.owner) html += `<div class="note">${c.drawDateText} 晚上今彩539 開獎後，把<b>期別＋5 個號碼</b>照順序輸入（例：今彩539 115000307 03 12 25 31 38）。只能按一次。</div>
-      <div class="row"><input type="text" id="seed" placeholder="今彩539 期別 號碼…" style="flex:1;padding:9px;border:1.5px solid var(--border);border-radius:10px;"></div><button class="btn red" onclick="paRun()">開獎</button>`;
+  if (c.status === 'locked' && PA.owner) html += `<div class="note">${c.drawDateText} 中午 12:00 那一期 BINGO BINGO 開出後，到台彩官網把<b>期別＋20 個號碼</b>由小到大輸入（例：BINGO 115071234 01 05 …）。只能按一次，不可以換別期。</div>
+      <div class="row"><input type="text" id="seed" placeholder="BINGO 期別 20 個號碼…" style="flex:1;padding:9px;border:1.5px solid var(--border);border-radius:10px;"></div><button class="btn red" onclick="paRun()">開獎</button>`;
   else if (c.status === 'drawn') html += `<div class="ok">已開獎・種子：${paEsc(dr.seedText)}</div>${dr.undrawn ? `<div class="alert">摸彩券比獎項少，未開出 ${dr.undrawn} 份</div>` : ''}`;
   else if (c.status === 'locked') html += '<div class="note">等加盟主開獎</div>';
   html += '</div>';

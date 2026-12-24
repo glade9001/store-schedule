@@ -2,7 +2,7 @@
 // 網址不帶參數（https://liff.line.me/<LIFF_ID>）時顯示；promo-liff.js 的 window.onload 呼叫 pmHome()。
 // 內容：點亮聖誕樹（8 顆燈全亮→星星發光＋下雪）、距離開獎幾天、怎麼參加（立即抽／摸彩）、摸彩獎項、我有幾張摸彩券。
 // 2026-12-05 使用者：立即獎改線下（櫃台現場抽，不經系統）；摸彩獎直接列名稱與數量（讀 promoMyStatus 的 campaign.prizes）。
-var PH_DRAW_AT = Date.parse('2026-12-25T20:30:00+08:00');   // 今彩539 開獎時間，開獎公告大約在這之後
+var PH_DRAW_AT = Date.parse('2026-12-25T12:00:00+08:00');   // 用 12/25 12:00 那一期 BINGO BINGO 開獎（12/24 改：原本今彩539 晚上才開）
 var PH_LIGHTS = [[100, 70], [78, 104], [122, 112], [62, 150], [104, 146], [140, 156], [50, 196], [150, 198]];
 var PH_COLORS = ['#ef4444', '#f59e0b', '#3b82f6', '#ec4899', '#22c55e', '#a855f7', '#f97316', '#06b6d4'];
 
@@ -21,7 +21,7 @@ function phTreeSvg() {
 async function pmHome() {
   var now = Date.now();
   var days = Math.ceil((PH_DRAW_AT - now) / 86400000);
-  var count = days > 1 ? '距離 12/25 開獎還有 <b>' + days + '</b> 天' : (now < PH_DRAW_AT ? '<b>今晚</b>開獎！' : '摸彩獎已經開獎了');
+  var count = days > 1 ? '距離 12/25 開獎還有 <b>' + days + '</b> 天' : (now < PH_DRAW_AT ? '<b>' + (new Date(now).toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei' }) === new Date(PH_DRAW_AT).toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei' }) ? '今天' : '明天') + '中午 12:00</b> 開獎！' : '摸彩獎已經開獎了');
   pmShow(
     '<div class="card" style="padding-bottom:14px;">' +
       '<div class="title" id="phTitle">點亮你的聖誕樹 🎄</div>' +
