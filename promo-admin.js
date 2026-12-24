@@ -365,7 +365,8 @@ async function paDraw(body) {
     PA._wins = ws; PA._draw = dr;
     const ann = paAnnouncement(c, dr, ws);
     html += `<div class="card"><h3>4. 公告得獎名單</h3><textarea id="tAnn" readonly>${paEsc(ann)}</textarea>
-      <div class="row"><button class="btn small" onclick="paCopy('tAnn')">複製公告</button><button class="btn small" onclick="paVerify()">重算驗證</button></div>
+      <div class="row"><button class="btn red small" onclick="paShow()">🎬 播放開獎動畫</button><button class="btn small" onclick="paCopy('tAnn')">複製公告</button><button class="btn small" onclick="paVerify()">重算驗證</button></div>
+      <div class="note">動畫只顯示遮罩名，可以重播（不會重抽）；要錄影就先開手機螢幕錄影再按。</div>
       <div class="note">貼到群組後，照下表的 LINE 名稱手動 @ 在群組裡的得獎者。群組有人打「查中獎」，機器人也會回這份名單。</div>
       <div class="row"><button class="btn small" onclick="paWinnerPhones()">📞 顯示中獎者電話</button><span class="note">只顯示自願留電話的中獎者，用來打電話通知領獎；請勿另外抄寫或外傳。</span></div>
       <table><tr><th>獎項</th><th class="num">券號</th><th>LINE 名稱（只有後台看得到）</th><th>公告名稱</th><th>電話</th></tr>${ws.map((w) => `<tr><td>${paEsc(w.prizeName)}</td><td class="num">${paNo(w.ticketNo)}</td><td><b>${paEsc(w.displayName || '（已刪除）')}</b></td><td>${paEsc(w.masked || '（已刪除）')}</td><td class="pa-phone" data-i="${w.i}"></td></tr>`).join('')}</table></div>
@@ -397,8 +398,56 @@ async function paRun() {
   if (!seed) { paToast('請輸入開獎號碼'); return; }
   if (!confirm(`用這組號碼開獎？只能按一次。\n\n${seed}`)) return;
   const r = await paCall('promoRunDraw', { campaignId: PA.cid, seedText: seed }, '🎉 開獎完成');
-  if (r) paGo('draw');
+  if (r) { await paGo('draw'); if (PA._wins && PA._wins.length) paShow(); }
 }
+// ===== 開獎動畫（12/24 使用者：要螢幕錄影；名字一律用遮罩名，不出現完整 LINE 名稱）=====
+// 1 號→最後一號依序：券號滾動 → 停在得主券號＋遮罩名 → 名單累加。可重播，不會重抽。
+function paShow() {
+  const ws = PA._wins || [], dr = PA._draw || {}, c = PA.camp || {};
+  if (!ws.length) { paToast('還沒有得獎名單'); return; }
+  const old = document.getElementById('paShow'); if (old) old.remove();
+  const total = dr.totalTickets || 0;
+  const el = document.createElement('div');
+  el.id = 'paShow';
+  el.style.cssText = 'position:fixed;inset:0;z-index:200;background:radial-gradient(circle at 50% 20%,#b91c1c,#450a0a);color:#fff;display:flex;flex-direction:column;align-items:center;padding:18px 14px;overflow:hidden;box-sizing:border-box;';
+  el.innerHTML = `<button id="psX" style="position:absolute;top:10px;right:12px;background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:99px;padding:6px 12px;font-size:14px;">✕ 關閉</button>
+    <div style="font-size:15px;opacity:.85;margin-top:4px;">🎄 ${paEsc(c.storeName || '')}門市 ${paEsc(c.name || '')}</div>
+    <div style="font-size:24px;font-weight:900;margin:4px 0 2px;">摸彩獎開獎</div>
+    <div style="font-size:12px;opacity:.75;text-align:center;max-width:520px;word-break:break-all;">共 ${total} 張摸彩券・封存編號 ${paEsc(String(dr.listHash || '').slice(0, 8))}<br>開獎號碼：${paEsc(dr.seedText || '')}</div>
+    <div style="box-sizing:border-box;margin:16px 0 10px;width:100%;max-width:520px;background:rgba(255,255,255,.1);border:2px solid #fbbf24;border-radius:18px;padding:16px 12px;text-align:center;min-height:150px;">
+      <div id="psPrize" style="font-size:20px;font-weight:800;color:#fde68a;">準備開獎…</div>
+      <div id="psNo" style="font-size:54px;font-weight:900;font-family:monospace;letter-spacing:4px;margin-top:6px;">----</div>
+      <div id="psName" style="font-size:24px;font-weight:800;min-height:32px;"></div>
+    </div>
+    <div id="psList" style="width:100%;max-width:520px;flex:1;overflow-y:auto;font-size:15px;line-height:1.9;"></div>`;
+  document.body.appendChild(el);
+  let stop = false;
+  el.querySelector('#psX').onclick = () => { stop = true; el.remove(); };
+  const $ = (id) => el.querySelector('#' + id);
+  const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  (async () => {
+    await wait(1500);
+    for (let k = 0; k < ws.length && !stop; k++) {
+      const w = ws[k];
+      $('psPrize').textContent = '🎁 ' + w.prizeName;
+      $('psName').textContent = '';
+      $('psNo').style.color = '#fff';
+      const t0 = Date.now(), dur = k < 3 ? 2600 : 1600; // 前 3 個滾久一點
+      while (Date.now() - t0 < dur && !stop) { $('psNo').textContent = paNo(1 + Math.floor(Math.random() * Math.max(total, 1))); await wait(60 + (Date.now() - t0) / dur * 120); }
+      if (stop) return;
+      $('psNo').textContent = paNo(w.ticketNo);
+      $('psNo').style.color = '#fde68a';
+      $('psName').textContent = w.masked || '';
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:8px;border-bottom:1px dashed rgba(255,255,255,.25);';
+      row.innerHTML = `<span>${paEsc(w.prizeName)}</span><span style="white-space:nowrap;">券號 ${paNo(w.ticketNo)}｜${paEsc(w.masked || '')}</span>`;
+      $('psList').prepend(row);
+      await wait(k < 3 ? 2200 : 1300);
+    }
+    if (!stop) { $('psPrize').textContent = '🎉 全部開獎完成'; $('psNo').textContent = '恭喜'; $('psName').textContent = '請於領獎期限內到門市報 LINE 名稱領獎'; }
+  })();
+}
+
 function paDownloadList() {
   window.db.collection('promo_draws').doc(PA.cid).get().then((s) => {
     const d = s.data();
