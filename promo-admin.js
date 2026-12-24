@@ -426,14 +426,14 @@ function paShow() {
   const $ = (id) => el.querySelector('#' + id);
   const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
   (async () => {
-    await wait(1500);
+    await wait(1000);
     for (let k = 0; k < ws.length && !stop; k++) {
       const w = ws[k];
       $('psPrize').textContent = '🎁 ' + w.prizeName;
       $('psName').textContent = '';
       $('psNo').style.color = '#fff';
-      const t0 = Date.now(), dur = k < 3 ? 2600 : 1600; // 前 3 個滾久一點
-      while (Date.now() - t0 < dur && !stop) { $('psNo').textContent = paNo(1 + Math.floor(Math.random() * Math.max(total, 1))); await wait(60 + (Date.now() - t0) / dur * 120); }
+      const t0 = Date.now(), dur = k < 3 ? 1600 : 800; // 30 個獎：前 3 個滾久一點，其餘快（全程約 50 秒）
+      while (Date.now() - t0 < dur && !stop) { $('psNo').textContent = paNo(1 + Math.floor(Math.random() * Math.max(total, 1))); await wait(50 + (Date.now() - t0) / dur * 90); }
       if (stop) return;
       $('psNo').textContent = paNo(w.ticketNo);
       $('psNo').style.color = '#fde68a';
@@ -442,7 +442,7 @@ function paShow() {
       row.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:8px;border-bottom:1px dashed rgba(255,255,255,.25);';
       row.innerHTML = `<span>${paEsc(w.prizeName)}</span><span style="white-space:nowrap;">券號 ${paNo(w.ticketNo)}｜${paEsc(w.masked || '')}</span>`;
       $('psList').prepend(row);
-      await wait(k < 3 ? 2200 : 1300);
+      await wait(k < 3 ? 1400 : 600);
     }
     if (!stop) { $('psPrize').textContent = '🎉 全部開獎完成'; $('psNo').textContent = '恭喜'; $('psName').textContent = '請於領獎期限內到門市報 LINE 名稱領獎'; }
   })();
