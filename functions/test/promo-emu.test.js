@@ -99,6 +99,16 @@ const iso = (ms) => new Date(ms).toISOString();
   const expectPh = [["U1", "0912345678"], ["U3", "0911222333"]].filter(([u]) => winUids.has(u)).map(([, p]) => p).sort();
   assert.deepStrictEqual([...new Set(ph.phones.map((x) => x.phone))].sort(), expectPh, "只有中獎且有留電話的人");
   assert.ok(!ph.phones.some((x) => x.phone === "0987654321"), "取消的不出現");
+  // 電話通知打勾：店長可勾／取消，員工不行
+  await expectErr(call("promoMarkNotified", { campaignId: "t1", i: 0, done: true }, "emp1"), /權限不足/);
+  await call("promoMarkNotified", { campaignId: "t1", i: 0, done: true }, "mgr1");
+  let w0 = (await list("promo_wins")).find((w) => w.i === 0);
+  assert.ok(w0.notifiedBy === "mgr1" && w0.notifiedByName === "店長", "勾了有記錄（list 不解析時間戳，看 notifiedBy）");
+  await call("promoMarkNotified", { campaignId: "t1", i: 0, done: false }, "mgr1");
+  w0 = (await list("promo_wins")).find((w) => w.i === 0);
+  assert.ok(!("notifiedAt" in w0) && !w0.notifiedBy, "取消後清掉");
+  await expectErr(call("promoMarkNotified", { campaignId: "t1", i: 999, done: true }, "mgr1"), /找不到/);
+  console.log("✓ 電話通知打勾：店長可勾／取消、員工不行、記錄誰勾");
   // 到期清除
   const pp = require("../promo");
   const { initializeApp, getApps } = require("firebase-admin/app"); if (!getApps().length) initializeApp({ projectId: P });

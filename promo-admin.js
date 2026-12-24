@@ -369,7 +369,8 @@ async function paDraw(body) {
       <div class="note">動畫只顯示遮罩名，可以重播（不會重抽）；要錄影就先開手機螢幕錄影再按。</div>
       <div class="note">貼到群組後，照下表的 LINE 名稱手動 @ 在群組裡的得獎者。群組有人打「查中獎」，機器人也會回這份名單。</div>
       <div class="row"><button class="btn small" onclick="paWinnerPhones()">📞 顯示中獎者電話</button><span class="note">只顯示自願留電話的中獎者，用來打電話通知領獎；請勿另外抄寫或外傳。</span></div>
-      <table><tr><th>獎項</th><th class="num">券號</th><th>LINE 名稱（只有後台看得到）</th><th>公告名稱</th><th>電話</th></tr>${ws.map((w) => `<tr><td>${paEsc(w.prizeName)}</td><td class="num">${paNo(w.ticketNo)}</td><td><b>${paEsc(w.displayName || '（已刪除）')}</b></td><td>${paEsc(w.masked || '（已刪除）')}</td><td class="pa-phone" data-i="${w.i}"></td></tr>`).join('')}</table></div>
+      <table><tr><th>獎項</th><th class="num">券號</th><th>LINE 名稱（只有後台看得到）</th><th>公告名稱</th><th>電話</th><th>已通知</th></tr>${ws.map((w) => `<tr><td>${paEsc(w.prizeName)}</td><td class="num">${paNo(w.ticketNo)}</td><td><b>${paEsc(w.displayName || '（已刪除）')}</b></td><td>${paEsc(w.masked || '（已刪除）')}</td><td class="pa-phone" data-i="${w.i}"></td><td style="white-space:nowrap;"><label style="display:inline-flex;align-items:center;gap:4px;min-height:36px;"><input type="checkbox" style="width:22px;height:22px;" ${w.notifiedAt ? 'checked' : ''} onchange="paNotified(${w.i}, this)"><span class="note pa-ntf" data-i="${w.i}">${paNtfText(w)}</span></label></td></tr>`).join('')}</table>
+      <div class="note" id="paNtfCount">已通知 ${ws.filter((w) => w.notifiedAt).length} / ${ws.length} 位</div></div>
     <div class="card"><h3>5. 列印</h3><div class="row">
       <button class="btn" onclick="paPrint(false)">店內公告名單（遮罩）</button>
       <button class="btn" onclick="paPrint(true)">店員核對名冊（完整名稱＋打勾欄）</button>
@@ -567,6 +568,24 @@ async function paWinnerPhones() {
   const byI = {}; (r.phones || []).forEach((x) => { byI[x.i] = x.phone; });
   document.querySelectorAll('.pa-phone').forEach((td) => { const p = byI[td.dataset.i]; td.innerHTML = p ? `<a href="tel:${paEsc(p)}">${paEsc(p)}</a>` : '<span class="note">沒留</span>'; });
   paToast(`${(r.phones || []).length} 位中獎者有留電話`);
+}
+// 電話通知打勾（12/24）：存在 promo_wins.notifiedAt／notifiedByName（promoMarkNotified）
+function paNtfText(w) {
+  if (!w.notifiedAt) return '';
+  const t = paMs(w.notifiedAt) || Date.now(), d = new Date(t + 8 * 3600000);
+  return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}${w.notifiedByName ? ' ' + paEsc(w.notifiedByName) : ''}`;
+}
+async function paNotified(i, box) {
+  const done = box.checked;
+  box.disabled = true;
+  let r = null;
+  try { r = await paCall('promoMarkNotified', { campaignId: PA.cid, i, done }, done ? '✅ 已記錄通知' : '已取消'); } catch (e) { r = null; }
+  box.disabled = false;
+  if (!r) { box.checked = !done; return; }
+  const w = (PA._wins || []).find((x) => x.i === i);
+  if (w) { if (done) { w.notifiedAt = Date.now(); w.notifiedByName = '剛剛'; } else { delete w.notifiedAt; delete w.notifiedByName; } }
+  const sp = document.querySelector(`.pa-ntf[data-i="${i}"]`); if (sp && w) sp.innerHTML = done ? '剛剛' : '';
+  const c = document.getElementById('paNtfCount'); if (c) c.textContent = `已通知 ${(PA._wins || []).filter((x) => x.notifiedAt).length} / ${(PA._wins || []).length} 位`;
 }
 function paCsv() {
   const lines = [['獎項', '券號', 'LINE名稱', '公告名稱']].concat(PA._wins.map((w) => [w.prizeName, paNo(w.ticketNo), w.displayName || '（已刪除）', w.masked || '（已刪除）']));

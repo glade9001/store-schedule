@@ -589,6 +589,22 @@ exports.promoWinnerPhones = onCall({ region: REGION }, async (request) => {
   return { phones: ws.filter((w) => phones[w.userId]).map((w) => ({ i: w.i, ticketNo: w.ticketNo, phone: phones[w.userId] })) };
 });
 
+// 電話通知打勾（2026-12-24 使用者：打完電話要能記錄）。只記誰、什麼時候勾，不存通話內容。
+exports.promoMarkNotified = onCall({ region: REGION }, async (request) => {
+  const d = request.data || {};
+  const camp = await loadCamp(d.campaignId);
+  const who = await promoStaff(request, "manager", camp);
+  if (camp.status !== "drawn") throw new HttpsError("failed-precondition", "開獎後才能記錄通知");
+  const i = Number(d.i);
+  if (!Number.isInteger(i) || i < 0 || i > 999) throw new HttpsError("invalid-argument", "得獎序號不正確");
+  const ref = db().collection("promo_wins").doc(camp.id + "_" + pad(i, 3));
+  const s = await ref.get();
+  if (!s.exists || s.data().campaignId !== camp.id) throw new HttpsError("not-found", "找不到這筆得獎紀錄");
+  if (d.done) await ref.update({ notifiedAt: FieldValue.serverTimestamp(), notifiedBy: who.uid, notifiedByName: who.name });
+  else await ref.update({ notifiedAt: FieldValue.delete(), notifiedBy: FieldValue.delete(), notifiedByName: FieldValue.delete() });
+  return { ok: true };
+});
+
 // 每日清理呼叫：活動領獎期限後 30 天刪除個資（不列舉，避免被當成函式部署）。活動辦法第 7 條的承諾（2026-12-06 補實作）。
 // 期限照「活動現在的」領獎期限算（之後延長或縮短都會跟著；Codex 12/6）。
 // 刪：電話、參加者名單（promo_users）；去識別：摸彩券／卡片／得獎／立即獎紀錄拿掉 LINE 帳號與名稱、開獎對應表 pmap。
