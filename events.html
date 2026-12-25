@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#7c2d12">
+<meta name="theme-color" content="#e11d48">
 <title>線下活動 - 莉學商行</title>
 <!-- 線下活動入口（2026-12-25）：選單「線下活動」點進來，再選要管理的活動。新活動加在 EV 陣列 -->
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
@@ -15,7 +15,7 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0;}
 body{min-height:100vh;background:#fdf6ec;color:#1e293b;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;}
-.header{background:linear-gradient(135deg,#c2410c,#7c2d12);color:#fff;padding:0 16px;height:52px;display:flex;align-items:center;gap:10px;}
+.header{background:linear-gradient(135deg,#e11d48,#9f1239);color:#fff;padding:0 16px;height:52px;display:flex;align-items:center;gap:10px;}
 .header button{background:rgba(255,255,255,.2);border:0;color:#fff;height:32px;border-radius:9px;font-weight:700;font-size:13px;font-family:inherit;padding:0 12px;cursor:pointer;}
 .header b{font-size:16px;}
 main{max-width:560px;margin:0 auto;padding:16px 12px;}
@@ -23,6 +23,10 @@ a.ev{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid #
 a.ev i{font-style:normal;font-size:34px;}
 a.ev b{display:block;font-size:18px;}
 a.ev small{color:#64748b;font-size:14px;}
+a.ev.bag{background:linear-gradient(135deg,#fef3c7,#fcd34d);border-color:#f59e0b;color:#5b2a06;}
+a.ev.xmas{background:linear-gradient(135deg,#b91c1c,#7f1d1d);border-color:#7f1d1d;color:#fff;}
+a.ev.bag small{color:#7a4a12;}
+a.ev.xmas small{color:#fee2e2;}
 .state{text-align:center;color:#64748b;padding:40px 12px;}
 </style>
 </head>
@@ -34,10 +38,10 @@ a.ev small{color:#64748b;font-size:14px;}
   const u = await requireAuth('index.html');
   const owner = ['owner', 'admin'].includes(u.permission), mine = u.store === '美德';
   const EV = [
-    { icon: '🧧', name: '開運福袋', sub: '預訂名單、標註確認、結帳', go: 'luckybag-admin.html', show: owner || mine },
-    { icon: '🎄', name: '聖誕歡樂抽', sub: '參加者、開獎、得獎名單', go: 'promo-admin.html', show: owner || (mine && u.permission === 'manager') },
+    { cls: 'bag', icon: '🧧', name: '開運福袋', sub: '預訂名單、標註確認、結帳', go: 'luckybag-admin.html', show: owner || mine },
+    { cls: 'xmas', icon: '🎄', name: '聖誕歡樂抽', sub: '參加者、開獎、得獎名單', go: 'promo-admin.html', show: owner || (mine && u.permission === 'manager') },
   ].filter((e) => e.show);
-  document.getElementById('evBody').innerHTML = EV.map((e) => `<a class="ev" href="${e.go}"><i>${e.icon}</i><div><b>${e.name}</b><small>${e.sub}</small></div></a>`).join('') || '<div class="state">你的門市目前沒有活動</div>';
+  document.getElementById('evBody').innerHTML = EV.map((e) => `<a class="ev ${e.cls}" href="${e.go}"><i>${e.icon}</i><div><b>${e.name}</b><small>${e.sub}</small></div></a>`).join('') || '<div class="state">你的門市目前沒有活動</div>';
 })();
 </script>
 </body>

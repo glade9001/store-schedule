@@ -87,7 +87,8 @@ function hnGroupHasPending(items) {
 
 function hnFeature(id) { return HOME_FEATURES.find(function (f) { return f.id === id; }); }
 function hnVisible(f) { return !!f && (!f.show || !!f.show()); }
-function hnFavKind(f) { var g = HN_GROUPS.find(function (x) { return x.key === f.group; }); return g ? g.fav : ''; }
+// 線下活動放在「門市工具」（收合、不能加常用的組），但首頁沒有固定顯示它 → 開放加 ☆：店長以上進管理列，員工進自己的
+function hnFavKind(f) { if (f.id === 'promo') return hnIsLead() ? 'mgmt' : 'me'; var g = HN_GROUPS.find(function (x) { return x.key === f.group; }); return g ? g.fav : ''; }
 
 // 到職前（users.preStartUntil）：這些功能反灰不能點，真正的擋在 firestore.rules 與打卡函式
 var HN_PRESTART_LOCKED = ['myAttend', 'city', 'groupbuy', 'wasteBc', 'barcode', 'itemno', 'wds'];

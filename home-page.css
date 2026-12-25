@@ -567,6 +567,11 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); font-family:
 .nd-item.tier-admin:active, .nd-item.tier-admin:focus-visible { background: #ede9fe; }
 .nd-item.tier-owner .nd-ic { background: #fef3c7; }
 .nd-item.tier-admin .nd-ic { background: #ede9fe; }
+/* 線下活動（2026-12-25）：珊瑚紅底色，抽屜與首頁常用都一眼看得到 */
+.nd-item[data-fid="promo"] { background: #fff1f2; box-shadow: inset 3px 0 0 #e11d48; }
+.nd-item[data-fid="promo"]:active, .nd-item[data-fid="promo"]:focus-visible { background: #ffe4e6; }
+.nd-item[data-fid="promo"] .nd-ic { background: #fecdd3; }
+.fav-btn[data-fid="promo"] { background: #fff1f2; border-color: #fda4af; }
 .nd-tier { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 20px; font-size: 10px; font-weight: 800; vertical-align: 1px; }
 .tier-owner .nd-tier { background: #f59e0b; color: #fff; }
 .tier-admin .nd-tier { background: #7c3aed; color: #fff; }
