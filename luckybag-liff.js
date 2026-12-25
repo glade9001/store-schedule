@@ -4,6 +4,7 @@
 var BG = { camp: null, items: [], mine: [], canBook: false, tab: 'list', open: null, f: { ip: '', price: '', kind: '', mine: false }, busy: false, timer: 0 };
 
 function bgHero() {
+  document.body.className = 'bag';
   document.getElementById('heroTitle').textContent = '🧧 開運福袋';
   document.title = '開運福袋預訂';
 }

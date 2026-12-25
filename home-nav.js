@@ -289,6 +289,23 @@ function hnTrack(id) {
   var f = hnFeature(id);
   if (f && f.run) setTimeout(hnFlushTrack, 1500);   // 不換頁的（教學、角色預覽、登出前）就順手送出
 }
+// 首頁大卡片（2026-12-25）：不經過 hnGo 的入口也要記，id 用 home_ 開頭，跟選單分開看。
+// 只加記錄、不影響原本的點擊；卡片裡的關閉鈕（自己有動作的按鈕）不算。
+var HN_HOME_TRACK = [
+  ['#homeClockCard', 'home_clock'], ['#attnMissPill,#attnAnomPill', 'home_attendance'], ['.attn-mine', 'home_missClock'], ['#leaveHintBanner', 'home_leaveReq'],
+  ['#salaryAckBanner', 'home_mySalary'], ['[onclick*="notifications.html"]', 'home_notice'], ['[onclick*="todo.html"]', 'home_todo'],
+  ['a[href^="city.html"]', 'home_city'], ['a[href^="groupbuy.html"],[onclick*="groupbuy.html"]', 'home_groupbuy'],
+];
+function hnHomeTrackId(t) {
+  if (!t || !t.closest) return '';
+  for (var i = 0; i < HN_HOME_TRACK.length; i++) {
+    var box = t.closest(HN_HOME_TRACK[i][0]); if (!box) continue;
+    var own = t.closest('button,a,[onclick]');
+    return own && own !== box && box.contains(own) ? '' : HN_HOME_TRACK[i][1];
+  }
+  return '';
+}
+document.addEventListener('click', function (e) { if (e.defaultPrevented) return; var id = hnHomeTrackId(e.target); if (id) hnTrack(id); }, true);
 function hnFlushTrack() {
   if (hnTrackOff() || !window.db) return;
   var k = hnTrackKey(), p;
