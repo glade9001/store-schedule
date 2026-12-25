@@ -280,7 +280,7 @@ exports.gbMyOrders = onCall({ region: REGION }, async (request) => {
 //  ・Webhook 驗 LINE 官方簽章（X-Line-Signature＝HMAC-SHA256(Channel Secret, 原始內容)）。規格書因 Apps Script 讀不到標頭
 //    才改用「網址秘密參數」，Cloud Functions 讀得到標頭，所以用官方做法。
 //  ・白名單：只處理 gb_bot_groups 裡「已核准＋門市監聽」的群組；新加入的群組先「待核准」，24 小時沒核准自動退出。
-//  ・機器人只用免費的「回覆」訊息，不主動推播；只在三種情況回覆：無法判斷商品、已截單、超過每人上限。
+//  ・機器人只用免費的「回覆」訊息，不主動推播；只在確定是哪一檔時回覆：成單、已截單、超過每人上限；其他一律靜默進待確認（2026-12-25）。
 // 金鑰（使用者建好 Messaging API Channel 後用 firebase functions:secrets:set 設定，不進程式碼）：
 //   LINE_GB_CHANNEL_SECRET、LINE_GB_ACCESS_TOKEN
 const crypto = require("crypto");
@@ -294,6 +294,8 @@ const { parsePlus, matchPost, postLongEnough, postLooksLikeHq, postNorm } = requ
 // 跟最近的那則已對應貼文（含連結的文案、或比對到總部原文的轉發）算同一篇；圖片在文字前後都可以，取時間最近的。
 // gb_post_media/{groupId}：只放訊息 ID、userId 雜湊、時間，最多 12 筆、3 分鐘內有效；不存圖片內容。
 const POST_MEDIA_MS = 3 * 60000;
+// 貼文對應可不可以直接成單（2026-12-25）：帶下單連結的團購文（沒有 via）或店員確認過的（learned_by 是店員）；via＝系統推測、auto:＝舊的自動補單，都不算
+function postTrusted(m) { return m.learned_by ? !String(m.learned_by).startsWith("auto") : !m.via; }
 const mediaRef = (db, gid) => db.collection("gb_post_media").doc(gid);
 // 圖文一起轉發時兩則的 webhook 幾乎同時到 → 一律用 transaction（Codex 2026-11-06：讀改寫會互蓋）；
 // 時間用 LINE 事件的 timestamp（不是函式收到的時間），重送、亂序也算得對
@@ -354,7 +356,8 @@ async function matchDraftsForCampaign(db, cid) {
     .filter((d) => Date.now() - (Number(d.data().t) || 0) < POST_DRAFT_MS && (d.data().is_test === true) === (c.is_test === true));
   if (!drafts.length) return { matched: 0, resolved: 0 };
   const open = (await db.collection("gb_campaigns").where("status", "==", "open").get()).docs.filter((d) => isOpen(d.data()));
-  let matched = 0, resolved = 0;
+  let matched = 0;
+  const resolved = 0;
   for (const dr of drafts) {
     const x = dr.data();
     // 跟這家店所有開放中的團一起比（同一套門檻／差距規則），最像的是這一團才算
@@ -371,10 +374,7 @@ async function matchDraftsForCampaign(db, cid) {
     });
     if (!ids) continue;
     matched++;
-    for (const qid of ids) {
-      const r = await learnQuotedPost(db, { quoted_message_id: qid, store: x.store }, cid, "auto:open_match").catch((e) => { console.warn("[draftMatch]", qid, e.message); return { resolved: 0 }; });
-      resolved += r.resolved || 0;
-    }
+    // 2026-12-25：文字比對是推測，不再自動補單；對應只當待確認的建議，由店員確認
   }
   if (matched) console.log("[draftMatch]", cid, { matched, resolved });
   return { matched, resolved };
@@ -579,40 +579,25 @@ async function handleEvent(ev) {
     const q = qc.data(), qs = q.series_id || qc.id;
     pinned = scope.filter((d) => (q.opt_group ? d.data().opt_group === q.opt_group : (d.data().series_id || d.id) === qs));
   };
-  // ①訊息帶商品短碼「#N6R8」（LINE 分享卡片的「＋1」按鈕送出的留言，2026-10-11）
-  const hm = text.normalize("NFKC").match(/#([2-9A-HJ-NP-Z]{4})(?![A-Za-z0-9])/);
-  if (hm) {
-    const hc = await db.collection("gb_campaigns").where("short", "==", hm[1]).limit(1).get();
-    if (!hc.empty && fits(hc.docs[0].data())) pinTo(hc.docs[0]);
-  }
-  // ②引用了團購貼文
+  // 2026-12-25 使用者：只有「回覆（引用）那篇團購文」的 +1 才成單、才回覆；其他一律進待確認、不回覆。
+  // 算數的貼文只有兩種（postTrusted）：帶下單連結的團購文、店員確認過的貼文。
+  // 圖片（3 分鐘內同一人貼的）、轉發原文比對出來的都是推測 → 只當「建議」帶進待確認，店員確認一次後同一則就會自動登記。
+  // 舊的 #短碼、引用別人的 +1、「只有一檔開放中就算那檔」都不再自動成單。
+  const pendAll = async (reason, extra) => { for (let i = 0; i < p.items.length; i++) await pend(reason, Object.assign({ parsed_qty: p.items[i].qty }, extra || {}), i); };
   const qid = ev.message.quotedMessageId;
-  let unknownQuote = false;
-  if (!pinned && qid) {
-    const m = await db.collection("gb_post_map").doc(qid).get();
-    let qcid = m.exists ? m.data().campaign_id : null;
-    if (!qcid) {
-      // 引用別的客人已成立的 +1 → 跟那筆同一檔（2026-12-01）
-      const qo = await db.collection("gb_orders").where("source_message_id", "==", qid).limit(1).get();
-      if (!qo.empty) qcid = qo.docs[0].data().campaign_id;
-    }
-    if (qcid) {
-      const qc = await db.collection("gb_campaigns").doc(qcid).get();
-      if (qc.exists && fits(qc.data())) pinTo(qc);
-    } else unknownQuote = true;
+  if (!qid) { await pendAll("沒有回覆團購文"); return; }
+  const qm = await db.collection("gb_post_map").doc(qid).get();
+  if (!qm.exists) { await pendAll("引用的訊息對不到團購"); return; }
+  const qc = await db.collection("gb_campaigns").doc(qm.data().campaign_id).get();
+  if (!postTrusted(qm.data())) { await pendAll(qc.exists ? `可能是「${qc.data().base_title || qc.data().title || ""}」，請確認` : "引用的訊息對不到團購", { candidates: [qm.data().campaign_id] }); return; }
+  if (!qc.exists || !fits(qc.data())) { await pendAll("引用的訊息對不到團購"); return; }
+  pinTo(qc);
+  if (!pinned.length) {
+    // 草稿、或沒開放給這家店：不是「已截單」，不可以這樣回
+    if (qc.data().status === "draft" || !(qc.data().available_stores || []).includes(store)) { await pendAll("這檔團購目前沒有開放給本店"); return; }
+    await groupReply(ev.replyToken, "本團已截單，有再次開團再通知您 🙏"); return;
   }
-  // 引用了認不出來的訊息（例：轉發的總部其他商品貼文）→ 不猜、不回覆、不進待確認清單（2026-12-01 使用者：要靜默）。
-  // 2026-12-01 美德：客人引用「划算嚴選」轉發 +1，因為當時只開花芙家一檔，被記成花芙家蛋塔。
-  // 背景留一筆 status:"quiet"（待確認頁只撈 pending，看不到）：那則若是「先轉發、後開團」的總部貼文，
-  // 開團時 matchDraftsForCampaign → learnQuotedPost 會把它補成訂單；1 天後 purgeOldGb 刪掉。
-  if (!pinned && unknownQuote) {
-    for (let i = 0; i < p.items.length; i++) await pend("引用的訊息對不到團購", { parsed_qty: p.items[i].qty, status: "quiet", quiet_t: Date.now() }, i);
-    return;
-  }
-  if (pinned) {
-    if (!pinned.length) { await groupReply(ev.replyToken, "本團已截單，有再次開團再通知您 🙏"); return; }
-    scope = pinned;
-  }
+  scope = pinned;
   // 額滿自動開團的同一系列（第 1、2…團）只算一檔，取團次最小的；裝不下會自動往下一團
   const dedupe = (docs) => {
     const by = {};
@@ -621,13 +606,6 @@ async function handleEvent(ev) {
   };
   const products = dedupe(scope);
 
-  if (!products.length) {
-    // 沒有開放中的團：不知道客人 +1 的是哪一檔 → 不回覆，只進待確認（2026-12-01 使用者）。
-    // 舊做法「最近 2 天有團截單就回已截單」會誤回：先轉發總部貼文、還沒開團時客人就 +1，被回成已截單。
-    // 確定是哪一檔已截單的（引用已知貼文／#短碼）上面 pinned 已經回過了。店員確認一次後 learnQuotedPost 會記住那則貼文。
-    for (let i = 0; i < p.items.length; i++) await pend("目前沒有開放中的團購", { parsed_qty: p.items[i].qty }, i);
-    return;
-  }
   const groups = [...new Set(products.map((d) => d.data().opt_group || ("solo:" + d.id)))];
   // 合併成一檔的規格（bundles，2026-10-11）：一檔團購裡 A＝1 份、B＝3 份…，價格成比例
   const bundleOf = (d, code) => (d.data().bundles || []).find((b) => b.code === code);
@@ -867,7 +845,8 @@ async function learnQuotedPost(db, pnd, cid, by) {
   const qid = pnd.quoted_message_id;
   if (!qid) return { mapped: false, resolved: 0 };
   const mref = db.collection("gb_post_map").doc(qid);
-  if (!(await mref.get()).exists) await mref.set({ campaign_id: cid, store: pnd.store, posted_at: FieldValue.serverTimestamp(), learned_by: by });
+  const cur = await mref.get();
+  if (!cur.exists || !postTrusted(cur.data())) await mref.set({ campaign_id: cid, store: pnd.store, posted_at: FieldValue.serverTimestamp(), learned_by: by });
   const cs = await db.collection("gb_campaigns").doc(cid).get();
   if (!cs.exists) return { mapped: true, resolved: 0 };
   const c = cs.data();

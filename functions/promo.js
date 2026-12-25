@@ -682,3 +682,4 @@ async function buildAnnouncement(cid, camp, link) {
 Object.defineProperty(module.exports, "promoGroupAnswer", { value: promoGroupAnswer, enumerable: false });
 Object.defineProperty(module.exports, "promoBuildAnnouncement", { value: buildAnnouncement, enumerable: false });
 Object.defineProperty(module.exports, "purgePromoPersonal", { value: purgePromoPersonal, enumerable: false });
+Object.defineProperty(module.exports, "promoVerifyLine", { value: promoVerifyLine, enumerable: false });   // 福袋 promo-bag.js 共用

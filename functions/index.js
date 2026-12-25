@@ -29,5 +29,7 @@ Object.assign(exports, require("./city"));
 Object.assign(exports, require("./gb-remind"));
 // ===== 聖誕歡樂抽（2026-11-29，functions/promo.js；開獎演算法在 promo-draw.js）=====
 Object.assign(exports, require("./promo"));
+// ===== 開運福袋預訂（2026-12-25，functions/promo-bag.js）=====
+Object.assign(exports, require("./promo-bag"));
 // ===== 排程（2026-12-04 合併：11 支 → 2 支，functions/schedules.js；工作本體登記在 runners.js）=====
 Object.assign(exports, require("./schedules"));

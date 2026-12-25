@@ -101,7 +101,7 @@ async function loadNight() {
       by[k].push(gbMaskName(r.o.display_name) + (r.c.opt_code ? ' ' + r.c.opt_code : '') + ' ×' + (r.o.qty || 0));
     });
     var txt = '🌙 昨晚 21:30 之後的 +1 都已經登記囉 👍\n' + order.map(function (k) { return '【' + k + '】' + by[k].join('、'); }).join('\n') +
-      '\n\n名單裡沒有你的話，請再 +1 一次或私訊門市 🙏';
+      '\n\n名單裡沒有你的話，請回覆那篇團購文再 +1 一次，或私訊門市 🙏';
     gbNightTexts[s] = txt;
     var n = rows.filter(function (r) { return r.o.store === s; }).length;
     return '<div style="margin-top:8px;">' + (stores.length > 1 || gbIsOwner(gbUser) ? '<div class="og-title">' + gbStoreName(s) + '・' + n + ' 筆</div>' : '') +

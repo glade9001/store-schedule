@@ -55,8 +55,8 @@ var HOME_FEATURES = [
   { id: 'city',    group: 'store', icon: '☕', label: 'CITY手順',   sub: '飲品製作手順',   go: 'city.html' },
   // 團購（2026-10-10 第 1 階段）：全員可用——員工補本店單、看取貨名單；開團／編輯在頁面內依角色開放
   { id: 'groupbuy',  group: 'store', icon: '🛒', label: '團購',     sub: '開團、補單、取貨名單',     go: 'groupbuy.html', show: function () { return !!currentUser?.empName; }, kw: '團購 補單 開團 +1 取貨 付款 棄單' },
-  // 聖誕歡樂抽（2026-11-29，美德限定）：加盟主／admin，以及活動門市的店長
-  { id: 'promo', group: 'ops', icon: '🎄', label: '聖誕歡樂抽', sub: '摸彩券卡、每日對帳、開獎', go: 'promo-admin.html', show: function () { return hnIsOwner() || (currentUser?.permission === 'manager' && currentUser?.store === '美德'); }, kw: '聖誕 抽獎 摸彩 摸彩券 活動 開獎' },
+  // 線下活動（2026-12-25，原「聖誕歡樂抽」改成外層入口）：點進 events.html 再選活動。福袋要全店標註、結帳，所以活動門市員工也看得到
+  { id: 'promo', group: 'store', icon: '🎪', label: '線下活動', sub: '開運福袋、聖誕歡樂抽', go: 'events.html', show: function () { return hnIsOwner() || (!!currentUser?.empName && currentUser?.store === '美德'); }, kw: '福袋 預訂 候補 聖誕 抽獎 摸彩 摸彩券 活動 開獎' },
   { id: 'wasteBc', group: 'goods', icon: '🗑️', label: '報廢條碼',   sub: '自助區商品・報廢時掃或 KEY', go: 'waste-barcode.html', kw: '報廢 條碼 品號 滷味 熱食 關東煮 熱狗 蒸煮' },
   { id: 'barcode', group: 'goods', icon: '▥',  label: '條碼查詢',   sub: '外部網站',       href: 'https://bk-bc.github.io/Barcode/' },
   { id: 'itemno',  group: 'goods', icon: '🔍', label: '品號查詢',   sub: '外部網站・品號／PMA類別', href: 'https://7-11howhowfun.netlify.app/', kw: '品號 商品號 PMA 7-11' },

@@ -40,7 +40,7 @@ function pmPrizeText(pz) {
   if (g) return g.map(function (r) { return r.nos + ' ' + pmEsc(r.item); }).join('、');
   return pz.map(function (p) { return pmEsc(p.name) + ' ' + (+p.count || 0) + ' 份'; }).join('、');
 }
-function pmShow(html) { document.getElementById('app').innerHTML = html + pmRules(); window.scrollTo(0, 0); }
+function pmShow(html) { document.getElementById('app').innerHTML = html + (pmParam('p') === 'bag' ? '' : pmRules()); window.scrollTo(0, 0); }
 // 活動資料晚到時（活動首頁先畫面後讀狀態）重畫活動辦法，讓獎項清單補上
 function pmRefreshRules() { var d = document.querySelector('#app details.rules'); if (d) { var open = d.open; d.outerHTML = pmRules(); if (open) document.querySelector('#app details.rules').open = true; } }
 // 活動辦法（2026-11-29 使用者：放在客人畫面、簡單就好）——每個畫面最下面，點開才看
@@ -78,6 +78,7 @@ function pmScanBtn() {
 function pmMineBtn() { return '<button type="button" class="btn plain" onclick="pmMine()">看我的摸彩券</button>'; }
 
 window.onload = async function () {
+  if (pmParam('p') === 'bag') bgHero();
   try {
     var s = await pmTimeout(window.db.collection('promo_settings').doc('current').get(), 10000);
     if (s.exists) { PM.liffId = s.data().liffId || ''; PM.campaignId = s.data().campaignId || ''; }
@@ -91,6 +92,7 @@ window.onload = async function () {
     pmNeedLine(); return;
   }
   PM.token = liff.getIDToken() || '';
+  if (pmParam('p') === 'bag') return bgStart();   // 開運福袋（luckybag-liff.js）
   var k = pmParam('k');
   if (k) return pmScan(k);
   if (pmParam('p') === 'result') return pmResult();
@@ -103,11 +105,12 @@ window.onload = async function () {
 // 不是在 LINE 裡打開（多半是用手機相機掃）→ 請客人改用 LINE 開
 function pmNeedLine() {
   var ps = new URLSearchParams();
-  ['k', 'p'].forEach(function (x) { var v = pmParam(x); if (v) ps.set(x, v); });
+  ['k', 'p', 'src', 'cid'].forEach(function (x) { var v = pmParam(x); if (v) ps.set(x, v); });
   var qs = ps.toString() ? '?' + ps.toString() : '';
   var url = 'https://liff.line.me/' + PM.liffId + qs;
   var ua = navigator.userAgent || '', android = /Android/i.test(ua);
   var href = android ? 'intent://app/' + PM.liffId + qs + '#Intent;scheme=line;package=jp.naver.line.android;S.browser_fallback_url=' + encodeURIComponent(url) + ';end' : url;
+  if (pmParam('p') === 'bag') { bgShow(pmCard('📱', '請用 LINE 開啟', '預訂會記在你的 LINE 帳號', '<a class="btn green" href="' + pmEsc(href) + '">用 LINE 開啟</a>')); return; }
   pmShow(pmCard('📱', '請用 LINE 掃碼', '摸彩券要登錄到你的 LINE 帳號',
     '<a class="btn green" href="' + pmEsc(href) + '">用 LINE 開啟</a>' +
     '<div class="foot" style="margin-top:10px;">下次可以直接打開 LINE，按上方搜尋列右邊的掃描圖示掃卡</div>'));
