@@ -39,8 +39,12 @@ async function check(m) {
   const o1 = (await C(win[0], "state")).mine[0]; assert.strictEqual(o1.tagged, false);
   await bad(C(lose[0], "cancel", { orderId: o1.id }), /不是你/);
   await A("tag", { orderId: o1.id }); assert.strictEqual((await C(win[0], "state")).mine[0].tagged, true);
+  // 留貨與貼標是兩件事：各自打勾、可改回，客人端看不到貼標
+  let two = (await data()).orders.find((o) => o.id === o1.id); assert.ok(two.tagged && !two.labeled);
+  await A("tag", { orderId: o1.id, on: false }); await A("label", { orderId: o1.id }); two = (await data()).orders.find((o) => o.id === o1.id); assert.ok(!two.tagged && two.labeled);
+  assert.ok(!/labeled/.test(JSON.stringify(await C(win[0], "state")))); assert.strictEqual((await C(win[0], "state")).mine[0].tagged, false); await A("tag", { orderId: o1.id });
   await Promise.allSettled([C(win[0], "cancel", { orderId: o1.id }), C(win[0], "cancel", { orderId: o1.id })]);
-  let d = await check("取消"); let x = d.orders.find((o) => o.id === o1.id); assert.ok(x.status === "cancelled" && x.needUntag && x.wasTagged);
+  let d = await check("取消"); let x = d.orders.find((o) => o.id === o1.id); assert.ok(x.status === "cancelled" && x.needUntag && x.wasTagged && x.wasLabeled && !x.labeled);
   await A("untag", { orderId: o1.id }); await bad(A("untag", { orderId: o1.id }), /處理過/);
   const up = (await C(lose[0], "state")).mine[0]; assert.ok(up.status === "reserved" && up.promoted && !up.tagged); assert.strictEqual((await C(lose[1], "state")).mine[0].pos, 1);
   // 放棄 → 給下一位
@@ -49,7 +53,7 @@ async function check(m) {
   await C(1, "book", { sku: "b" }); let s = await A("soldOnsite", { sku: "b" }); assert.strictEqual(s.lost, "客1");
   d = await check("現場售出"); x = d.orders.find((o) => o.sku === "b"); assert.ok(x.status === "unavailable" && x.notify === "unavailable"); assert.strictEqual(d.items.find((i) => i.sku === "b").onsiteSold, 1); await bad(C(2, "wait", { sku: "b" }), /沒有了/);
   await A("setStock", { sku: "b", stock: 1 }, "mgr"); await C(2, "book", { sku: "b" }); d = await data(); x = d.orders.find((o) => o.sku === "b" && o.status === "reserved");
-  await A("tag", { orderId: x.id }); await bad(A("soldOnsite", { sku: "b" }), /標註保留/);
+  await A("tag", { orderId: x.id }); await bad(A("soldOnsite", { sku: "b" }), /留貨或貼標/);
   // 到貨：店員可點、可改回，客人端拿不到這個欄位，也不影響庫存
   await A("setArrived", { sku: "a", arrived: true }); d = await check("到貨"); assert.strictEqual(d.items.find((i) => i.sku === "a").arrived, true);
   assert.ok(!/arrived/.test(JSON.stringify(await C(1, "state")))); await A("setArrived", { sku: "a", arrived: false }); assert.strictEqual((await data()).items.find((i) => i.sku === "a").arrived, false);

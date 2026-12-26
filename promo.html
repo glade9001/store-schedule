@@ -4,7 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#b91c1c">
-<title>美德門市活動</title>
+<title>美德開運福袋｜開放預訂</title>
+<!-- 連結預覽：LINE 只讀原始碼、不分 ?p= 參數，福袋與聖誕共用這一份。活動換檔時改這裡；圖在 luckybag/og.png -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="🧧 美德開運福袋｜開放預訂">
+<meta property="og:description" content="看圖選福袋，$499 起，1/6 到美德門市結帳">
+<meta property="og:image" content="https://store-schedule-3b056.web.app/luckybag/og.png">
+<meta name="description" content="看圖選福袋，$499 起，1/6 到美德門市結帳">
 <!-- 聖誕歡樂抽 客人頁（LIFF，2026-11-29）：?k=卡片代碼 → 登錄摸彩券；?p=result → 我的摸彩獎；?p=draw → 立即獎已改櫃台現場抽（12/5，只顯示說明）；?p=mine → 我的摸彩券；沒帶參數 → 活動首頁（promo-home.js，聖誕樹）。程式在 promo-liff.js -->
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
@@ -114,13 +120,13 @@ body.bag{--red:#92400e;--bg:#fff7dc;--ink:#3b2314;--muted:#7a6250;}
 </head>
 <body>
 <script>/* 福袋頁一開始就換配色與標題，不要先閃聖誕畫面（LINE 會把參數包進 liff.state，所以兩種寫法都認） */
-var isBag=/[?&]p=bag(&|$)/.test(location.search)||/p(=|%3D)bag/i.test(new URLSearchParams(location.search).get("liff.state")||"");if(isBag){document.body.className="bag";document.title="開運福袋預訂";document.querySelector("meta[name=theme-color]").content="#f59e0b";}</script>
+var isBag=/[?&]p=bag(&|$)/.test(location.search)||/p(=|%3D)bag/i.test(new URLSearchParams(location.search).get("liff.state")||"");if(isBag){document.body.className="bag";document.title="開運福袋預訂";document.querySelector("meta[name=theme-color]").content="#f59e0b";}else document.title="聖誕歡樂抽";</script>
 <div class="hero"><b id="heroTitle">🎄 聖誕歡樂抽</b><small id="heroSub">美德門市</small></div>
 <script>if(isBag)document.getElementById("heroTitle").textContent="🧧 開運福袋";</script>
 <main id="app"><div class="card"><div class="spin"></div><div class="sub">載入中…</div></div></main>
 <script src="promo-home.js?v=20261224b"></script>
-<script src="luckybag/catalog-2027.js?v=20261225b"></script>
-<script src="luckybag-liff.js?v=20261225d"></script>
+<script src="luckybag/catalog-2027.js?v=20261226a"></script>
+<script src="luckybag-liff.js?v=20261226a"></script>
 <script src="promo-liff.js?v=20261225a"></script>
 </body>
 </html>

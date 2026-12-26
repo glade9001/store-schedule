@@ -38,7 +38,7 @@ a.ev.xmas small{color:#fee2e2;}
   const u = await requireAuth('index.html');
   const owner = ['owner', 'admin'].includes(u.permission), mine = u.store === '美德';
   const EV = [
-    { cls: 'bag', icon: '🧧', name: '開運福袋', sub: '預訂名單、標註確認、結帳', go: 'luckybag-admin.html', show: owner || mine },
+    { cls: 'bag', icon: '🧧', name: '開運福袋', sub: '預訂名單、留貨貼標、結帳', go: 'luckybag-admin.html', show: owner || mine },
     { cls: 'xmas', icon: '🎄', name: '聖誕歡樂抽', sub: '參加者、開獎、得獎名單', go: 'promo-admin.html', show: owner || (mine && u.permission === 'manager') },
   ].filter((e) => e.show);
   document.getElementById('evBody').innerHTML = EV.map((e) => `<a class="ev ${e.cls}" href="${e.go}"><i>${e.icon}</i><div><b>${e.name}</b><small>${e.sub}</small></div></a>`).join('') || '<div class="state">你的門市目前沒有活動</div>';

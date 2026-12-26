@@ -75,10 +75,6 @@ function bgRender() {
 }
 
 // ===== 福袋清單 =====
-function bgPerItem(price) {
-  var p = (BG.camp.promos || []).filter(function (x) { return x.perItem && price >= x.threshold; })[0];
-  return p ? ' <span class="bg-tag">' + pmEsc(p.title) + '</span>' : '';
-}
 // 全系列目錄（luckybag/catalog-2027.js 的 BG_CATALOG）＋門市實際進貨（雲端）。目錄有、門市沒有 → 「門市未進貨」
 function bgAll() {
   var have = {}; BG.items.forEach(function (i) { have[i.sku] = i; });
@@ -87,6 +83,8 @@ function bgAll() {
   BG.items.forEach(function (i) { if (!seen[i.sku]) rows.push(Object.assign({ kind: i.category, ip: '其他' }, i)); });
   return rows;
 }
+// 篩選用官方公布的角色名稱（品名照總部品名表，不改）
+var BG_IP = { 'KT': 'Hello Kitty', '咖波': '貓貓蟲咖波', '線條狗': '線條小狗', '牡蠣寶': '牡蠣寶寶', '奇蒂': '奇奇蒂蒂', '西村': '西村優志 studio UG', '大耳狗': '大耳狗喜拿', 'T&J': '湯姆貓與傑利鼠', '迪士尼': '迪士尼米奇' };
 var BG_RANGE = [[0, 499], [500, 999], [1000, 1999], [2000, 99999]];
 function bgUniq(rows, k) { var o = []; rows.forEach(function (r) { if (o.indexOf(r[k]) < 0) o.push(r[k]); }); return o; }
 function bgSel(key, label, opts) {
@@ -104,7 +102,7 @@ function bgList() {
   return '<div class="card bg-note">' + (BG.canBook ? '' : '<p><b class="bg-price">預訂已截止</b></p>') +
     '<p>按下預訂後，店員會到架上幫你把福袋保留起來。看到 <span class="bg-tag ok">已保留</span> 就是留好了，' + bgDay() + ' 請到' + pmEsc(BG.camp.storeName) + '結帳。</p>' +
     '<p>福袋數量有限，保留完成前可能已先被其他客人訂走或買走，會在群組通知你。</p></div>' +
-    '<div class="bg-f">' + bgSel('ip', '聯名', bgUniq(all, 'ip').map(same)) + bgSel('price', '金額', [[1, '$499 以下'], [2, '$500～999'], [3, '$1,000～1,999'], [4, '$2,000 以上']]) + bgSel('kind', '種類', bgUniq(all, 'kind').map(same)) + '</div>' +
+    '<div class="bg-f">' + bgSel('ip', '聯名', bgUniq(all, 'ip').map(function (x) { return [x, BG_IP[x] || x]; })) + bgSel('price', '金額', [[1, '$499 以下'], [2, '$500～999'], [3, '$1,000～1,999'], [4, '$2,000 以上']]) + bgSel('kind', '種類', bgUniq(all, 'kind').map(same)) + '</div>' +
     '<label class="bg-only"><input type="checkbox"' + (f.mine ? ' checked' : '') + ' onchange="BG.f.mine=this.checked;bgRender()"> 只看' + pmEsc(BG.camp.storeName) + '有的</label>' +
     '<div class="foot" style="margin:0 0 12px;">照片僅供參考，優惠活動以 7-ELEVEN 官方資訊為準</div>' +
     (cats.length ? '' : '<div class="card sub">沒有符合的福袋</div>') +
@@ -121,13 +119,13 @@ function bgBtn(i) {
 }
 function bgItem(i) {
   var pic = i.img ? '<button type="button" class="bg-pic" aria-label="看 ' + pmEsc(i.name) + ' 圖片" onclick="bgPhoto(\'' + pmEsc(i.sku) + '\')"><img src="luckybag/' + pmEsc(i.sku) + '.jpg" alt="" loading="lazy" width="64" height="64"></button>' : '<span class="bg-pic">🧧</span>';
-  return '<div class="bg-row' + (i.none ? ' none' : '') + '">' + pic + '<div><b>' + pmEsc(i.name) + '</b><small><span class="bg-price">' + bgMoney(i.price) + '</span>・' + bgState(i) + (i.none ? '' : bgPerItem(i.price)) + '</small></div>' + bgBtn(i) + '</div>';
+  return '<div class="bg-row' + (i.none ? ' none' : '') + '">' + pic + '<div><b>' + pmEsc(i.name) + '</b><small><span class="bg-price">' + bgMoney(i.price) + '</span>・' + bgState(i) + (i.draws ? '・抽獎 ' + i.draws + ' 次' : '') + '</small></div>' + bgBtn(i) + '</div>';
 }
 // 大圖：聯名合照，框出這個福袋的商品
 function bgPhoto(sku) {
   var i = bgAll().filter(function (r) { return r.sku === sku; })[0]; if (!i || !i.img) return;
   bgAsk('<div class="bg-big"><img src="luckybag/' + pmEsc(i.img) + '.jpg" alt="' + pmEsc(i.ip) + '系列合照">' + i.box.map(function (b) { return '<i style="left:' + b[0] + '%;top:' + b[1] + '%;width:' + b[2] + '%;height:' + b[3] + '%"></i>'; }).join('') + '</div><div class="foot">照片僅供參考</div>' +
-    '<div class="title" style="margin-top:8px;">' + pmEsc(i.name) + '</div><div class="sub"><span class="bg-price">' + bgMoney(i.price) + '</span>・' + pmEsc(i.sku) + '・' + bgState(i) + '</div>' + bgBtn(i) +
+    '<div class="title" style="margin-top:8px;">' + pmEsc(i.name) + '</div><div class="sub"><span class="bg-price">' + bgMoney(i.price) + '</span>・' + pmEsc(i.sku) + '・' + bgState(i) + '</div>' + (i.draws ? '<div class="sub">抽獎 ' + i.draws + ' 次' + (i.snack === 1 ? '・附零食飲料組' : i.snack === 0 ? '・此款沒有零食飲料組' : '') + '</div>' : '') + bgBtn(i) +
     '<button type="button" class="btn plain" onclick="bgClose()">關閉</button>');
 }
 function bgRules() {

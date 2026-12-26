@@ -7,7 +7,8 @@
 //   promo_bag_camps/{cid}         name, storeId, storeName, saleDate, bookUntil, status(open/closed/released), groupInviteUrl, promos[], promoNote
 //   promo_bag_items/{cid_品號}     arrived（店裡點選，不給客人看）, sku, name, category, price, stock, reservedCount(reserved+paid), waitlistCount, seq, sortOrder, active
 //   promo_bag_orders/{auto}       一筆＝1 個福袋。status：reserved/waitlist/paid/cancelled/released/forfeited/unavailable
-//       tagged   店員已在商品上標註（客人看到「已保留」）；needUntag 名額讓出後，商品上的標註還沒拿掉
+//       tagged   店員確認有留貨（客人看到「已保留」）；labeled 商品已貼標（只給店裡看）。2026-12-26 使用者：這是兩件事，各自打勾
+//       needUntag 名額讓出後，現場還沒撕標／放回架上（wasTagged、wasLabeled＝讓出當時的狀態）
 //       notify   ""／"promoted"／"unavailable"：要在群組 @ 的原因；notifiedAt 已 @ 的時間
 //   promo_bag_members/{cid_LINE uid}  客人確認已加入群組（自己勾選，系統無法驗證）
 // ⚠️ 改庫存一律走 skuTx()：同一筆交易讀整個品項的預訂，最後由 settle() 統一遞補與重算數量，不要自己加減。
@@ -44,7 +45,7 @@ function put(o, patch) { Object.assign(o.d, patch); o.p = Object.assign(o.p || {
 const active = (l) => l.filter((o) => o.d.status === "reserved" || o.d.status === "paid");
 const waiting = (l) => l.filter((o) => o.d.status === "waitlist").sort((a, b) => a.d.seq - b.d.seq);
 // 名額讓出：有標註過（或可能正在標）的商品都要去現場確認標註已拿掉
-function leave(o, status, extra) { put(o, { status, endedAt: now(), needUntag: true, wasTagged: !!o.d.tagged, tagged: false, notify: "", ...extra }); }
+function leave(o, status, extra) { put(o, { status, endedAt: now(), needUntag: true, wasTagged: !!o.d.tagged, wasLabeled: !!o.d.labeled, tagged: false, labeled: false, notify: "", ...extra }); }
 // 遞補＋重算數量＋寫回。有空名額就依候補順序補滿；到貨 0 個時候補一併結束
 function settle(t, iRef, item, list) {
   const promoted = [];
@@ -85,7 +86,7 @@ function addOrder(x, cid, sku, who, status) {
   x.item.seq = (x.item.seq || 0) + 1;
   const data = {
     campaignId: cid, storeName: x.camp.storeName || "", sku, itemName: x.item.name, price: x.item.price, status, seq: x.item.seq,
-    createdAt: now(), tagged: false, needUntag: false, notify: "", ...who,
+    createdAt: now(), tagged: false, labeled: false, needUntag: false, notify: "", ...who,
   };
   x.list.push({ ref: orders().doc(), d: data, p: { ...data } });
 }
@@ -147,10 +148,10 @@ exports.promoBag = onCall({ region: REGION, secrets: [LINE_TOKEN, VAPID_PRIVATE]
       if (o.d.campaignId !== cid || o.d.lineUserId !== who.sub) throw new HttpsError("permission-denied", "這不是你的預訂");
       if (o.d.status === "waitlist") { put(o, { status: "cancelled", endedAt: now() }); return; }
       if (o.d.status !== "reserved") throw bad("這筆預訂已經不能取消");
-      gone = { name: o.d.displayName, item: o.d.itemName, tagged: !!o.d.tagged };
+      gone = { name: o.d.displayName, item: o.d.itemName, tagged: !!o.d.tagged, labeled: !!o.d.labeled };
       leave(o, "cancelled", { cancelledBy: "客人" });
     }).then(async (r) => {
-      if (gone) await tellAdmins(`🧧 福袋取消預訂\n${gone.name}：${gone.item}\n${gone.tagged ? "商品上的標註要拿掉" : "還沒標註"}${r.promoted ? "，名額已給下一位候補" : ""}`);
+      if (gone) await tellAdmins(`🧧 福袋取消預訂\n${gone.name}：${gone.item}\n${gone.labeled ? "商品上的標籤要撕掉" : gone.tagged ? "已留貨，還沒貼標" : "還沒留貨"}${r.promoted ? "，名額已給下一位候補" : ""}`);
     });
   } else if (d.action !== "state") throw new HttpsError("invalid-argument", "不支援的動作");
   const [items, mine, m] = await Promise.all([publicItems(cid), myOrders(cid, who.sub), mRef.get()]);
@@ -197,10 +198,11 @@ exports.promoBagAdmin = onCall({ region: REGION }, async (request) => {
         items: is.docs.map((x) => x.data()).sort((p, q) => (p.sortOrder || 0) - (q.sortOrder || 0)),
         orders: os.docs.map((x) => { const o = x.data(); return { id: x.id, sku: o.sku, itemName: o.itemName, price: o.price, status: o.status, seq: o.seq, name: o.displayName || "（已刪除）",
           who: o.lineUserId ? o.lineUserId.slice(-4) : "", key: o.lineUserId ? "L" + o.lineUserId.slice(-12) : "M" + (o.displayName || ""), source: o.source, entry: o.entry || "",
-          tagged: !!o.tagged, wasTagged: !!o.wasTagged, needUntag: !!o.needUntag, notify: o.notify || "", notifiedAt: ms(o.notifiedAt), promotedAt: ms(o.promotedAt), createdAt: ms(o.createdAt), endedAt: ms(o.endedAt) }; }),
+          tagged: !!o.tagged, labeled: !!o.labeled, wasTagged: !!o.wasTagged, wasLabeled: !!o.wasLabeled, needUntag: !!o.needUntag, notify: o.notify || "", notifiedAt: ms(o.notifiedAt), promotedAt: ms(o.promotedAt), createdAt: ms(o.createdAt), endedAt: ms(o.endedAt) }; }),
       };
     }
-    case "tag": await own((o) => { need(o, ["reserved", "paid"]); put(o, { tagged: true, taggedAt: now(), taggedBy: me.name }); }); break;
+    case "tag": await own((o) => { need(o, ["reserved", "paid"]); put(o, { tagged: d.on !== false, taggedAt: now(), taggedBy: me.name }); }); break;
+    case "label": await own((o) => { need(o, ["reserved", "paid"]); put(o, { labeled: d.on !== false, labeledAt: now(), labeledBy: me.name }); }); break;
     case "untag": await own((o) => { if (!o.d.needUntag) throw bad("這筆已經處理過了"); put(o, { needUntag: false, untaggedAt: now(), untaggedBy: me.name }); }); break;
     case "pay": await own((o) => { need(o, ["reserved"]); put(o, { status: "paid", paidAt: now(), notify: "", ...by }); }); break;
     case "unpay": await own((o) => { need(o, ["paid"]); put(o, { status: "reserved", paidAt: null, ...by }); }); break;
@@ -226,15 +228,15 @@ exports.promoBagAdmin = onCall({ region: REGION }, async (request) => {
       });
       return { ok: true, result };
     }
-    // 現場售出 1 個：已標註的不能賣；還有沒標註的預訂時，最晚訂的那筆改成缺貨並進「群組 @」清單
+    // 現場售出 1 個：已留貨或貼標的不能賣；還有都沒做的預訂時，最晚訂的那筆改成缺貨並進「群組 @」清單
     case "soldOnsite": {
       let lost = "";
       await skuTx(cid, cleanSku(d.sku), (x) => {
         lost = "";   // 交易可能重試，每次都從頭算
         if (x.item.stock <= 0) throw bad("已經沒有庫存");
         if (active(x.list).length >= x.item.stock) {
-          const o = x.list.filter((k) => k.d.status === "reserved" && !k.d.tagged).sort((p, q) => q.d.seq - p.d.seq)[0];
-          if (!o) throw bad("剩下的都已經標註保留給客人了");
+          const o = x.list.filter((k) => k.d.status === "reserved" && !k.d.tagged && !k.d.labeled).sort((p, q) => q.d.seq - p.d.seq)[0];
+          if (!o) throw bad("剩下的都已經留貨或貼標給客人了");
           put(o, { status: "unavailable", endedAt: now(), notify: "unavailable", notifiedAt: null }); lost = o.d.displayName;
         }
         x.item.stock--; x.item.onsiteSold = (x.item.onsiteSold || 0) + 1;
@@ -250,7 +252,7 @@ exports.promoBagAdmin = onCall({ region: REGION }, async (request) => {
         const over = active(x.list).length - n;
         const can = x.list.filter((o) => o.d.status === "reserved").sort((p, q) => q.d.seq - p.d.seq);
         if (over > can.length) throw bad("已結帳的數量比這個數字多");
-        can.slice(0, Math.max(0, over)).forEach((o) => { lost.push(o.d.displayName); leave(o, "unavailable", { notify: "unavailable", notifiedAt: null, needUntag: !!o.d.tagged }); });
+        can.slice(0, Math.max(0, over)).forEach((o) => { lost.push(o.d.displayName); leave(o, "unavailable", { notify: "unavailable", notifiedAt: null, needUntag: !!(o.d.tagged || o.d.labeled) }); });
         x.item.stock = n;
       });
       return { ok: true, lost };

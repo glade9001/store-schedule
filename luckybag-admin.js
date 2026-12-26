@@ -28,13 +28,13 @@ async function lbLoad() {
 }
 const lbO = (f) => LB.d.orders.filter(f);
 const lbArr = (sku) => !!(LB.d.items.find((i) => i.sku === sku) || {}).arrived;
-// 已到貨的排前面（現在就能去標註）
-const lbTag = () => lbO((o) => o.status === 'reserved' && !o.tagged).sort((a, b) => lbArr(b.sku) - lbArr(a.sku) || a.createdAt - b.createdAt);
+// 已到貨的排前面（現在就能去留貨）
+const lbTag = () => lbO((o) => o.status === 'reserved' && !(o.tagged && o.labeled)).sort((a, b) => lbArr(b.sku) - lbArr(a.sku) || a.createdAt - b.createdAt);
 const lbUntag = () => lbO((o) => o.needUntag).sort((a, b) => a.endedAt - b.endedAt);
 const lbNotify = () => lbO((o) => o.notify).sort((a, b) => (a.promotedAt || a.endedAt) - (b.promotedAt || b.endedAt));
 function lbRender() {
   const has = !!LB.d.campaign, n = has ? { todo: lbTag().length + lbUntag().length, call: lbNotify().length } : {};
-  const tabs = [['todo', '標註確認', has], ['call', '群組 @', has], ['print', '印標籤', has], ['people', '客人結帳', has], ['items', '品項', has], ['set', '設定', LB.lead]].filter((t) => t[2]);
+  const tabs = [['todo', '留貨・貼標', has], ['call', '群組 @', has], ['print', '印標籤', has], ['people', '客人結帳', has], ['items', '品項', has], ['set', '設定', LB.lead]].filter((t) => t[2]);
   document.getElementById('paTabs').innerHTML = tabs.map(([k, l]) => `<button class="tab ${LB.tab === k ? 'active' : ''}" onclick="lbGo('${k}')">${l}${n[k] ? `<i>${n[k]}</i>` : ''}</button>`).join('');
   document.getElementById('paBody').innerHTML = ({ todo: lbTodo, call: lbCall, print: lbPrint, people: lbPeople, items: lbItems, set: lbSet }[LB.tab])();
   if (LB.tab === 'print') lbCount();
@@ -57,12 +57,13 @@ function lbAsk(text, okLabel, field) {
 }
 const lbWho = (o) => `${lbEsc(o.name)}${o.who ? ` <span class="note">${lbEsc(o.who)}</span>` : ' <span class="badge">手動</span>'}`;
 
-// ===== 標註確認：新預訂要標、取消的要拿掉 =====
+// ===== 留貨・貼標（兩件事各自打勾）：留貨＝客人看到「已保留」；貼標只給店裡看。取消的要撕標、放回架上 =====
 function lbTodo() {
   const a = lbTag(), b = lbUntag();
-  const li = (o, act, small) => `<label class="li"><input type="checkbox" onchange="this.disabled=true;lbDo('${act}',{orderId:'${o.id}'},'已確認')"><div><b>${lbEsc(o.itemName)}</b><small>${lbWho(o)}・${small}</small></div></label>`;
-  return `<div class="card"><h3>🏷️ 要標註（${a.length}）</h3>${a.map((o) => li(o, 'tag', `${o.promotedAt ? '候補遞補' : '預訂'} ${lbTime(o.promotedAt || o.createdAt)}・${lbEsc(o.sku)}・${lbArr(o.sku) ? '<span class="badge on">已到貨</span>' : '<span class="badge">還沒到貨</span>'}`)).join('') || '<div class="note">都標好了</div>'}</div>
-    <div class="card"><h3>✂️ 要拿掉標註（${b.length}）</h3>${b.map((o) => li(o, 'untag', `${LB_ST[o.status]} ${lbTime(o.endedAt)}・${lbEsc(o.sku)}${o.wasTagged ? '' : '・當時還沒標註'}`)).join('') || '<div class="note">沒有要處理的</div>'}</div>`;
+  const chk = (o, act, on, label) => `<label class="ck ${on ? 'on' : ''}"><input type="checkbox" ${on ? 'checked' : ''} onchange="this.disabled=true;lbDo('${act}',{orderId:'${o.id}',on:this.checked},'已更新')">${label}</label>`;
+  const was = (o) => [o.wasLabeled ? '撕標籤' : '', o.wasTagged || o.wasLabeled ? '放回架上' : '當時還沒留貨'].filter(Boolean).join('、');
+  return `<div class="card"><h3>📦 要處理（${a.length}）</h3>${a.map((o) => `<div class="li"><div><b>${lbEsc(o.itemName)}</b><small>${lbWho(o)}・${o.promotedAt ? '候補遞補' : '預訂'} ${lbTime(o.promotedAt || o.createdAt)}・${lbEsc(o.sku)}・${lbArr(o.sku) ? '<span class="badge on">已到貨</span>' : '<span class="badge">還沒到貨</span>'}</small><div class="row">${chk(o, 'tag', o.tagged, '有留貨')}${chk(o, 'label', o.labeled, '已貼標')}</div></div></div>`).join('') || '<div class="note">都處理好了</div>'}</div>
+    <div class="card"><h3>✂️ 取消後要收回（${b.length}）</h3>${b.map((o) => `<label class="li"><input type="checkbox" onchange="this.disabled=true;lbDo('untag',{orderId:'${o.id}'},'已確認')"><div><b>${lbEsc(o.itemName)}</b><small>${lbWho(o)}・${LB_ST[o.status]} ${lbTime(o.endedAt)}・${lbEsc(o.sku)}・${was(o)}</small></div></label>`).join('') || '<div class="note">沒有要處理的</div>'}</div>`;
 }
 // ===== 群組 @ =====
 function lbCall() {
@@ -88,10 +89,10 @@ function lbLayout() {
 }
 function lbPrint() {
   const l = lbO((o) => ['reserved', 'paid'].includes(o.status)).sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant') || a.createdAt - b.createdAt), L = lbLayout();
-  // 預設勾還沒標註的（新訂的）
+  // 預設勾還沒貼標的
   return `<div class="card"><div class="row"><button class="btn small" onclick="lbPick(true)">全選</button><button class="btn small" onclick="lbPick(false)">全不選</button><label style="min-width:0">從第</label><input type="number" id="lbFrom" value="1" min="1" max="${L.cols * L.rows}" inputmode="numeric" style="flex:none;min-width:0;width:70px"><label style="min-width:0">張的位置開始</label></div>
     <div class="row"><button class="btn red" id="lbPdfBtn" onclick="lbPdf()"></button></div></div>
-    <div class="card">${l.map((o) => `<label class="li"><input type="checkbox" class="lbP" value="${o.id}" ${o.status === 'reserved' && !o.tagged ? 'checked' : ''} onchange="lbCount()"><div><b>${lbEsc(o.itemName)}</b><small>${lbWho(o)}・${o.tagged ? '已標註' : '還沒標註'}</small></div></label>`).join('') || '<div class="note">還沒有預訂</div>'}</div>`;
+    <div class="card">${l.map((o) => `<label class="li"><input type="checkbox" class="lbP" value="${o.id}" ${o.status === 'reserved' && !o.labeled ? 'checked' : ''} onchange="lbCount()"><div><b>${lbEsc(o.itemName)}</b><small>${lbWho(o)}・${o.labeled ? '已貼標' : '還沒貼標'}</small></div></label>`).join('') || '<div class="note">還沒有預訂</div>'}</div>`;
 }
 const lbPicked = () => [...document.querySelectorAll('.lbP:checked')].map((c) => lbFind(c.value)).filter(Boolean);
 function lbCount() { const b = document.getElementById('lbPdfBtn'); if (!b) return; const n = lbPicked().length; b.textContent = `下載 PDF（${n} 張）`; b.disabled = !n; }
@@ -135,7 +136,7 @@ function lbPeopleList() {
   const q = LB.q.trim().toLowerCase();
   return Object.values(g).filter((l) => !q || l.some((o) => o.name.toLowerCase().includes(q))).sort((a, b) => a[0].name.localeCompare(b[0].name, 'zh-Hant')).map((l) => {
     const due = l.filter((o) => o.status === 'reserved'), sum = due.reduce((t, o) => t + o.price, 0);
-    return `<div class="card"><h3>${lbWho(l[0])}</h3>${l.map((o) => `<div class="li"><div>${lbEsc(o.itemName)}<small>${lbMoney(o.price)}・${LB_ST[o.status]}${o.status === 'reserved' ? (o.tagged ? '・已標註' : '・還沒標註') : ''}</small></div>${o.status === 'reserved' ? `<button class="btn small green" onclick="lbDo('pay',{orderId:'${o.id}'},'已結帳')">結帳</button>` : o.status === 'paid' ? `<button class="btn small" onclick="lbDo('unpay',{orderId:'${o.id}'},'已還原')">還原</button>` : ''}${o.status !== 'paid' ? `<button class="btn small" onclick="lbCancel('${o.id}')">取消</button>` : ''}</div>`).join('')}
+    return `<div class="card"><h3>${lbWho(l[0])}</h3>${l.map((o) => `<div class="li"><div>${lbEsc(o.itemName)}<small>${lbMoney(o.price)}・${LB_ST[o.status]}${o.status === 'reserved' ? (o.tagged ? '・有留貨' : '・還沒留貨') + (o.labeled ? '・已貼標' : '') : ''}</small></div>${o.status === 'reserved' ? `<button class="btn small green" onclick="lbDo('pay',{orderId:'${o.id}'},'已結帳')">結帳</button>` : o.status === 'paid' ? `<button class="btn small" onclick="lbDo('unpay',{orderId:'${o.id}'},'已還原')">還原</button>` : ''}${o.status !== 'paid' ? `<button class="btn small" onclick="lbCancel('${o.id}')">取消</button>` : ''}</div>`).join('')}
       ${sum ? `<div class="row" style="justify-content:space-between"><b>未結帳 ${lbMoney(sum)}</b>${due.length > 1 ? `<button class="btn green" onclick="lbPayAll('${lbEsc(due.map((o) => o.id).join(','))}')">全部結帳</button>` : ''}</div>` : ''}</div>`;
   }).join('') || '<div class="state">沒有符合的客人</div>';
 }
@@ -166,9 +167,9 @@ function lbItems() {
 }
 const lbItem = (sku) => LB.d.items.find((i) => i.sku === sku);
 async function lbSold(sku) {
-  const i = lbItem(sku), l = lbO((o) => o.sku === sku && o.status === 'reserved' && !o.tagged).sort((a, b) => b.seq - a.seq);
+  const i = lbItem(sku), l = lbO((o) => o.sku === sku && o.status === 'reserved' && !o.tagged && !o.labeled).sort((a, b) => b.seq - a.seq);
   const hit = i.reservedCount >= i.stock && l[0];
-  if (!(await lbAsk(`「${i.name}」現場售出 1 個？${hit ? `\n\n${l[0].name} 的預訂還沒標註，會改成缺貨取消，並放進「群組 @」` : ''}`, '售出'))) return;
+  if (!(await lbAsk(`「${i.name}」現場售出 1 個？${hit ? `\n\n${l[0].name} 的預訂還沒留貨，會改成缺貨取消，並放進「群組 @」` : ''}`, '售出'))) return;
   const r = await lbDo('soldOnsite', { sku }); if (r) lbToast(r.lost ? `已記錄，記得 @ ${r.lost}` : '已記錄');
 }
 async function lbStock(sku) {
