@@ -102,15 +102,22 @@ function bgList() {
   return '<div class="card bg-note">' + (BG.canBook ? '' : '<p><b class="bg-price">預訂已截止</b></p>') +
     '<p>按下預訂後，店員會到架上幫你把福袋保留起來。看到 <span class="bg-tag ok">已保留</span> 就是留好了，' + bgDay() + ' 請到' + pmEsc(BG.camp.storeName) + '結帳。</p>' +
     '<p>福袋數量有限，保留完成前可能已先被其他客人訂走或買走，會在群組通知你。</p></div>' +
+    bgDraws(all) +
     '<div class="bg-f">' + bgSel('ip', '聯名', bgUniq(all, 'ip').map(function (x) { return [x, BG_IP[x] || x]; })) + bgSel('price', '金額', [[1, '$499 以下'], [2, '$500～999'], [3, '$1,000～1,999'], [4, '$2,000 以上']]) + bgSel('kind', '種類', bgUniq(all, 'kind').map(same)) + '</div>' +
     '<label class="bg-only"><input type="checkbox"' + (f.mine ? ' checked' : '') + ' onchange="BG.f.mine=this.checked;bgRender()"> 只看' + pmEsc(BG.camp.storeName) + '有的</label>' +
-    '<div class="foot" style="margin:0 0 12px;">照片僅供參考，優惠活動以 7-ELEVEN 官方資訊為準</div>' +
+    '<div class="foot" style="margin:0 0 12px;">照片僅供參考，抽獎與優惠活動以 7-ELEVEN 官方資訊為準</div>' +
     (cats.length ? '' : '<div class="card sub">沒有符合的福袋</div>') +
     cats.map(function (c) {
       var l = rows.filter(function (r) { return r.kind === c; }).sort(function (a, b) { return (a.none ? 1 : 0) - (b.none ? 1 : 0); });
       var left = l.reduce(function (t, i) { return t + i.left; }, 0), none = l.every(function (r) { return r.none; });
       return '<details class="bg-cat"' + (on ? '' : ' data-c="' + pmEsc(c) + '"') + (on || BG.open[c] ? ' open' : '') + '><summary>' + pmEsc(c) + '<span>' + (none ? '門市未進貨' : left ? '還有 ' + left + ' 個' : '已訂完') + '</span></summary>' + l.map(bgItem).join('') + '</details>';
     }).join('') + bgRules();
+}
+// 每個價位抽幾次（2026-12-26 使用者）：從目錄整理，改目錄就會跟著變
+function bgDraws(all) {
+  var m = {}; all.forEach(function (r) { if (r.draws) m[r.price] = r.draws; });
+  var ps = Object.keys(m).map(Number).sort(function (a, b) { return a - b; });
+  return ps.length ? '<div class="card bg-draws"><b>🎯 每袋都能抽獎</b><div>' + ps.map(function (p) { return '<span>' + bgMoney(p) + '<strong>' + m[p] + ' 次</strong></span>'; }).join('') + '</div></div>' : '';
 }
 function bgState(i) { return i.none ? '門市未進貨' : i.left > 0 ? '剩 ' + i.left + ' 個' : i.out ? '售完' : '已訂完' + (i.waiting ? '，候補 ' + i.waiting + ' 人' : ''); }
 function bgBtn(i) {

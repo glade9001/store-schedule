@@ -105,6 +105,10 @@ body.bag{--red:#92400e;--bg:#fff7dc;--ink:#3b2314;--muted:#7a6250;}
 .bg-f{display:flex;gap:8px;margin-bottom:8px;}
 .bg-f select{flex:1;min-width:0;padding:12px 8px;border:1.5px solid #e5e7eb;border-radius:12px;background:#fff;font-size:16px;font-family:inherit;color:var(--ink);}
 .bg-f select.on{border-color:var(--red);color:var(--red);font-weight:800;}
+.bg-draws{padding:14px;}
+.bg-draws>div{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px;}
+.bg-draws span{background:#fef3c7;border-radius:10px;padding:7px 2px;font-size:14px;line-height:1.35;color:#5b2a06;}
+.bg-draws strong{display:block;font-size:17px;}
 .bg-only{display:flex;align-items:center;gap:8px;margin:0 4px 12px;font-size:15px;}
 .bg-only input{width:22px;height:22px;}
 .bg-pic{flex:none;width:64px;height:64px;border:0;border-radius:12px;padding:0;overflow:hidden;background:#fef2f2;font-size:28px;display:flex;align-items:center;justify-content:center;}
@@ -126,7 +130,7 @@ var isBag=/[?&]p=bag(&|$)/.test(location.search)||/p(=|%3D)bag/i.test(new URLSea
 <main id="app"><div class="card"><div class="spin"></div><div class="sub">載入中…</div></div></main>
 <script src="promo-home.js?v=20261224b"></script>
 <script src="luckybag/catalog-2027.js?v=20261226b"></script>
-<script src="luckybag-liff.js?v=20261226a"></script>
+<script src="luckybag-liff.js?v=20261226b"></script>
 <script src="promo-liff.js?v=20261225a"></script>
 </body>
 </html>
