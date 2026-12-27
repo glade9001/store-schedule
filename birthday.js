@@ -101,6 +101,36 @@ function bdCss() {
   document.head.appendChild(st);
 }
 
+/** 音效：拆開「啵」一聲＋音樂盒版生日快樂歌（即時合成，不用音檔）。一定要在點擊當下呼叫，手機才准出聲；回傳停止函式 */
+function bdSound() {
+  try {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return function () {};
+    var ac = new AC(), out = ac.createGain();
+    out.gain.value = 0.35; out.connect(ac.destination);
+    if (ac.state === 'suspended') ac.resume().catch(function () {});
+    var tone = function (at, f0, f1, dur, vol, type) {
+      var o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(f1, at + Math.min(dur, 0.12));
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+      o.connect(g); g.connect(out); o.start(at); o.stop(at + dur + 0.02);
+    };
+    var t = ac.currentTime + 0.03, beat = 0.42;
+    tone(t, 220, 880, 0.16, 0.9, 'sine');
+    t += 0.55;
+    // [半音（C5＝0）, 拍數]
+    [[-5, .75], [-5, .25], [-3, 1], [-5, 1], [0, 1], [-1, 2], [-5, .75], [-5, .25], [-3, 1], [-5, 1], [2, 1], [0, 2],
+      [-5, .75], [-5, .25], [7, 1], [4, 1], [0, 1], [-1, 1], [-3, 1], [5, .75], [5, .25], [4, 1], [0, 1], [2, 1], [0, 2.5]].forEach(function (n) {
+      var f = 523.25 * Math.pow(2, n[0] / 12), d = Math.max(0.5, n[1] * beat * 1.6);
+      tone(t, f, f, d, 0.6, 'sine'); tone(t, f * 3, f * 3, d * 0.5, 0.12, 'sine');
+      t += n[1] * beat;
+    });
+    var stop = function () { if (ac.state !== 'closed') ac.close().catch(function () {}); };
+    setTimeout(stop, (t - ac.currentTime + 1.5) * 1000);
+    return stop;
+  } catch (e) { return function () {}; }
+}
+
 /** 滿版拆禮物。ref 省略＝只看畫面、不記錄 */
 function bdShow(ref, log) {
   bdCss();
@@ -122,10 +152,11 @@ function bdShow(ref, log) {
 <g id="bdLid"><path d="M66 448h228v46H66z" fill="#ffe28a"/><path d="M224 448h70v46h-70z" fill="#f5c64e"/><path d="M162 448h36v46h-36z" fill="#fff"/><path d="M180 448q-78-8-70-48 24-34 70 48zM180 448q78-8 70-48-24-34-70 48z" fill="#fff"/><path d="M180 448q-50-10-48-32 14-14 48 32zM180 448q50-10 48-32-14-14-48 32z" fill="#ffd3da"/><circle cx="180" cy="446" r="12" fill="#ffeef0"/></g></g></svg>
 <button type="button">拆開</button>`;
   el.querySelector('#bdName').textContent = (log && (log.displayName || log.empName)) || '';
-  var btn = el.querySelector('button');
+  var btn = el.querySelector('button'), stopSound = null;
   btn.onclick = function () {
-    if (el.classList.contains('on')) { el.remove(); return; }
+    if (el.classList.contains('on')) { if (stopSound) stopSound(); el.remove(); return; }
     el.classList.add('on');
+    stopSound = bdSound();
     btn.textContent = '謝謝，開始今天';
     if (!ref) return;
     try { localStorage.setItem('bdOpened', ref.id); } catch (e) {}
