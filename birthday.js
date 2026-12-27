@@ -1,5 +1,6 @@
 // ===== 生日驚喜（2026-12-28）=====
 // 本人：生日當天第一次進首頁跳滿版「拆禮物」，拆開就記 openedAt（birthdayLog/{日期}_{uid}），之後不再跳。
+//       拆完後首頁整天掛生日橫幅；打開 App 噴 2 秒彩帶（無聲、不擋點擊、隔 30 分鐘才再噴，返回首頁不算）。
 //       離上班剩 1 分鐘內（或已到班還沒打上班卡）先不跳，打完卡才跳，免得害人遲到。
 // 店長／加盟主：首頁膠囊「今天生日」＋本人有沒有打開。
 // birthdayLog 由後端每小時檢查建立（functions/birthday.js）；前端讀不到生日本身，只知道「今天是不是」。
@@ -23,19 +24,60 @@ async function bdHome() {
 /** 打卡頁：打卡成功後呼叫（這時已經打完卡，不必再檢查班別） */
 function bdAfterPunch() { setTimeout(function () { bdMaybeShow(false); }, 1500); }
 
-async function bdMaybeShow(checkShift) {
+async function bdMaybeShow(onHome) {
   if (bdBusy || document.getElementById('bdScene')) return;
   bdBusy = true;
   try {
     var ref = bdLogRef();
     if (!ref) return;
-    try { if (localStorage.getItem('bdOpened') === ref.id) return; } catch (e) {}
     var s = await ref.get();
-    if (!s.exists || s.data().openedAt) return;
-    if (checkShift && await Promise.race([bdMustPunchFirst(), new Promise(function (r) { setTimeout(function () { r(false); }, 4000); })])) return;
-    bdShow(ref, s.data());
+    if (!s.exists) { bdBanner(null); return; }   // 不是今天生日（或已過午夜）
+    var log = s.data(), opened = !!log.openedAt;
+    try { opened = opened || localStorage.getItem('bdOpened') === ref.id; } catch (e) {}
+    if (opened && !onHome) return;   // 打卡頁只負責還沒拆的
+    if (onHome) bdBanner(log, opened ? null : ref);
+    if (opened && !bdRainDue()) return;
+    if (onHome && await Promise.race([bdMustPunchFirst(), new Promise(function (r) { setTimeout(function () { r(false); }, 4000); })])) return;
+    if (opened) bdRain(); else bdShow(ref, log);
   } catch (e) { console.warn('[birthday]', e.message); }
   finally { bdBusy = false; }
+}
+
+/** 首頁生日橫幅（打卡卡片上方）；log 為空＝收掉。點一下可以再看一次拆禮物（已拆過就不重複記錄） */
+function bdBanner(log, unopenedRef) {
+  var el = document.getElementById('bdBanner');
+  if (!log) { if (el) el.remove(); return; }
+  var card = document.getElementById('homeClockCard');
+  if (!card) return;   // 打卡頁沒有橫幅
+  bdCss();
+  if (!el) {
+    el = document.createElement('button');
+    el.id = 'bdBanner'; el.type = 'button';
+    el.innerHTML = '<span aria-hidden="true">🎂</span><span><b></b><small>今天你最大</small></span>';
+    card.parentNode.insertBefore(el, card);
+  }
+  el.querySelector('b').textContent = (log.displayName || log.empName || '') + '，生日快樂！';
+  el.onclick = function () { if (!document.getElementById('bdScene')) bdShow(unopenedRef || null, log); };
+}
+
+function bdRainDue() {
+  try { return Date.now() - (+localStorage.getItem('bdRainAt') || 0) > 30 * 60000; } catch (e) { return false; }
+}
+function bdConfettiHtml(n, dur, wait) {
+  var cols = ['#ffd65c', '#ff5d73', '#6fc3df', '#b388eb', '#8bd17c', '#ffffff'], h = '';
+  for (var i = 0; i < n; i++) h += `<i style="left:${Math.random() * 100}%;background:${cols[i % 6]};--d:${dur + Math.random() * dur * 0.5}s;--w:${Math.random() * wait}s;--x:${Math.random() * 80 - 40}px"></i>`;
+  return h;
+}
+/** 首頁噴彩帶約 2 秒：無聲、點擊會穿過去 */
+function bdRain() {
+  try { localStorage.setItem('bdRainAt', String(Date.now())); } catch (e) {}
+  if (document.getElementById('bdRain')) return;
+  bdCss();
+  var el = document.createElement('div');
+  el.id = 'bdRain'; el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = bdConfettiHtml(60, 1.2, 0.4);
+  document.body.appendChild(el);
+  setTimeout(function () { el.remove(); }, 2400);
 }
 
 /** 離上班剩 1 分鐘內、或已到班但還沒打上班卡 → true（只有壽星當天會執行，讀取量可忽略） */
@@ -94,10 +136,16 @@ function bdCss() {
 #bdScene.on .bd-bal{transform:none;opacity:1}
 .bd-bal g{animation:bdBob 3s ease-in-out infinite alternate}
 @keyframes bdBob{to{transform:translateY(-12px)}}
-#bdScene i{position:absolute;z-index:3;top:-6%;width:10px;height:16px;opacity:0}
+#bdScene i,#bdRain i{position:absolute;z-index:3;top:-6%;width:10px;height:16px;opacity:0}
 #bdScene.on i{animation:bdFall var(--d) var(--w) linear 2 both}
+#bdRain{position:fixed;inset:0;z-index:99980;overflow:hidden;pointer-events:none}
+#bdRain i{animation:bdFall var(--d) var(--w) linear both}
+#bdBanner{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;margin:0 0 12px;padding:12px 16px;border:0;border-radius:16px;background:linear-gradient(100deg,#c4213d,#d9482f);color:#fff;font-family:inherit;text-align:left;cursor:pointer}
+#bdBanner>span:first-child{font-size:30px;line-height:1}
+#bdBanner b{display:block;font-size:18px;font-weight:900;line-height:1.3;overflow-wrap:anywhere}
+#bdBanner small{font-size:13.5px;font-weight:700}
 @keyframes bdFall{0%{opacity:1;transform:translate(0,0)}90%{opacity:1}100%{opacity:0;transform:translate(var(--x),112vh) rotate(900deg) rotateX(700deg)}}
-@media(prefers-reduced-motion:reduce){#bdScene,#bdScene *{animation:none!important;transition:none!important}}`;
+@media(prefers-reduced-motion:reduce){#bdRain{display:none}#bdScene,#bdScene *{animation:none!important;transition:none!important}}`;
   document.head.appendChild(st);
 }
 
@@ -134,13 +182,11 @@ function bdSound() {
 /** 滿版拆禮物。ref 省略＝只看畫面、不記錄 */
 function bdShow(ref, log) {
   bdCss();
-  var cols = ['#ffd65c', '#ffffff', '#6fc3df', '#b388eb', '#8bd17c', '#ffe9a8'];
   var bal = [[70, 330, '#ffd65c'], [290, 320, '#6fc3df'], [125, 235, '#ffffff'], [238, 225, '#b388eb'], [180, 320, '#8bd17c']].map(function (b, i) {
     var x = b[0], y = b[1], c = b[2];
     return `<g class="bd-bal" style="transition-delay:${0.2 + i * 0.1}s"><g><path d="M${x} ${y + 54}Q${x + (180 - x) * 0.2} ${y + 140} 180 560" stroke="#fff" stroke-width="2" fill="none" opacity=".75"/><path d="M${x} ${y + 46}l-8 13h16z" fill="${c}"/><ellipse cx="${x}" cy="${y}" rx="41" ry="50" fill="${c}"/><ellipse cx="${x - 15}" cy="${y - 20}" rx="8" ry="14" fill="#fff" opacity=".6" transform="rotate(24 ${x - 15} ${y - 20})"/></g></g>`;
   }).join('');
-  var cf = '';
-  for (var i = 0; i < 46; i++) cf += `<i style="left:${Math.random() * 100}%;background:${cols[i % 6]};--d:${2.4 + Math.random() * 2}s;--w:${0.3 + Math.random() * 1.2}s;--x:${Math.random() * 80 - 40}px"></i>`;
+  var cf = bdConfettiHtml(46, 2.4, 1.5);
   var el = document.createElement('div');
   el.id = 'bdScene';
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '生日快樂');
@@ -154,19 +200,19 @@ function bdShow(ref, log) {
   el.querySelector('#bdName').textContent = (log && (log.displayName || log.empName)) || '';
   var btn = el.querySelector('button'), stopSound = null;
   btn.onclick = function () {
-    if (el.classList.contains('on')) { if (stopSound) stopSound(); el.remove(); return; }
+    if (el.classList.contains('on')) { if (stopSound) stopSound(); el.remove(); bdBanner(log, null); return; }
     el.classList.add('on');
     stopSound = bdSound();
     btn.textContent = '謝謝，開始今天';
     if (!ref) return;
-    try { localStorage.setItem('bdOpened', ref.id); } catch (e) {}
+    try { localStorage.setItem('bdOpened', ref.id); localStorage.setItem('bdRainAt', String(Date.now())); } catch (e) {}
     ref.update({ openedAt: firebase.firestore.FieldValue.serverTimestamp() }).catch(function (e) { console.warn('[birthday] 記錄開啟失敗', e.message); });
   };
   document.body.appendChild(el);
   btn.focus({ preventScroll: true });
 }
 
-/** 角色預覽：看壽星當天的畫面（不寫任何資料） */
+/** 角色預覽：看壽星當天的畫面，關掉後首頁也會有橫幅（重新整理就消失；不寫任何資料） */
 function previewBirthday() {
   closeModal('rolePreviewModal');
   bdShow(null, { displayName: currentUser.displayName || currentUser.empName || '' });
