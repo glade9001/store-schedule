@@ -336,6 +336,17 @@ async function openAccountModal(empName, store) {
     document.getElementById('accountPasswordConfirm').value = '';
     document.getElementById('accountStartDate').value = leavesSnap?.exists ? (leavesSnap.data().hireDate || '') : '';
 
+    // 生日（選填）：讀不到就鎖住，免得把原本的資料蓋掉
+    const bEl = document.getElementById('accountBirth');
+    bEl.value = ''; bEl.disabled = false;
+    if (_unEl.value) {
+      try {
+        const bu = await window.db.collection('users').where('ID','==',_unEl.value).limit(1).get();
+        if (!bu.empty) { const b = await window.db.collection('empBirth').doc(bu.docs[0].id).get(); bEl.value = b.exists ? (b.data().birth || '') : ''; }
+      } catch(e) { bEl.disabled = true; console.warn('讀取生日失敗', e); }
+    }
+    bEl.dataset.orig = bEl.value;
+
     // 填入門市員工下拉
     const empSelect = document.getElementById('accountEmpName');
     empSelect.innerHTML = '<option value="">-- 選擇對應的排班系統員工 --</option>';
@@ -530,6 +541,9 @@ async function saveAccountSetting() {
   if(pwd && pwd !== pwdC) { showToast('⚠️ 兩次密碼不一致'); return; }
   if(pwd && pwd.length < 6) { showToast('⚠️ 密碼至少6碼'); return; }
   if(!empName) { showToast('⚠️ 請選擇或輸入對應員工名稱'); return; }
+  const bEl = document.getElementById('accountBirth');
+  const birthNew = !bEl.disabled && bEl.value && bEl.value !== bEl.dataset.orig ? bEl.value : '';
+  if(birthNew && !_birthOk(birthNew)) { showToast('⚠️ 生日的年份不對，請再確認'); return; }
   const convertToHourly = isConvertingToHourly();
   const hourlyWage = parseFloat(document.getElementById('accountHourlyWage').value);
   if(convertToHourly && !(hourlyWage > 0 && hourlyWage <= HOURLY_WAGE_MAX)) { showToast('⚠️ 請填轉工讀後時薪（1～1000 元）'); return; }
@@ -646,6 +660,7 @@ async function saveAccountSetting() {
       }
       // 函式補建的 users 是照「第一筆同工號 account」抄的，可能抄到舊店那筆 → 一律再用這次的資料蓋一次
       if (targetRef) await targetRef.set(userFields, { merge: true });
+      if (targetRef && birthNew) await _saveBirth(targetRef.id, birthNew, empName);
 
       // 改工號：舊工號的登入帳號已經沒有帳號資料指向它 → 停用，並把姓名加註，免得之後用姓名比對又抓到它
       if (idChanged) {
@@ -802,6 +817,18 @@ async function _createAuthUser(id, password) {
   }
 }
 
+// ===== 生日（2026-12-28）：empBirth/{uid}，只有本人、本店店長、加盟主／admin 讀得到 =====
+// 新增員工必填；既有員工沒有資料就留空，不強制補。md 供後端每天查當天壽星。
+function _birthOk(v) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const age = (Date.now() - new Date(`${v}T00:00:00+08:00`).getTime()) / 31557600000;
+  return age >= 14 && age < 100;
+}
+function _saveBirth(uid, birth, empName) {
+  return window.db.collection('empBirth').doc(uid).set({ birth, md: birth.slice(5), empName,
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedBy: currentUser?.empName || '' });
+}
+
 // ===== 新增員工 =====
 function openAddEmpModal() {
   const store = currentUser.store || (appConfig.stores && appConfig.stores[0]) || '';
@@ -810,6 +837,7 @@ function openAddEmpModal() {
   document.getElementById('addEmpDisplayName').value = '';
   document.getElementById('addEmpRole').value = '工讀';
   document.getElementById('addEmpStartDate').value = '';
+  document.getElementById('addEmpBirth').value = '';
   document.getElementById('addEmpWage').value = '';
   document.getElementById('addEmpUsername').value = '';
   document.getElementById('addEmpPassword').value = '';
@@ -831,6 +859,9 @@ async function saveNewEmployee() {
 
   if(!dispName) { showToast('⚠️ 請輸入姓名'); return; }
   if(!startDate) { showToast('⚠️ 請填寫到職日（必填）'); return; }
+  const birth = document.getElementById('addEmpBirth').value;
+  if(!birth) { showToast('⚠️ 請填寫生日（必填）'); return; }
+  if(!_birthOk(birth)) { showToast('⚠️ 生日的年份不對，請再確認'); return; }
   if(!(wage > 0)) { showToast('⚠️ 請填寫時薪/月薪（需大於 0）'); return; }
   if(!username || !/^[A-Z][0-9]{5}$/.test(username)) { showToast('⚠️ 帳號格式：1英文字母+5碼數字'); return; }
   if(!password || password.length < 6) { showToast('⚠️ 密碼至少6碼'); return; }
@@ -841,7 +872,7 @@ async function saveNewEmployee() {
     if(!dup.empty) {
       hideLoading();
       // 工號已存在(工號=身分證，同一人)→ 走「重新入職」判斷，不直接新增
-      await handleRehire(dup.docs[0], { store, role, wage, username, password, perm, dispName: sysName });
+      await handleRehire(dup.docs[0], { store, role, wage, username, password, perm, dispName: sysName, birth });
       return;
     }
     // 工號沒重複，但可能是「工號打錯的同一個人」→ 用姓名再比一次（2026-10-09 實例：
@@ -854,7 +885,7 @@ async function saveNewEmployee() {
       const who = `「${acc.store}／${acc.displayName || acc.empName}」（工號 ${acc.ID}，${status}）`;
       if (status === '離職') {
         if (confirm(`⚠️ 找到姓名相近的離職員工：\n${who}\n\n是同一個人嗎？\n・按「確定」→ 改走「重新入職」，沿用原工號 ${acc.ID}\n・按「取消」→ 不是同一人，繼續用 ${username} 新增`)) {
-          await handleRehire(accDoc, { store, role, wage, username: acc.ID, password, perm, dispName: sysName });
+          await handleRehire(accDoc, { store, role, wage, username: acc.ID, password, perm, dispName: sysName, birth });
           return;
         }
       } else if (!confirm(`⚠️ 找到姓名相近的員工：\n${who}\n\n若是同一個人，請改用「調店」，不要新增。\n確定是不同的人、要繼續新增嗎？`)) {
@@ -888,10 +919,12 @@ async function saveNewEmployee() {
     // 新系統（users 集合，不存密碼）
     const { password: _pw, ...userDoc } = accountData;
     await window.db.collection('users').doc(uid).set({ ...userDoc, disabled: false, ..._preStartField(startDate) }, { merge: true });
+    let birthMsg = '';
+    await _saveBirth(uid, birth, sysName).catch(e => { console.warn('生日', e); birthMsg = '（生日沒存到，請到帳號設定補填）'; });
 
     closeModal('addEmpModal');
     await loadEmpAdminList(store);
-    showToast(`✅ 已新增員工「${sysName}」（到職日 ${startDate}）${role.includes('工讀')?'':'，請至特補休系統建立特休批次'}`);
+    showToast(`✅ 已新增員工「${sysName}」（到職日 ${startDate}）${birthMsg}${role.includes('工讀')?'':'，請至特補休系統建立特休批次'}`);
     openNewHireMsg({ store, name: dispName || sysName, username, password, startDate });
   } catch(e) { showToast('❌ 新增失敗：' + e.message); }
   hideLoading();
@@ -980,6 +1013,7 @@ async function handleRehire(accDoc, form) {
     // 店長改不動 users 的 permission/disabled（firestore.rules managerTargetOk）→ 只有加盟主／admin 才帶，免得整筆被拒、只改一半
     if(us && !us.empty) await us.docs[0].ref.update({ store: form.store, role: form.role, ..._preStartField(newHire),
       ...(canOwner() ? { permission: form.perm, disabled: false } : {}) });
+    if(us && !us.empty && form.birth) await _saveBirth(us.docs[0].id, form.birth, existName).catch(e => console.warn('生日', e));
     // 5) 重設到職日（年資重算）
     await window.db.collection('employees').doc(existName).collection('leaves').doc(curYear)
       .set({ hireDate: newHire }, { merge:true });

@@ -227,6 +227,10 @@
           <span class="dot d-yel"></span><span class="hpill-t" id="leaveHintText">劃休開放中</span>
           <button class="hpill-x" onclick="event.stopPropagation(); dismissLeaveHint();" aria-label="關閉">×</button>
         </div>
+        <!-- 店長／加盟主：今天生日的人（birthday.js） -->
+        <div id="birthdayPill" class="hpill hp-yel" style="display:none;">
+          <span class="hpill-ic">🎂</span><span class="hpill-t" id="birthdayPillText"></span>
+        </div>
         <div id="homeNextWeekBanner" class="hpill hp-blue" style="display:none;">
           <span class="dot d-blue"></span><span class="hpill-t">下週班表已發布</span>
           <button class="hpill-x" onclick="event.stopPropagation(); dismissNextWeekBanner();" aria-label="關閉">×</button>
@@ -440,6 +444,7 @@
     </div>
 
     <button class="save-btn" onclick="previewResigned()" style="background:#c0620f; margin-bottom:14px;">🧾 預覽「離職受限」畫面（不改資料）</button>
+    <button class="save-btn" onclick="previewBirthday()" style="background:#c4213d; margin-bottom:14px;">🎁 預覽「今日生日」畫面（不記錄）</button>
 
     <div id="rolePreviewWarning" style="display:none; background:#fff3e0; border:1px solid #ffcc80; border-radius:10px; padding:10px 14px; font-size:12px; color:#e65100; margin-bottom:16px;">
       ⚠️ 目前以預覽模式體驗「<span id="previewRoleName"></span>」角色介面，資料為真實資料但操作權限受限。
@@ -502,5 +507,6 @@
 <script src="home-nav.js"></script>
 <script src="home-tour.js"></script>
 <script src="home-push.js"></script>
+<script src="birthday.js?v=20261228a"></script>
 </body>
 </html>

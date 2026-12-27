@@ -1,0 +1,162 @@
+// ===== 生日驚喜（2026-12-28）=====
+// 本人：生日當天第一次進首頁跳滿版「拆禮物」，拆開就記 openedAt（birthdayLog/{日期}_{uid}），之後不再跳。
+//       離上班剩 1 分鐘內（或已到班還沒打上班卡）先不跳，打完卡才跳，免得害人遲到。
+// 店長／加盟主：首頁膠囊「今天生日」＋本人有沒有打開。
+// birthdayLog 由後端每小時檢查建立（functions/birthday.js）；前端讀不到生日本身，只知道「今天是不是」。
+// 首頁與打卡頁共用。⚠️ 本檔頂層只用 function 與 var（見 home-nav.js 開頭說明）。
+var bdBusy = false;
+
+function bdToday() {
+  var d = new Date(Date.now() + 8 * 3600000);
+  return d.toISOString().slice(0, 10);   // 台北日期（後端也用台北日期建文件）
+}
+function bdLogRef() {
+  var u = firebase.auth().currentUser;
+  return u ? window.db.collection('birthdayLog').doc(bdToday() + '_' + u.uid) : null;
+}
+
+/** 首頁：載入完成與回到前景時呼叫 */
+async function bdHome() {
+  bdStaffPill();
+  await bdMaybeShow(true);
+}
+/** 打卡頁：打卡成功後呼叫（這時已經打完卡，不必再檢查班別） */
+function bdAfterPunch() { setTimeout(function () { bdMaybeShow(false); }, 1500); }
+
+async function bdMaybeShow(checkShift) {
+  if (bdBusy || document.getElementById('bdScene')) return;
+  bdBusy = true;
+  try {
+    var ref = bdLogRef();
+    if (!ref) return;
+    try { if (localStorage.getItem('bdOpened') === ref.id) return; } catch (e) {}
+    var s = await ref.get();
+    if (!s.exists || s.data().openedAt) return;
+    if (checkShift && await Promise.race([bdMustPunchFirst(), new Promise(function (r) { setTimeout(function () { r(false); }, 4000); })])) return;
+    bdShow(ref, s.data());
+  } catch (e) { console.warn('[birthday]', e.message); }
+  finally { bdBusy = false; }
+}
+
+/** 離上班剩 1 分鐘內、或已到班但還沒打上班卡 → true（只有壽星當天會執行，讀取量可忽略） */
+async function bdMustPunchFirst() {
+  var me = currentUser.empName, home = currentUser.store || '', now = Date.now(), today = bdToday();
+  var cfg = (typeof appConfig !== 'undefined' && appConfig) || {};
+  var stores = Array.from(new Set([home].concat(cfg.stores || []))).filter(Boolean);
+  try { if (JSON.parse(localStorage.getItem('offlinePunches') || '[]').some(function (p) { return p.type === '上班'; })) return false; } catch (e) {}
+  var days = [shiftDateAdd(today, -1), today];
+  for (var i = 0; i < days.length; i++) {
+    var ds = days[i];
+    var found = await Promise.all(stores.map(async function (st) {
+      var w = await window.db.collection('stores').doc(st).collection('weeks').doc(shiftWeekStr(ds)).get().catch(function () { return null; });
+      var starts = [];
+      ((w && w.exists && w.data().records) || []).forEach(function (r) {
+        if (r.day !== shiftDayName(ds)) return;
+        var mine = (st === home && r.name === me) || (r.supportEmp === home + '-' + me && r.approvalStatus === 'approved');
+        if (mine) parseShiftSegs(r.shift).forEach(function (g) { starts.push(shiftTimeMs(ds, g.startH)); });
+      });
+      starts = starts.filter(function (t) { return now >= t - 60000 && now <= t + punchWindowMs().inAfter; });
+      if (!starts.length) return false;
+      var from = Math.max.apply(null, starts) - punchWindowMs().inBefore;
+      for (var k = 0; k < days.length; k++) {
+        var a = await window.db.collection('stores').doc(st).collection('attendance').where('date', '==', days[k]).where('empName', '==', me).get();
+        if (a.docs.some(function (d) { var p = d.data(); return p.type === '上班' && !p.voided && (p.tsMs || 0) >= from; })) return false;
+      }
+      return true;
+    }));
+    if (found.some(Boolean)) return true;
+  }
+  return false;
+}
+
+function bdCss() {
+  if (document.getElementById('bdCss')) return;
+  var st = document.createElement('style');
+  st.id = 'bdCss';
+  st.textContent = `
+#bdScene{position:fixed;inset:0;z-index:99990;overflow:hidden;background:linear-gradient(#ff5d73,#ff8f6b);color:#fff;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;-webkit-user-select:none;user-select:none;animation:bdIn .35s}
+@keyframes bdIn{from{opacity:0}}
+#bdScene svg{position:absolute;left:50%;bottom:0;transform:translateX(-50%);height:100%;aspect-ratio:360/740;overflow:visible}
+#bdScene .bd-msg{position:absolute;left:6vw;right:6vw;top:13vh;z-index:4;text-align:center;transition:opacity .6s,transform .7s}
+#bdScene .bd-msg b{display:block;font-weight:900;font-size:min(14vw,8vh);line-height:1.15;overflow-wrap:anywhere}
+#bdScene .bd-msg span{display:block;margin-top:1.4vh;font-size:max(17px,min(5vw,2.8vh));font-weight:700}
+#bdScene .bd-post{top:7vh;opacity:0;transform:translateY(16px)}
+#bdScene.on .bd-post{opacity:1;transform:none;transition-delay:.9s}
+#bdScene.on .bd-pre{opacity:0}
+#bdScene button{position:absolute;z-index:6;left:50%;bottom:calc(5vh + env(safe-area-inset-bottom,0px));transform:translateX(-50%);min-height:56px;padding:0 34px;white-space:nowrap;border:0;border-radius:28px;background:#fff;color:#c4213d;font:900 19px "Noto Sans TC","PingFang TC",sans-serif;box-shadow:0 5px 0 rgba(0,0,0,.18);cursor:pointer}
+#bdScene button:focus-visible{outline:3px solid #ffd65c;outline-offset:3px}
+#bdBox{transform-box:fill-box;transform-origin:50% 100%;animation:bdWig 2s infinite}
+@keyframes bdWig{0%,60%,100%{transform:rotate(0)}68%,84%{transform:rotate(-3deg)}76%,92%{transform:rotate(3deg)}}
+#bdScene.on #bdBox{animation:none}
+#bdLid{transition:transform .9s cubic-bezier(.2,.8,.3,1),opacity .5s .5s}
+#bdScene.on #bdLid{transform:translate(150px,-330px) rotate(70deg);opacity:0}
+.bd-bal{transform:translateY(330px);opacity:0;transition:transform 1.7s cubic-bezier(.2,.8,.3,1),opacity .2s}
+#bdScene.on .bd-bal{transform:none;opacity:1}
+.bd-bal g{animation:bdBob 3s ease-in-out infinite alternate}
+@keyframes bdBob{to{transform:translateY(-12px)}}
+#bdScene i{position:absolute;z-index:3;top:-6%;width:10px;height:16px;opacity:0}
+#bdScene.on i{animation:bdFall var(--d) var(--w) linear 2 both}
+@keyframes bdFall{0%{opacity:1;transform:translate(0,0)}90%{opacity:1}100%{opacity:0;transform:translate(var(--x),112vh) rotate(900deg) rotateX(700deg)}}
+@media(prefers-reduced-motion:reduce){#bdScene,#bdScene *{animation:none!important;transition:none!important}}`;
+  document.head.appendChild(st);
+}
+
+/** 滿版拆禮物。ref 省略＝只看畫面、不記錄 */
+function bdShow(ref, log) {
+  bdCss();
+  var cols = ['#ffd65c', '#ffffff', '#6fc3df', '#b388eb', '#8bd17c', '#ffe9a8'];
+  var bal = [[70, 330, '#ffd65c'], [290, 320, '#6fc3df'], [125, 235, '#ffffff'], [238, 225, '#b388eb'], [180, 320, '#8bd17c']].map(function (b, i) {
+    var x = b[0], y = b[1], c = b[2];
+    return `<g class="bd-bal" style="transition-delay:${0.2 + i * 0.1}s"><g><path d="M${x} ${y + 54}Q${x + (180 - x) * 0.2} ${y + 140} 180 560" stroke="#fff" stroke-width="2" fill="none" opacity=".75"/><path d="M${x} ${y + 46}l-8 13h16z" fill="${c}"/><ellipse cx="${x}" cy="${y}" rx="41" ry="50" fill="${c}"/><ellipse cx="${x - 15}" cy="${y - 20}" rx="8" ry="14" fill="#fff" opacity=".6" transform="rotate(24 ${x - 15} ${y - 20})"/></g></g>`;
+  }).join('');
+  var cf = '';
+  for (var i = 0; i < 46; i++) cf += `<i style="left:${Math.random() * 100}%;background:${cols[i % 6]};--d:${2.4 + Math.random() * 2}s;--w:${0.3 + Math.random() * 1.2}s;--x:${Math.random() * 80 - 40}px"></i>`;
+  var el = document.createElement('div');
+  el.id = 'bdScene';
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '生日快樂');
+  el.innerHTML = cf + `
+<div class="bd-msg bd-pre"><b id="bdName"></b><b>有你的包裹</b></div>
+<div class="bd-msg bd-post"><b>生日快樂</b><span>今天你最大</span></div>
+<svg viewBox="0 0 360 740" aria-hidden="true"><path d="M-900 630H1260V900H-900z" fill="#e0405c"/><ellipse cx="180" cy="642" rx="150" ry="14" fill="#b92a45"/>${bal}
+<g id="bdBox"><path d="M80 490h200v150H80z" fill="#ffd65c"/><path d="M224 490h56v150h-56z" fill="#f0b93a"/><path d="M162 490h36v150h-36z" fill="#fff"/>
+<g id="bdLid"><path d="M66 448h228v46H66z" fill="#ffe28a"/><path d="M224 448h70v46h-70z" fill="#f5c64e"/><path d="M162 448h36v46h-36z" fill="#fff"/><path d="M180 448q-78-8-70-48 24-34 70 48zM180 448q78-8 70-48-24-34-70 48z" fill="#fff"/><path d="M180 448q-50-10-48-32 14-14 48 32zM180 448q50-10 48-32-14-14-48 32z" fill="#ffd3da"/><circle cx="180" cy="446" r="12" fill="#ffeef0"/></g></g></svg>
+<button type="button">拆開</button>`;
+  el.querySelector('#bdName').textContent = (log && (log.displayName || log.empName)) || '';
+  var btn = el.querySelector('button');
+  btn.onclick = function () {
+    if (el.classList.contains('on')) { el.remove(); return; }
+    el.classList.add('on');
+    btn.textContent = '謝謝，開始今天';
+    if (!ref) return;
+    try { localStorage.setItem('bdOpened', ref.id); } catch (e) {}
+    ref.update({ openedAt: firebase.firestore.FieldValue.serverTimestamp() }).catch(function (e) { console.warn('[birthday] 記錄開啟失敗', e.message); });
+  };
+  document.body.appendChild(el);
+  btn.focus({ preventScroll: true });
+}
+
+/** 角色預覽：看壽星當天的畫面（不寫任何資料） */
+function previewBirthday() {
+  closeModal('rolePreviewModal');
+  bdShow(null, { displayName: currentUser.displayName || currentUser.empName || '' });
+}
+
+/** 店長看本店、加盟主／admin 看全部：今天生日的人＋有沒有打開（不列自己，免得破梗） */
+async function bdStaffPill() {
+  var pill = document.getElementById('birthdayPill');
+  if (!pill || !currentUser || ['manager', 'owner', 'admin'].indexOf(currentUser.permission) < 0) return;
+  try {
+    var q = window.db.collection('birthdayLog').where('date', '==', bdToday());
+    if (currentUser.permission === 'manager') q = q.where('store', '==', currentUser.store || '');
+    var snap = await q.get(), me = (firebase.auth().currentUser || {}).uid, by = {};
+    snap.forEach(function (d) {
+      var x = d.data();
+      if (x.uid === me) return;
+      var k = x.store + '|' + x.empName;   // 同一人可能有兩份登入資料 → 合併，任一份打開就算
+      by[k] = { t: (x.displayName || x.empName) + '（' + x.store + '）', o: !!x.openedAt || !!(by[k] && by[k].o) };
+    });
+    var list = Object.values(by);
+    pill.style.display = list.length ? 'flex' : 'none';
+    document.getElementById('birthdayPillText').textContent = '今天生日：' + list.map(function (x) { return x.t + (x.o ? '已拆禮物' : '還沒打開'); }).join('、');
+  } catch (e) { console.warn('[birthday] 今日壽星', e.message); }
+}

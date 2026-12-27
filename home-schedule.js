@@ -67,6 +67,7 @@ async function initApp() {
 
   document.getElementById('appShell').classList.add('active');
   hideLoading();
+  if (typeof bdHome === 'function') bdHome();   // 生日驚喜、今日壽星（birthday.js）
 }
 
 // ===== 我的班表（本週+下週）=====

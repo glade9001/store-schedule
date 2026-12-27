@@ -562,6 +562,7 @@ async function doPunch(type){
     const otTail = otIntent==='apply'?'\n📝 已送出加班申請，待店長審核（同意才計工時）':otIntent==='private'?'\n🅿️ 已記為不計工時（非加班）':'';
     const fgTail = forgotIn ? '\n📝 這班沒有上班卡，請記得補登上班時間' : '';
     toast(`${msg}　${r.hm||''} @${r.atStore||atStore}${otTail}${fgTail}`);
+    if (typeof bdAfterPunch === 'function') bdAfterPunch();   // 今天生日又趕著上班的人：打完卡才跳驚喜
     await loadToday(); render();
   }catch(e){
     hideLoading();

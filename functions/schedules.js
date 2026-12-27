@@ -6,6 +6,7 @@ const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { defineSecret } = require("firebase-functions/params");
 const { LINE_TOKEN, VAPID_PRIVATE } = require("./common");
 const R = require("./runners");
+require("./birthday"); // 登記 R.birthdayCheck
 const GB_TOKEN = defineSecret("LINE_GB_ACCESS_TOKEN"); // 同 groupbuy.js（團購機器人退群用）
 
 // 以 Cloud Scheduler 的「預定執行時間」判斷時段（重試時預定時間不變；手動執行沒有就用現在）
@@ -16,7 +17,7 @@ function slotOf(event) {
 }
 
 // 每 5 分鐘：打卡提醒、班表異動彙整（含夜間排隊推播）、團購截單（每 15 分）、團購取貨（每 30 分）、
-// 缺卡（每小時 :05）、團購機器人自動退群（每小時 :00）。
+// 缺卡（每小時 :05）、生日名單與推播（每小時 :00）、團購機器人自動退群（每小時 :00）。
 // 原本這 6 支都沒有重試 → 各自 try/catch 互不影響、全部跑完；有失敗才在最後丟出（排程狀態顯示失敗，不重試）。
 exports.scheduledEvery5Min = onSchedule(
   { schedule: "*/5 * * * *", timeZone: "Asia/Taipei", region: "asia-east1", timeoutSeconds: 300, memory: "512MiB",
@@ -30,6 +31,7 @@ exports.scheduledEvery5Min = onSchedule(
       ["scheduledGbPickupReminder", m % 30 < 5],
       ["scheduledMissingClock", m >= 5 && m < 10],
       ["scheduledGbBotAutoLeave", m < 5],
+      ["birthdayCheck", m < 5],
     ].filter(([, on]) => on).map(([n]) => n);
     const res = await Promise.allSettled(parts.map((n) => R[n]()));
     const bad = res.map((r, i) => [parts[i], r]).filter(([, r]) => r.status === "rejected");

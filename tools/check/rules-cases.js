@@ -18,6 +18,12 @@ async function q(uid,coll,filters){const h={'Content-Type':'application/json'};i
  const where=filters.length?{compositeFilter:{op:'AND',filters:filters.map(([f,v])=>({fieldFilter:{field:{fieldPath:f},op:'EQUAL',value:tv(v)}}))}}:undefined;
  const r=await fetch(B+':runQuery',{method:'POST',headers:h,body:JSON.stringify({structuredQuery:{from:[{collectionId:coll}],...(where?{where}:{})}})});return r.status;}
 const QT=[ // [說明, uid, collection, 篩選, 預期通過?]
+ ['壽星 店長查本店今天','mgr1','birthdayLog',[['date','2030-06-15'],['store','美德']],true],
+ ['壽星 店長不帶門市查','mgr1','birthdayLog',[['date','2030-06-15']],false],
+ ['壽星 加盟主查今天全部','own1','birthdayLog',[['date','2030-06-15']],true],
+ ['壽星 員工查今天本店','emp1','birthdayLog',[['date','2030-06-15'],['store','美德']],false],
+ ['生日 店長整包查','mgr1','empBirth',[],false],
+ ['生日 員工整包查','emp1','empBirth',[],false],
  ['promo 店長查本店摸彩券(帶storeName)','mgr1','promo_tickets',[['campaignId','x26'],['storeName','美德']],true],
  ['promo 店長查摸彩券不帶storeName','mgr1','promo_tickets',[['campaignId','x26']],false],
  ['promo 別店店長查美德摸彩券','mgr2','promo_tickets',[['campaignId','x26'],['storeName','美德']],false],
@@ -30,6 +36,27 @@ const QT=[ // [說明, uid, collection, 篩選, 預期通過?]
  ['promo 員工查立即獎紀錄','emp1','promo_instant_draws',[['campaignId','x26'],['storeName','美德']],false],
 ];
 const T=[ // [說明, method, path, uid, body, mask, 預期通過?]
+ // 生日（2026-12-28）
+ ['生日 本人讀自己','GET','empBirth/emp1','emp1',null,null,true],
+ ['生日 同事讀別人','GET','empBirth/mgr1','emp1',null,null,false],
+ ['生日 本店店長讀員工','GET','empBirth/emp1','mgr1',null,null,true],
+ ['生日 別店店長讀員工','GET','empBirth/emp1','mgr2',null,null,false],
+ ['生日 加盟主讀員工','GET','empBirth/emp1','own1',null,null,true],
+ ['生日 未登入讀','GET','empBirth/emp1',null,null,null,false],
+ ['生日 本人自己改','PATCH','empBirth/emp1','emp1',F({birth:'2000-02-02',md:'02-02',empName:'x'}),null,false],
+ ['生日 本店店長寫','PATCH','empBirth/emp1','mgr1',F({birth:'2000-02-02',md:'02-02',empName:'x'}),null,true],
+ ['生日 店長寫月日對不上','PATCH','empBirth/emp1','mgr1',F({birth:'2000-02-02',md:'03-03',empName:'x'}),null,false],
+ ['生日 店長多塞別的欄位','PATCH','empBirth/emp1','mgr1',F({birth:'2000-02-02',md:'02-02',idno:'x'}),null,false],
+ ['生日 別店店長寫','PATCH','empBirth/emp1','mgr2',F({birth:'2000-02-02',md:'02-02',empName:'x'}),null,false],
+ ['壽星 本人讀自己','GET','birthdayLog/2030-06-15_emp1','emp1',null,null,true],
+ ['壽星 本人讀自己（今天不是生日，文件不存在）','GET','birthdayLog/2030-06-14_emp1','emp1',null,null,true],
+ ['壽星 同事讀別人','GET','birthdayLog/2030-06-15_emp1','rl1',null,null,false],
+ ['壽星 本店店長讀','GET','birthdayLog/2030-06-15_emp1','mgr1',null,null,true],
+ ['壽星 別店店長讀','GET','birthdayLog/2030-06-15_emp1','mgr2',null,null,false],
+ ['壽星 本人亂填開啟時間','PATCH','birthdayLog/2030-06-15_emp1','emp1',F({openedAt:'x'}),['openedAt'],false],
+ ['壽星 本人改推播紀錄','PATCH','birthdayLog/2030-06-15_emp1','emp1',F({pushSent:9}),['pushSent'],false],
+ ['壽星 本人自己建','PATCH','birthdayLog/2030-06-16_emp1','emp1',F({date:'2030-06-16',uid:'emp1',store:'美德'}),null,false],
+ ['壽星 店長改','PATCH','birthdayLog/2030-06-15_emp1','mgr1',F({openedAt:'x'}),['openedAt'],false],
  ['promo 未登入讀活動代號','GET','promo_settings/current',null,null,null,true],
  ['promo 未登入讀防洗版紀錄','GET','promo_grp/g1',null,null,null,false],
  ['promo 員工讀活動','GET','promo_campaigns/x26','emp1',null,null,false],
@@ -200,7 +227,13 @@ const T=[ // [說明, method, path, uid, body, mask, 預期通過?]
  ['店長改別店薪資','PATCH','stores/錦花/salary/2026-10','mgr1',F({status:'draft'}),null,false],
  ['店長改本店薪資','PATCH','stores/美德/salary/2026-10','mgr1',F({status:'draft'}),null,true],
 ];
-(async()=>{await seed();await seedPromo();let fail=0;
+// 生日：本人把 openedAt 填成伺服器時間（前端 serverTimestamp 的寫法）→ 第一次可以、第二次不行
+const seedBd=async()=>{for(const u of ['emp1','mgr1'])await call('PATCH','empBirth/'+u,'ADMIN',F({birth:'2001-06-15',md:'06-15',empName:'x'}));
+ const f=F({date:'2030-06-15',uid:'emp1',empName:'x',store:'美德'});f.fields.openedAt={nullValue:null};await call('PATCH','birthdayLog/2030-06-15_emp1','ADMIN',f);};
+async function openGift(uid){const name=`projects/${P}/databases/(default)/documents/birthdayLog/2030-06-15_emp1`;
+ const r=await fetch(B+':commit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+jwt(uid)},body:JSON.stringify({writes:[{update:{name,fields:{}},updateMask:{fieldPaths:[]},updateTransforms:[{fieldPath:'openedAt',setToServerValue:'REQUEST_TIME'}],currentDocument:{exists:true}}]})});return r.status;}
+(async()=>{await seed();await seedPromo();await seedBd();let fail=0;
  for(const [d,u,c,f,exp] of QT){const st=await q(u,c,f);const ok=st<300;const pass=ok===exp;if(!pass)fail++;console.log(pass?'✅':'❌',d,'→',ok?'允許':'拒絕',`(${st})`);}
  for(const [d,m,p,u,b,mask,exp] of T){let st;if(u===null){const r=await fetch(B+'/'+enc(p));st=r.status}else st=await call(m,p,u,b,mask);const ok=st<300||st===404; /* 404＝規則放行、只是文件不存在 */const pass=ok===exp;if(!pass)fail++;console.log(pass?'✅':'❌',d,'→',ok?'允許':'拒絕',`(${st})`);}
+ for(const [d,u,exp] of [['壽星 同事替別人拆','rl1',false],['壽星 本人拆禮物','emp1',true],['壽星 本人重拆（改開啟時間）','emp1',false]]){const st=await openGift(u);const pass=(st<300)===exp;if(!pass)fail++;console.log(pass?'✅':'❌',d,'→',st);}
  console.log(fail?`${fail} 項不符`:'全部符合');process.exit(fail?1:0);})();

@@ -19,6 +19,7 @@ async function refreshHomeLive(force) {
   loadStats().catch(() => {});
   if (typeof hgLoad === 'function') hgLoad();
   if (typeof hdLoad === 'function') hdLoad();
+  if (typeof bdHome === 'function') bdHome();
 }
 document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') refreshHomeLive(false); });
 window.addEventListener('pageshow', e => { if(e.persisted) refreshHomeLive(true); });   // 從其他頁按返回

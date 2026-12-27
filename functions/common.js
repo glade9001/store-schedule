@@ -21,7 +21,8 @@ const VAPID_PUBLIC = "BGhmoFm3LcXdHVJf0Abc6b5WtJzx25nktsKM01MQ7zUf6otCr6kOaTnGVQ
 const VAPID_SUBJECT = "https://store-schedule-3b056.web.app";
 
 // 送給指定 uid 的所有裝置；推播服務回 404/410＝訂閱已失效（解除安裝、清除網站資料）→ 順手刪掉
-async function sendPushToUids(db, uids, payload, privateKey) {
+// opts 可省略：{ TTL 秒數（預設 1 小時）, urgency:'high' }
+async function sendPushToUids(db, uids, payload, privateKey, opts) {
   webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC, privateKey);
   const body = JSON.stringify(payload);
   let sent = 0, failed = 0, removed = 0;
@@ -42,7 +43,7 @@ async function sendPushToUids(db, uids, payload, privateKey) {
     for (const d of Object.values(latest)) {
       const s = d.data();
       try {
-        await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, body, { TTL: 3600 });
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, body, { TTL: 3600, ...(opts || {}) });
         sent++;
         await d.ref.update({ lastPushAt: FieldValue.serverTimestamp() }).catch(() => {});
       } catch (e) {

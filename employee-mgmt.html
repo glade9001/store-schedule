@@ -190,6 +190,10 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
       <input type="date" id="addEmpStartDate">
     </div>
     <div class="form-field">
+      <label for="addEmpBirth">生日 <span style="color:#d93025;">＊必填</span></label>
+      <input type="date" id="addEmpBirth" min="1930-01-01">
+    </div>
+    <div class="form-field">
       <label>時薪 / 月薪 <span style="color:#d93025;">＊必填</span></label>
       <input type="number" id="addEmpWage" placeholder="工讀填時薪(如183)；正職填月薪(底薪基準)">
       <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">⚠️ 正職詳細底薪／全勤／勞健保級距仍於「薪資」頁逐月設定</div>
@@ -270,6 +274,10 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
         <button onclick="window.location.href='leave.html'" style="background:var(--primary); color:white; border:none; border-radius:10px; padding:0 16px; font-weight:700; cursor:pointer; white-space:nowrap; font-size:13px;">前往特休系統</button>
       </div>
       <div style="font-size:11px; color:var(--text-muted); margin-top:6px;">⚠️ 統一由「特補休管理」系統計算與控制，點選跳轉修改</div>
+    </div>
+    <div class="form-field">
+      <label for="accountBirth">生日</label>
+      <input type="date" id="accountBirth" min="1930-01-01">
     </div>
     <div class="form-field">
       <label>密碼 <span style="color:var(--text-muted); font-weight:400;">（留空則不修改）</span></label>
