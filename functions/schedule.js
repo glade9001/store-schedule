@@ -569,6 +569,19 @@ function weekMonStrOf(wStr) {
   d.setUTCDate(d.getUTCDate() + (w - 1) * 7);
   return d.toISOString().slice(0, 10);
 }
+/**
+ * 那一天要算工讀（領加給、不發補休）還是正職（發補休）。補休與加給只能擇一，所以要跟「那個月怎麼領薪水」一致。
+ * 只看目前職稱會錯：某人 10 月領工讀薪水（國定假日加給已發）、11 月轉正職，10/25 又多發了一天補休（2026-12-27 查到）。
+ * 順序：① 已設定、那天之前生效的職稱異動（班表提前一週發布，1/1 生效的在 12/25 還沒套用）② 轉工讀生效日 ③ 當月薪資紀錄的身分 ④ 目前主檔
+ */
+function holIsPartTime(date, e, acc, rec) {
+  const pt = (role, flag) => !!flag || String(role || "").includes("工讀");
+  const eff = acc && (acc.pendingStore ? acc.transferDate : acc.roleChangeDate);
+  if (acc && acc.pendingRole && eff && eff <= date) return pt(acc.pendingRole, e.payAsPartTime);
+  if (e.partTimeFrom && e.partTimeFrom <= date) return true;
+  if (rec && rec.role) return pt(rec.role, rec.payAsPartTime);
+  return pt(e.role, e.payAsPartTime);
+}
 async function syncHolidayCompForWeek(db, store, weekStr, by, dryRun, opts) {
   const mon = weekMonStrOf(weekStr), dates = WEEK_DAYS.map((_, i) => addDaysStr(mon, i));
   const years = [...new Set(dates.map((d) => d.slice(0, 4)))], hol = {};
@@ -594,11 +607,18 @@ async function syncHolidayCompForWeek(db, store, weekStr, by, dryRun, opts) {
   const recs = wk.data().records || [];
   const empSnap = await db.collection("stores").doc(store).collection("employees").get();
   const emps = {}; empSnap.forEach((d) => { emps[d.id] = d.data(); });
+  // 判斷身分要用的：帳號上未生效的職稱異動、當月薪資紀錄。讀不到就丟錯（不可當成沒有 → 會多發），發布後改班時會補做
+  const accs = {}, recsOf = {};
+  (await db.collection("users").where("store", "==", store).get()).forEach((d) => { const u = d.data(); if (u.empName) accs[u.empName] = u; });
+  for (const m of [...new Set(holDays.map((h) => h.d.slice(0, 7)))]) {
+    const s = await db.collection("stores").doc(store).collection("salary").doc(m).get();
+    recsOf[m] = {}; ((s.exists && s.data().records) || []).forEach((r) => { if (r && r.empName) recsOf[m][r.empName] = r; });
+  }
   const out = { granted: [], revoked: [] }, now = new Date().toISOString();
   for (const name of Object.keys(emps)) {
     const e = emps[name];
-    if (e.payAsPartTime || String(e.role || "").includes("工讀")) continue; // 工讀不發補休（同前端 isPartTimeEmp）；加盟主照發（使用者 2026-10-15 確認）
     for (const h of holDays) {
+      if (holIsPartTime(h.d, e, accs[name], recsOf[h.d.slice(0, 7)][name])) continue; // 工讀不發補休；加盟主照發（使用者 2026-10-15 確認）
       const r = recs.find((x) => x && x.name === name && x.day === h.day);
       const isWorking = working.has(`${name}|${h.day}`);
       const ym = h.d.slice(0, 7), yr = h.d.slice(0, 4);

@@ -58,6 +58,7 @@ async function holidayComp() {
   // 跨店支援要看所有門市（同後端 getAllStores，讀系統設定；Codex 12/6）
   const allStores = ((((await getDoc('settings/globalConfig')) || {}).data || {}).stores || STORES).filter(x => x && x !== '人力支援');
   const miss = [];
+  const salOf = {}; // 當月薪資身分（同後端 holIsPartTime ③）
   for (const s of synced) {
     const { store, weekStr } = s.data;
     const [y, w] = weekStr.split('-W').map(Number);
@@ -79,12 +80,22 @@ async function holidayComp() {
       const d = e.data, name = e.id;
       if (d.payAsPartTime || String(d.role || '').includes('工讀')) continue;
       for (const h of holDays) {
+        const sk = store + '|' + h.d.slice(0, 7);
+        if (!salOf[sk]) salOf[sk] = (((await getDoc(`stores/${store}/salary/${h.d.slice(0, 7)}`)) || {}).data || {}).records || [];
+        const sr = salOf[sk].find(x => x.empName === name);
+        if ((d.partTimeFrom && d.partTimeFrom <= h.d) || (sr && h.d >= '2026-12' && (sr.payAsPartTime || sr.role === '工讀'))) continue;
         const want = working.has(name + '|' + h.day) ? 1 : 0, have = net[name + '|' + h.d] || 0;
         if (have !== want && !(want === 1 && have > 1)) miss.push(`${store} ${h.d} ${tag(name)} 班表${want ? '有上班' : '沒上班'}、補休 ${have} 天`);
       }
     }
   }
   Object.keys(late).filter(k => net[k] > 0).forEach(k => miss.push(`${k.split('|')[1]} ${tag(k.split('|')[0])} 過了 90 天才發放`));
+  // 領工讀薪水（有國定假日加給）又有補休＝給兩次。2026-12 起查（10 月那筆使用者決定不追回）
+  for (const st of STORES) for (const m of await list(`stores/${st}/salary`)) {
+    if (m.id < '2026-12') continue;
+    const hol = Object.keys(await holOf(m.id.slice(0, 4))).filter(d => d.startsWith(m.id));
+    (m.data.records || []).filter(r => (r.payAsPartTime || r.role === '工讀') && +r.holidayHours > 0).forEach(r => hol.forEach(d => { if (net[r.empName + '|' + d] > 0) miss.push(`${st} ${d} ${tag(r.empName)} 加給與補休重複`); }));
+  }
   miss.length ? bad('國定假日補休', '班表和補休對不上：' + miss.join('、')) : ok('國定假日補休', synced.length + ' 週與班表一致');
 }
 

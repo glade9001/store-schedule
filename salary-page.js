@@ -3956,6 +3956,18 @@ async function saveDraft() {
   hideLoading();
 }
 
+// 國定假日「加給」和「補休」只能擇一：領工讀薪水（有國定假日加給）的人，同一天不該又有補休（2026-12-27）
+async function holidayDoubleList() {
+  const days = Object.keys(TW_HOLIDAYS).filter(d => d.startsWith(currentMonth)), out = [];
+  await Promise.all((salaryData.records || []).map(async r => {
+    const emp = empList.find(e => e.name === r.empName);
+    if(!emp || effSalaryRole(emp, r) !== ROLE_PART || !(parseFloat(r.holidayHours) > 0)) return;
+    const s = await window.db.collection('employees').doc(r.empName).collection('leaveLog').doc(currentMonth).get();
+    const logs = s.exists ? (s.data().records || []) : [];
+    days.forEach(d => { if(lvHolidayCompNet(logs, d) > 0) out.push(`${getDisplayName(r.empName)}：${+d.slice(5,7)}/${+d.slice(8)} ${TW_HOLIDAYS[d]}`); });
+  }));
+  return out;
+}
 async function submitSalary() {
   // ✅ 送審前：檢查「本月該辦特補休結清的人」是否都辦完（2026-08-29 加）
   // Why 要擋在送審：結清只有「目標薪資月」這一次機會——離職／轉工讀生效後，
@@ -4020,6 +4032,12 @@ async function submitSalary() {
     if(!proceed) return;
   }
 
+  let dbl;
+  try { dbl = await holidayDoubleList(); } catch(e) { alert('❌ 讀不到補休紀錄，請重新整理後再送審。'); return; }
+  if(dbl.length) {
+    alert(`❌ 國定假日重複給了，不能送審：\n\n${dbl.map(x => '• ' + x).join('\n')}\n\n這個月領工讀薪水，已經有國定假日加給，不能再有補休。\n請到特補休頁撤銷那天的補休。`);
+    return;
+  }
   if(!insTableReady('送審') || !confirmWageLow('送審')) return;
   if(!confirm(`確定送出 ${getMonthLabel(currentMonth)} 薪資？\n\n送出後若發現錯誤，可點「↩️ 收回修改」自行收回重填，\n無需等待加盟主退回。`)) return;
   collectRecords();

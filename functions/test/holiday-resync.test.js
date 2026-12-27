@@ -74,6 +74,20 @@ const rec = (name, shift, extra) => ({ week: W, day: "週五", name, shift, loca
   await sleep(4000);
   assert.ok(!(await db.doc("employees/A/leaveLog/2026-10").get()).exists, "舊週改班不該自動補發");
   console.log("✓ 10/15 前的舊週不會被自動補發（照使用者決定）");
+  // 工讀／正職交界：補休與加給擇一（2026-12-27）
+  const X = "2026-W53", N = "2027-01-01"; // 週五
+  await db.doc("settings/holidays/years/2027").set({ dates: { [N]: "元旦" } });
+  const E = { P1: { role: "正職" }, P2: { role: "工讀" }, P3: { role: "正職" }, P4: { role: "正職", partTimeFrom: "2027-01-01" }, P5: { role: "工讀" }, P6: { role: "正職" }, P7: { role: "正職" } };
+  for (const n in E) await db.doc(`stores/聯鑫/employees/${n}`).set({ status: "在職", ...E[n] });
+  await db.doc("users/u2").set({ store: "聯鑫", empName: "P2", role: "工讀", pendingRole: "正職", roleChangeDate: "2027-01-01" });
+  await db.doc("users/u3").set({ store: "聯鑫", empName: "P3", role: "正職", pendingRole: "工讀", roleChangeDate: "2027-01-01" });
+  await db.doc("users/u7").set({ store: "聯鑫", empName: "P7", role: "正職", pendingRole: "工讀", roleChangeDate: "2027-02-01" });
+  await db.doc("stores/聯鑫/salary/2027-01").set({ status: "draft", records: [{ empName: "P5", role: "正職" }, { empName: "P6", role: "工讀" }] });
+  await db.doc(`stores/聯鑫/weeks/${X}`).set({ published: true, records: Object.keys(E).map((name) => ({ week: X, day: "週五", name, shift: "7-15", location: "本店" })) });
+  const nx = async () => { const o = {}; for (const n in E) { const s = await db.doc(`employees/${n}/leaveLog/2027-01`).get(); o[n] = ((s.exists && s.data().records) || []).filter((r) => r.date === N).length; } return o; };
+  const want = { P1: 1, P2: 1, P3: 0, P4: 0, P5: 1, P6: 0, P7: 1 };
+  await waitFor(nx, want, "交界判斷"); await sleep(1500); assert.deepStrictEqual(await nx(), want);
+  console.log("✓ 1/1 才轉正職→發、1/1 轉工讀→不發、2/1 才轉→照發、當月薪資領工讀→不發");
   console.log("✅ 國定假日補休自動對齊全部通過");
   process.exit(0);
 })().catch((e) => { console.error("❌", e.message); process.exit(1); });
