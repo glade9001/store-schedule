@@ -83,7 +83,7 @@ async function holidayComp() {
         const sk = store + '|' + h.d.slice(0, 7);
         if (!salOf[sk]) salOf[sk] = (((await getDoc(`stores/${store}/salary/${h.d.slice(0, 7)}`)) || {}).data || {}).records || [];
         const sr = salOf[sk].find(x => x.empName === name);
-        if ((d.partTimeFrom && d.partTimeFrom <= h.d) || (sr && h.d >= '2026-12' && (sr.payAsPartTime || sr.role === '工讀'))) continue;
+        if ((d.partTimeFrom && d.partTimeFrom <= h.d && d.partTimeFrom > new Date().toISOString().slice(0, 10)) || (sr && h.d >= '2026-12' && (sr.payAsPartTime || sr.role === '工讀'))) continue;
         const want = working.has(name + '|' + h.day) ? 1 : 0, have = net[name + '|' + h.d] || 0;
         if (have !== want && !(want === 1 && have > 1)) miss.push(`${store} ${h.d} ${tag(name)} 班表${want ? '有上班' : '沒上班'}、補休 ${have} 天`);
       }

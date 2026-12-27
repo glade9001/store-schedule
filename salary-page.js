@@ -3958,13 +3958,13 @@ async function saveDraft() {
 
 // 國定假日「加給」和「補休」只能擇一：領工讀薪水（有國定假日加給）的人，同一天不該又有補休（2026-12-27）
 async function holidayDoubleList() {
-  const days = Object.keys(TW_HOLIDAYS).filter(d => d.startsWith(currentMonth)), out = [];
+  const out = [];
   await Promise.all((salaryData.records || []).map(async r => {
     const emp = empList.find(e => e.name === r.empName);
     if(!emp || effSalaryRole(emp, r) !== ROLE_PART || !(parseFloat(r.holidayHours) > 0)) return;
     const s = await window.db.collection('employees').doc(r.empName).collection('leaveLog').doc(currentMonth).get();
     const logs = s.exists ? (s.data().records || []) : [];
-    days.forEach(d => { if(lvHolidayCompNet(logs, d) > 0) out.push(`${getDisplayName(r.empName)}：${+d.slice(5,7)}/${+d.slice(8)} ${TW_HOLIDAYS[d]}`); });
+    detectHolidayWork(r.empName, currentMonth).map(h => h.date).forEach(d => { if(lvHolidayCompNet(logs, d) > 0) out.push(`${getDisplayName(r.empName)}：${+d.slice(5,7)}/${+d.slice(8)} ${TW_HOLIDAYS[d]}`); });
   }));
   return out;
 }

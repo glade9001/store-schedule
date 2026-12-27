@@ -574,11 +574,13 @@ function weekMonStrOf(wStr) {
  * 只看目前職稱會錯：某人 10 月領工讀薪水（國定假日加給已發）、11 月轉正職，10/25 又多發了一天補休（2026-12-27 查到）。
  * 順序：① 已設定、那天之前生效的職稱異動（班表提前一週發布，1/1 生效的在 12/25 還沒套用）② 轉工讀生效日 ③ 當月薪資紀錄的身分 ④ 目前主檔
  */
+const twDateStr = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
 function holIsPartTime(date, e, acc, rec) {
   const pt = (role, flag) => !!flag || String(role || "").includes("工讀");
   const eff = acc && (acc.pendingStore ? acc.transferDate : acc.roleChangeDate);
   if (acc && acc.pendingRole && eff && eff <= date) return pt(acc.pendingRole, e.payAsPartTime);
-  if (e.partTimeFrom && e.partTimeFrom <= date) return true;
+  // 回任正職後 partTimeFrom 可能還留著 → 要目前真的是工讀，或轉換日還沒到，才採用（Codex 12/27）
+  if (e.partTimeFrom && e.partTimeFrom <= date && (pt(e.role, e.payAsPartTime) || e.partTimeFrom > twDateStr())) return true;
   if (rec && rec.role) return pt(rec.role, rec.payAsPartTime);
   return pt(e.role, e.payAsPartTime);
 }
