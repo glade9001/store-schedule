@@ -43,6 +43,7 @@ async function pushLogs(db, today, vapid, hour) {
   const idx = await loadPushIndex(db);
   let owners = null; const told = new Set();
   for (const d of snap.docs) await each(d, async () => {
+    // 稱呼一律用暱稱（empName），不用全名（2026-12-28 使用者決定）
     // 先佔住再送：寧可漏一則也不要重複推
     const claim = await db.runTransaction(async (t) => {
       const x = (await t.get(d.ref)).data();
@@ -54,11 +55,11 @@ async function pushLogs(db, today, vapid, hour) {
     if (!claim) return;
     const x = claim.x;
     if (!claim.first) {
-      await sendPushToUids(db, [x.uid], { title: `🎁 ${x.displayName}，禮物還沒拆喔`, body: "今天結束前記得打開", url: "home.html", tag: `birthday-${today}` }, vapid, GIFT_PUSH);
+      await sendPushToUids(db, [x.uid], { title: `🎁 ${x.empName}，禮物還沒拆喔`, body: "今天結束前記得打開", url: "home.html", tag: `birthday-${today}` }, vapid, GIFT_PUSH);
       return;
     }
     if (!x.openedAt) {
-      const r = await sendPushToUids(db, [x.uid], { title: `🎂 ${x.displayName}，生日快樂！`, body: "有一份禮物等你拆開", url: "home.html", tag: `birthday-${today}` },
+      const r = await sendPushToUids(db, [x.uid], { title: `🎂 ${x.empName}，生日快樂！`, body: "有一份禮物等你拆開", url: "home.html", tag: `birthday-${today}` },
         vapid, { ...GIFT_PUSH, TTL: 12 * 3600 }); // 今天沒上班、手機晚點才連線也收得到
       await d.ref.update({ pushSent: r.sent, pushFailed: r.failed });
     }
@@ -69,7 +70,7 @@ async function pushLogs(db, today, vapid, hour) {
     const es = await db.collection("stores").doc(x.store).collection("employees").where("role", "==", "店長").get();
     const leads = es.docs.filter((e) => !["離職", "調走"].includes(e.data().status)).map((e) => pushUidOf(idx, e.id, x.store));
     const to = [...new Set([...leads, ...owners])].filter((uid) => uid && uid !== x.uid && idx.uids.has(uid));
-    if (to.length) await sendPushToUids(db, to, { title: `🎂 今天是${x.displayName}的生日`, body: `${x.store}，記得說聲生日快樂`, url: "home.html", tag: `birthday-staff-${d.id}` },
+    if (to.length) await sendPushToUids(db, to, { title: `🎂 今天是${x.empName}的生日`, body: `${x.store}，記得說聲生日快樂`, url: "home.html", tag: `birthday-staff-${d.id}` },
       vapid, { TTL: 12 * 3600 });
   });
 }

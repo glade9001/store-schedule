@@ -56,7 +56,7 @@ function bdBanner(log, unopenedRef) {
     el.innerHTML = '<span aria-hidden="true">🎂</span><span><b></b><small>今天你最大</small></span>';
     card.parentNode.insertBefore(el, card);
   }
-  el.querySelector('b').textContent = (log.displayName || log.empName || '') + '，生日快樂！';
+  el.querySelector('b').textContent = (log.empName || log.displayName || '') + '，生日快樂！';
   el.onclick = function () { if (!document.getElementById('bdScene')) bdShow(unopenedRef || null, log); };
 }
 
@@ -197,7 +197,7 @@ function bdShow(ref, log) {
 <g id="bdBox"><path d="M80 490h200v150H80z" fill="#ffd65c"/><path d="M224 490h56v150h-56z" fill="#f0b93a"/><path d="M162 490h36v150h-36z" fill="#fff"/>
 <g id="bdLid"><path d="M66 448h228v46H66z" fill="#ffe28a"/><path d="M224 448h70v46h-70z" fill="#f5c64e"/><path d="M162 448h36v46h-36z" fill="#fff"/><path d="M180 448q-78-8-70-48 24-34 70 48zM180 448q78-8 70-48-24-34-70 48z" fill="#fff"/><path d="M180 448q-50-10-48-32 14-14 48 32zM180 448q50-10 48-32-14-14-48 32z" fill="#ffd3da"/><circle cx="180" cy="446" r="12" fill="#ffeef0"/></g></g></svg>
 <button type="button">拆開</button>`;
-  el.querySelector('#bdName').textContent = (log && (log.displayName || log.empName)) || '';
+  el.querySelector('#bdName').textContent = (log && (log.empName || log.displayName)) || '';
   var btn = el.querySelector('button'), stopSound = null;
   btn.onclick = function () {
     if (el.classList.contains('on')) { if (stopSound) stopSound(); el.remove(); bdBanner(log, null); return; }
@@ -215,7 +215,7 @@ function bdShow(ref, log) {
 /** 角色預覽：看壽星當天的畫面，關掉後首頁也會有橫幅（重新整理就消失；不寫任何資料） */
 function previewBirthday() {
   closeModal('rolePreviewModal');
-  bdShow(null, { displayName: currentUser.displayName || currentUser.empName || '' });
+  bdShow(null, { empName: currentUser.empName || currentUser.displayName || '' });
 }
 
 /** 店長看本店、加盟主／admin 看全部：今天生日的人；有沒有打開只有 admin 看得到（不列自己，免得破梗） */
@@ -230,7 +230,7 @@ async function bdStaffPill() {
       var x = d.data();
       if (x.uid === me) return;
       var k = x.store + '|' + x.empName;   // 同一人可能有兩份登入資料 → 合併，任一份打開就算
-      by[k] = { t: (x.displayName || x.empName) + '（' + x.store + '）', o: !!x.openedAt || !!(by[k] && by[k].o) };
+      by[k] = { t: (x.empName || x.displayName) + '（' + x.store + '）', o: !!x.openedAt || !!(by[k] && by[k].o) };
     });
     var list = Object.values(by), showOpen = currentUser.permission === 'admin';   // 有沒有打開只給系統管理員看（2026-12-28 使用者決定）
     pill.style.display = list.length ? 'flex' : 'none';
