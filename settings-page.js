@@ -778,9 +778,6 @@ function renderInsuranceTable() {
   document.getElementById('insuranceModalSub').textContent =
     `${d.year || ''}年度（${d.effectiveDate || ''}起）　勞保${(d.laborRate||0)/10}%　健保${(d.healthRate||0)/100}%　勞退${(d.pensionRate||0)/10}%`;
 
-  document.getElementById('insuranceMenuTitle').textContent =
-    `${d.year || ''}年度投保級距金額表`;
-
   const grades = d.grades || [];
   const LABOR_MAX   = d.laborMaxSalary   || 45800;
   const PENSION_MAX = d.pensionMaxSalary || 150000;
