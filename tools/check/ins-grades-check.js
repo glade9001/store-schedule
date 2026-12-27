@@ -53,6 +53,12 @@ const clone = x => JSON.parse(JSON.stringify(x));
   t(`真實薪資 ${n} 筆換年度：級距對到同一級（沒有就上一級）、保費換新、當年度紀錄不動`, n > 20 && !err.length, `${n} 筆，${err.length} 個問題：${[...new Set(err)].slice(0, 5).join('、')}`);
   const man = { insuranceGrade: 24, insManual: true, laborInsurance: 1, healthInsurance: 2 }; I.convert(man, nt);
   t('手動修正過的草稿：金額不動、只換列號', man.laborInsurance === 1 && nt.grades[man.insuranceGrade].insuredSalary === fts[1]);
+  // 系統裡之後年度的正式表：每列都要跟公式一致（防手動改錯）
+  for (let y = base.year + 1; y <= new Date().getFullYear() + 1; y++) {
+    const d = await getDoc('settings/insuranceGrades_' + y).catch(() => null); if (!d) continue;
+    const b = d.data.grades.filter(g => { const r = I.calcRow(g, d.data); return F.some(k => r[k] !== g[k]); });
+    t(`系統裡的 ${y} 年表 ${d.data.grades.length} 列跟費率一致`, d.data.year === y && !b.length, `${b.length} 列不同`);
+  }
   // 最低工資提醒
   const W = c.MinWage;
   t('最低工資：2026-12 看 196／29,500，2027-01 起看 205／30,900', W.of('2026-12').hour === 196 && W.of('2027-01').hour === 205 && W.of('2027-01').month === 30900);
