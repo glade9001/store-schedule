@@ -460,6 +460,14 @@ function asGenerateDraft(inp) {
   var awayBy = {};
   (inp.away || []).forEach(function (a) { if (asIsWorkShift(a.shift)) awayBy[a.name + '|' + a.di] = a; });
 
+  // 其他週的跨店支援 [{week, name, day, shift, actualHours}]：那天本店格的「排休」只是佔位，換成支援班再算
+  var pastAwayBy = {};
+  (inp.pastAway || []).forEach(function (a) { if (asIsWorkShift(a.shift)) (pastAwayBy[a.week] = pastAwayBy[a.week] || {})[a.name + '|' + a.day] = a; });
+  var personRecs = function (w) {
+    var aw = pastAwayBy[w]; if (!aw) return weeks[w] || [];
+    return Object.keys(aw).map(function (k) { return aw[k]; }).concat((weeks[w] || []).filter(function (r) { return !aw[r.name + '|' + r.day] || asIsWorkShift(r.shift); }));
+  };
+
   // ── 劃休 ──
   var leaveBy = {}; // name|date → {full, parts:[早/晚/夜], comp}（時段可複選、含夜班，2026-12-07；判斷見 shift-utils.js leaveParts*）
   (inp.leaves || []).forEach(function (l) {
@@ -475,7 +483,7 @@ function asGenerateDraft(inp) {
   // ── 上週尾巴（連續上班天數、11 小時間隔、延到週一早上的大夜）──
   var prevRecs = weeks[prevWeek] || [];
   var prevByName = {}; // name → [{di, shift}] 上週
-  prevRecs.forEach(function (r) {
+  personRecs(prevWeek).forEach(function (r) {
     var di = days.indexOf(r.day);
     if (di < 0 || !asIsHomeRecord(r)) return;
     (prevByName[r.name] = prevByName[r.name] || []).push({ di: di, shift: String(r.shift || '').trim() });
@@ -491,7 +499,7 @@ function asGenerateDraft(inp) {
   var ms = function (n, m) { var k = n + '|' + m; return monthStat[k] = monthStat[k] || { hours: 0, offs: 0, weOffs: 0, wdOffs: 0 }; };
   Object.keys(weeks).forEach(function (w) {
     if (w === week) return;
-    (weeks[w] || []).forEach(function (r) {
+    personRecs(w).forEach(function (r) {
       var dt = asRecordDate(w, r.day);
       if (!dt || dt >= mon || monthsOfWeek.indexOf(dt.slice(0, 7)) < 0 || !asIsHomeRecord(r)) return;
       var o = ms(r.name, dt.slice(0, 7)), sh = String(r.shift || '').trim();

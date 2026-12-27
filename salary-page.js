@@ -3588,7 +3588,7 @@ function restMarks(empName) {
     if(x.star) week[end] = '少 1 天休息日';
     if(x.noRest) week[end] = '沒有例假';
   });
-  return { mark, week };
+  return { mark, week, st, from: rg.from, to: rg.to };
 }
 function renderCalendar(empName, role) {
   const { empRecs, daysInMonth, firstWeekday } = buildCalendarData(empName, role);
@@ -3606,9 +3606,18 @@ function renderCalendar(empName, role) {
   let offHourly = 0;     // 時薪另計天數（視為休假）
   
   const heads = dayLabels.map(d => `<div class="cal-head">${d}</div>`).join('');
-  const empties = Array(startOffset).fill('<div class="cal-cell"></div>').join('');
-  
   const restInfo = !isPartTime && currentMonth >= SalaryCalc.REST_V2_FROM ? restMarks(empName) : null;
+  // 跨月的那幾天用淺灰色補滿整週，方便判斷例休；不計入下面的統計（使用者 2026-12-27）
+  const outCells = (from, to) => {
+    let h = '';
+    for(let ds = from; ds <= to; ds = shiftDateAdd(ds, 1)) {
+      const s = restInfo.st[ds], v = restInfo.mark[ds] || { work: '✓', annual: '特休', comp: '補休', hourly: '時薪' }[s] || '';
+      h += `<div class="cal-cell cal-out"><div class="cal-cell-date">${+ds.slice(5, 7)}/${+ds.slice(8, 10)}</div><div class="cal-cell-val" style="font-size:${restInfo.mark[ds] ? 14 : 11}px;">${v}</div></div>`;
+    }
+    return h;
+  };
+  const empties = restInfo ? outCells(restInfo.from, shiftDateAdd(`${currentMonth}-01`, -1)) : Array(startOffset).fill('<div class="cal-cell"></div>').join('');
+  const tails = restInfo ? outCells(shiftDateAdd(`${currentMonth}-${String(daysInMonth).padStart(2, '0')}`, 1), restInfo.to) : '';
   const cntMark = { 例: 0, 休: 0, 國: 0 };
   // 哪一週少休什麼：放在統計下方，灰色小字（使用者 2026-12-27）
   const md = d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
@@ -3721,7 +3730,7 @@ function renderCalendar(empName, role) {
   return `<div class="cal-wrap">
     <div class="cal-title">📅 ${currentMonth.replace('-','年')}月 出勤月曆</div>
     <div class="cal-grid">
-      ${heads}${empties}${cells}
+      ${heads}${empties}${cells}${tails}
     </div>
     <div class="cal-summary">${summaryHtml}</div>
     ${weekNotes.length ? `<div style="font-size:11px;color:var(--text-muted);line-height:1.7;margin-top:6px;">${weekNotes.join('<br>')}</div>` : ''}

@@ -137,6 +137,10 @@ async function asdGenerate(mode) {
     }).map(function (r) {
       return { name: String(r.supportEmp).slice(store.length + 1), di: DAYS.indexOf(r.day), shift: r.shift, store: r._store };
     }).filter(function (a) { return a.di >= 0; });
+    // 其他週的支援：本店那格是「排休」佔位，其實在別店上班 → 算已休天數、連續上班、間隔時要換成支援班
+    var pastAway = (appData.allStoresRecords || []).filter(function (r) {
+      return r._store !== store && r.week !== week && r.approvalStatus === 'approved' && String(r.supportEmp || '').startsWith(store + '-');
+    }).map(function (r) { return { week: r.week, name: String(r.supportEmp).slice(store.length + 1), day: r.day, shift: r.shift, actualHours: r.actualHours }; });
     var hist = {};
     Object.keys(weeks).forEach(function (w) { if (w < week) hist[w] = weeks[w]; });
     var catalog = asBuildCatalog(appConfig.shifts || [], hist, 3);
@@ -149,7 +153,7 @@ async function asdGenerate(mode) {
     if (mode === 'redraft') curRecs.forEach(function (r) {
       if (r.draft && !String(r.name).startsWith('🆘') && asIsHomeRecord(r)) { var di = asDayNames().indexOf(r.day); if (di >= 0) keep[r.name + '|' + di] = String(r.shift || '').trim(); }
     });
-    var res = asGenerateDraft({ weekStr: week, cfg: cfg, emps: emps, weeks: weeks, leaves: leaves, away: away, catalog: catalog,
+    var res = asGenerateDraft({ weekStr: week, cfg: cfg, emps: emps, weeks: weeks, leaves: leaves, away: away, pastAway: pastAway, catalog: catalog,
       holidays: (typeof TW_HOLIDAYS_SCHED !== 'undefined' ? TW_HOLIDAYS_SCHED : typeof builtinHolidayMap === 'function' ? builtinHolidayMap() : {}) /* 排班頁已同步系統設定 */, opt: { keep: keep } });
     var learn = [];
     try {

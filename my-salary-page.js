@@ -718,9 +718,11 @@ function buildCalendarData(empName, role) {
   const dayNames = ['週一','週二','週三','週四','週五','週六','週日'];
   
   const empRecs = {};
+  // 去別店支援的日子，本店那格是「排休」佔位 → 有上班的那筆優先（同薪資頁）
+  const isWorkRec = r => r.shift && !['排休','指休','特休','補休'].includes(r.shift) && !r.isHourly;
   Object.entries(scheduleData).forEach(([ws, recs]) => {
     recs.forEach(r => {
-      if(r.name !== empName) return;
+      if(!recBelongsTo(r, empName)) return;
       const wDates = getWeekDatesFromStr(ws);
       const dIdx = dayNames.indexOf(r.day);
       if(dIdx < 0) return;
@@ -728,7 +730,7 @@ function buildCalendarData(empName, role) {
       if(!dateStr) return;
       const [dm, dd] = dateStr.split('/').map(Number);
       if(dm !== m) return;
-      empRecs[dd] = r;
+      if(!empRecs[dd] || (isWorkRec(r) && !isWorkRec(empRecs[dd]))) empRecs[dd] = r;
     });
   });
   return { empRecs, daysInMonth, firstWeekday: new Date(y, m-1, 1).getDay() };

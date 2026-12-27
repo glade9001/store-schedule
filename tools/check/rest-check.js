@@ -45,4 +45,13 @@ t('連上第 6 天 → 提醒隔天要休', (r => !has(r) && /隔天要排休/.t
 t('補中間空格讓前後接起來 → 也抓得到', (x => x && x.measured === 7)(has(run(R('2026-W51', [w, w, w, '', w, w, w]), [], '2026-W51', '週四', w))));
 t('去別店支援也算上班', !!has(run(R('2026-W51', [w, w, w, w, w]), [{ _store: '聯鑫', week: '2026-W51', day: '週六', name: '🆘待補1', shift: w, supportEmp: '美德-甲', approvalStatus: 'approved' }], '2026-W51', '週日', w)));
 t('中間有休 → 不擋', !has(run(R('2026-W51', [w, w, w, '排休', w, w]), [], '2026-W51', '週日', w)));
+// 跨月補滿整週；支援日不當成休
+setH('2026-12', merge(week('2026-W49', '甲', ['排休', w, w, w, w, w, '排休']), week('2026-W53', '甲', [w, w, '排休', w, '排休', w, '排休'])));
+{ const h = c.renderCalendar('甲', '正職'), outs = [...h.matchAll(/cal-out"><div class="cal-cell-date">([^<]+)<\/div><div[^>]*>([^<]*)</g)].map(x => x[1] + x[2]).join(' ');
+  t('跨月那幾天補滿整週', outs === '11/30休 1/1國 1/2✓ 1/3例', outs); t('跨月的休不計入統計', /例 1・休 1 天/.test(h), (h.match(/😴[^<]*/) || [''])[0]); }
+{ const a = loadFront(['holidays.js', 'leave-rules.js', 'shift-utils.js', 'auto-schedule-core.js']), wk = ws => D.map(day => ({ week: ws, name: '甲', day, shift: '排休', actualHours: 0 }));
+  const inp = p => ({ weekStr: '2026-W51', cfg: { staff: { 甲: { auto: true, term: ['7-15'], termDays: {} } }, demand: Object.fromEntries(D.map(d => [d, [{ from: 7, to: 15, need: 1, min: 1 }]])) }, emps: [{ name: '甲', role: '正職', base: 30000 }], weeks: { '2026-W50': wk('2026-W50') }, leaves: [], away: [], pastAway: p, catalog: ['7-15'], holidays: {}, opt: {} });
+  const off = p => { const e = a.asGenerateDraft(inp(p)).perEmp.甲; return e.offTargetRaw != null ? e.offTargetRaw : e.offTarget; };
+  const n0 = off([]), n1 = off(D.slice(0, 5).map(day => ({ week: '2026-W50', name: '甲', day, shift: '23-07', actualHours: 8 })));
+  t('自動排班：上週去別店支援 5 天 → 本週應休變多', n1 > n0, n0 + '→' + n1); }
 done();

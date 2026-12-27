@@ -109,6 +109,8 @@ html,body{height:100%;overflow:hidden;background:var(--bg);font-family:"Noto San
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;}
 .cal-head{text-align:center;font-size:10px;font-weight:700;color:var(--text-muted);padding:4px 0;}
 .cal-cell{border-radius:6px;padding:4px 2px;text-align:center;min-height:48px;font-size:10px;background:#f8fafc;}
+.cal-cell.cal-out{background:#fafafa;}
+.cal-cell.cal-out .cal-cell-date,.cal-cell.cal-out .cal-cell-val{color:#b6bdc8;}
 .cal-cell.work{background:#e8f0fe;}
 .cal-cell.off-day{background:#f1f3f4;}
 .cal-cell.leave{background:#fce8e6;}
