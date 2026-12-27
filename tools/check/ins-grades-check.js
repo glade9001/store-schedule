@@ -1,0 +1,62 @@
+// 投保級距表依薪資月份套用（ins-grades.js）：用正式的 2026 表＋三店最近一個月的薪資紀錄，模擬放進「假的 2027 表」。唯讀、不印姓名。
+const { loadFront, getDoc, ok, bad, done } = require('./lib');
+const t = (name, cond, d) => cond ? ok(name) : bad(name, d);
+const clone = x => JSON.parse(JSON.stringify(x));
+(async () => {
+  const base = (await getDoc('settings/insuranceGrades')).data;
+  const F = ['laborEmp', 'laborEr', 'healthEmp', 'healthEr', 'pension'];
+  // 假 2027 表：費率調高、拿掉最低月薪級距（模擬基本工資調漲）、最前面多一列部分工時（所有列號都位移）
+  const nt = Object.assign(clone(base), { year: base.year + 1, effectiveDate: `${base.year + 1}-01-01`, laborRate: base.laborRate + 5 });
+  const fts = base.grades.filter(g => g.type === 'fullTime').map(g => g.insuredSalary).sort((a, b) => a - b);
+  nt.grades = [Object.assign({}, base.grades[0], { wageMax: 1000, insuredSalary: 1000 })].concat(nt.grades.filter(g => !(g.type === 'fullTime' && g.insuredSalary === fts[0])));
+  const Y = nt.year, jan = `${Y}-01`, dec = `${base.year}-12`;
+  nt.grades = nt.grades.map(g => Object.assign({}, g, { pension: g.pension + 1 }));
+  const mk = async (docs, ym) => {
+    const c = loadFront(['holidays.js', 'leave-rules.js', 'shift-utils.js', 'salary-calc.js', 'leave-settle.js', 'ins-grades.js', 'min-wage.js', 'salary-page.js']);
+    await c.InsGrades.load({ collection: () => ({ doc: id => ({ get: async () => { if (docs[id] === 'ERR') throw new Error('x'); return { exists: !!docs[id], data: () => docs[id] }; } }) }) }, ym);
+    return c;
+  };
+  const two = { insuranceGrades: base, ['insuranceGrades_' + Y]: nt };
+  const c = await mk(two, jan), I = c.InsGrades;
+  const miss = base.grades.filter(g => { const r = I.calcRow(g, base); return F.some(k => r[k] !== g[k]) || r.type !== g.type || r.wageMax !== g.wageMax; });
+  t(`「重新計算」算出來跟官方 ${base.year} 表 ${base.grades.length} 列一樣`, !miss.length, `${miss.length} 列不同`);
+  t('12 月用舊表、1 月用新表', I.forMonth(dec).year === base.year && I.forMonth(jan).year === Y);
+  t('還沒放新表 → 1 月沿用舊表', (await mk({ insuranceGrades: base }, jan)).InsGrades.forMonth(jan).year === base.year);
+  t('新表讀取失敗 → 不默默用舊表', (await mk(Object.assign({}, two, { ['insuranceGrades_' + Y]: 'ERR' }), jan)).InsGrades.forMonth(jan) === null);
+  const late = await mk(Object.assign({}, two, { ['insuranceGrades_' + Y]: Object.assign(clone(nt), { effectiveDate: `${Y}-05-01` }) }), `${Y}-05`);
+  t('年中才生效的表，生效前的月份用舊表', late.InsGrades.forMonth(`${Y}-04`).year === base.year && late.InsGrades.forMonth(`${Y}-05`).year === Y);
+  t('存檔位置：舊年度原位、新年度另存', I.docId(base.year) === 'insuranceGrades' && I.docId(Y) === 'insuranceGrades_' + Y);
+
+  let n = 0; const err = [];
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  for (const st of ['美德', '聯鑫', '錦花']) for (const m of ['2026-11', '2026-12']) {
+    const doc = await getDoc(`stores/${st}/salary/${m}`); if (!doc) continue;
+    for (const rec of doc.data.records || []) {
+      const old = clone(rec), g0 = old.insuranceGrade >= 0 && old.insuranceGrade != null ? base.grades[old.insuranceGrade] : null;
+      const r0 = clone(rec); if (I.convert(r0, I.forMonth(m)) || !same(r0, old)) err.push('當年度的紀錄被動到');
+      const r = clone(rec); r.insManual = false; I.convert(r, nt); n++;
+      if (!g0) { if (r.insuranceGrade != old.insuranceGrade || r.laborInsurance !== old.laborInsurance) err.push('未投保的人被動到'); continue; }
+      const g1 = nt.grades[r.insuranceGrade];
+      const want = g0.type === 'fullTime' && g0.insuredSalary === fts[0] ? fts[1] : g0.insuredSalary;
+      if (!g1 || g1.type !== g0.type || g1.insuredSalary !== want) err.push(`級距 ${g0.insuredSalary}→${g1 && g1.insuredSalary}`);
+      if (g1 && (r.laborInsurance !== g1.laborEmp || r.pensionEr !== g1.pension)) err.push('金額沒換成新表');
+      const h0 = (old.insFull || old).healthInsurance;
+      if (!h0 && (r.healthInsurance || r.healthEr)) err.push('沒投健保的人被加上健保');
+      const again = clone(r); if (I.convert(again, nt)) err.push('同一年換了兩次');
+      // 從 12 月帶出 1 月的預設紀錄（薪資頁實際流程）
+      c.__p = [old]; c.__e = { name: old.empName, role: old.role, payAsPartTime: old.payAsPartTime };
+      require('vm').runInContext(`prevSalaryData = __p; currentMonth = '${jan}'; insuranceGradesData = InsGrades.forMonth('${jan}'); scheduleData = {}; empList = [__e]; salaryData = {status:'draft',records:[]};`, c);
+      const b = c.buildDefaultRecord(c.__e);
+      if (b.insuranceGrade !== r.insuranceGrade || b.laborInsurance !== r.laborInsurance || b.healthInsurance !== r.healthInsurance || b.insYear !== Y) err.push('1 月預設紀錄沒換到新表');
+    }
+  }
+  t(`真實薪資 ${n} 筆換年度：級距對到同一級（沒有就上一級）、保費換新、當年度紀錄不動`, n > 20 && !err.length, `${n} 筆，${err.length} 個問題：${[...new Set(err)].slice(0, 5).join('、')}`);
+  const man = { insuranceGrade: 24, insManual: true, laborInsurance: 1, healthInsurance: 2 }; I.convert(man, nt);
+  t('手動修正過的草稿：金額不動、只換列號', man.laborInsurance === 1 && nt.grades[man.insuranceGrade].insuredSalary === fts[1]);
+  // 最低工資提醒
+  const W = c.MinWage;
+  t('最低工資：2026-12 看 196／29,500，2027-01 起看 205／30,900', W.of('2026-12').hour === 196 && W.of('2027-01').hour === 205 && W.of('2027-01').month === 30900);
+  t('剛好達標不提醒、低 1 元就提醒', !W.check({ wage: 205 }, '2027-01', true) && !W.check({ baseSalary: 30900 }, '2027-01', false) && !!W.check({ wage: 204 }, '2027-01', true) && !!W.check({ baseSalary: 30899 }, '2027-01', false));
+  t('部分工時月薪換算時薪', !W.check({ ptm: { monthly: 25200, agreedDays: 15 } }, '2027-01', true) && W.check({ ptm: { monthly: 24000, agreedDays: 15 } }, '2027-01', true).now === 200);
+  done();
+})().catch(e => { console.error(e); process.exit(1); });

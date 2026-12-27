@@ -1152,7 +1152,8 @@ function canSchedule() { return ['manager','owner','admin'].includes(currentUser
 let empList = []; // 員工資料
 let scheduleData = {}; // 排班記錄（當月）
 let prevSalaryData = {}; // 上月薪資（預設用）
-let insuranceGradesData = null; // 勞健保投保級距資料
+let insuranceGradesData = null; // 這個月份適用的投保級距表（依薪資月份取當年度，見 ins-grades.js）
+const insTableOf = rec => InsGrades.ofRec(rec) || insuranceGradesData;   // 這筆紀錄的列號屬於哪一份表
 let expandedCards = new Set();
 // 目前 Modal 開啟的 Tab index
 let currentModalTab = 0;
@@ -1512,7 +1513,7 @@ function ptmFromEmp(emp, prevPtm) {
 // 員工自願提高投保級距：公司多付的差額由員工負擔（勞保＋健保＋勞退），依「實際薪資應投保級距」計算
 function syncInsExtra(rec) {
   if(!rec.ptm) { rec.insExtraDeduct = 0; return; }
-  const grades = insuranceGradesData?.grades || [];
+  const grades = insTableOf(rec)?.grades || [];
   const chosen = rec.insuranceGrade >= 0 ? grades[rec.insuranceGrade] : null;
   const base = rec.ptm.baseGradeIdx != null && rec.ptm.baseGradeIdx >= 0 ? grades[rec.ptm.baseGradeIdx] : null;
   rec.insExtraDeduct = SalaryCalc.insExtraFor(chosen, base);
@@ -1635,7 +1636,7 @@ function renderInsuranceSection(empName, rec, idx) {
   // insuranceGrade: null=未設定, -1=未投保, 0..N=grades陣列索引
   const gradeIdx  = rec.insuranceGrade ?? null;
   const gradeSet  = gradeIdx !== null && gradeIdx !== undefined;
-  const gradeObj  = (gradeSet && gradeIdx >= 0) ? (insuranceGradesData?.grades||[])[gradeIdx] : null;
+  const gradeObj  = (gradeSet && gradeIdx >= 0) ? (insTableOf(rec)?.grades||[])[gradeIdx] : null;
   const laborVal  = rec.laborInsurance  || 0;
   const healthVal = rec.healthInsurance || 0;
   const depCount  = rec.dependentCount  || 0;
@@ -1649,7 +1650,7 @@ function renderInsuranceSection(empName, rec, idx) {
         : `$${gradeObj.insuredSalary.toLocaleString()}`)
     : '—';
 
-  const grades = insuranceGradesData?.grades || [];
+  const grades = insTableOf(rec)?.grades || [];
   const ptGrades = grades.map((g,i)=>({...g,i})).filter(g=>g.type==='partTime');
   const ftGrades = grades.map((g,i)=>({...g,i})).filter(g=>g.type==='fullTime');
 
@@ -1739,6 +1740,7 @@ function renderInsuranceSection(empName, rec, idx) {
 
   return `<div class="salary-section" style="background:#fef2f2;border-radius:10px;padding:12px;">
     <div class="salary-section-title" style="color:#991b1b;">代扣項目${ro&&!canApprove()?'<span style="font-size:10px;font-weight:500;color:#b91c1c;margin-left:6px;">送審後不可修改</span>':''}</div>
+    ${insTableOf(rec) && String(insTableOf(rec).year) !== currentMonth.slice(0,4) ? `<div style="font-size:12px;color:#b45309;font-weight:700;margin-bottom:6px;">⚠️ 目前用的是 ${insTableOf(rec).year} 年的勞健保費率</div>` : ''}
     ${gradeSelector}
     ${renderInsDaysNote(empName, rec, ro)}
     ${laborRow}
@@ -1767,7 +1769,7 @@ function onInsuranceGradeChange(empName, value, idx) {
     rec.healthUninsured = false;
   } else {
     const gradeIdx = parseInt(value);
-    const grade = (insuranceGradesData?.grades || [])[gradeIdx];
+    const grade = (insTableOf(rec)?.grades || [])[gradeIdx];
     if(grade) {
       rec.insuranceGrade = gradeIdx;
       rec.laborInsurance = grade.laborEmp;
@@ -1798,7 +1800,7 @@ function toggleHealthUninsured(empName, idx) {
     rec.dependentInsurance = 0;
   } else {
     // 還原：從備份或重新從級距帶入
-    const grade = (insuranceGradesData?.grades||[])[rec.insuranceGrade] || null;
+    const grade = (insTableOf(rec)?.grades||[])[rec.insuranceGrade] || null;
     rec.healthInsurance = grade ? grade.healthEmp : 0;
     rec.healthEr        = rec._healthErBackup || (grade ? grade.healthEr : 0);
     const dc = rec.dependentCount || 0;
@@ -2397,14 +2399,15 @@ async function loadSalaryData() {
 
   try {
     // 平行讀取：員工名單、當月薪資、上月薪資、displayName
-    const [empSnap, salSnap, prevSalSnap, accSnap, gradeSnap] = await Promise.all([
+    const [empSnap, salSnap, prevSalSnap, accSnap] = await Promise.all([
       window.db.collection('stores').doc(currentStore).collection('employees').get(),
       window.db.collection('stores').doc(currentStore).collection('salary').doc(currentMonth).get(),
       window.db.collection('stores').doc(currentStore).collection('salary').doc(getPrevMonth(currentMonth)).get(),
       window.db.collection('account').where('store','==',currentStore).get().catch(()=>null),
-      insuranceGradesData ? Promise.resolve(null) : window.db.collection('settings').doc('insuranceGrades').get().catch(()=>null)
+      InsGrades.load(window.db, currentMonth).catch(()=>null)
     ]);
-    if(gradeSnap?.exists) insuranceGradesData = gradeSnap.data();
+    insuranceGradesData = InsGrades.forMonth(currentMonth);
+    if(!insuranceGradesData) showToast('⚠️ 讀不到投保級距表，請重新整理後再算勞健保');
 
     // ✅ displayName 對應表
     displayNameMap = {};
@@ -2482,7 +2485,7 @@ async function loadSalaryData() {
     // 草稿月份：已存在的紀錄也依到職／離職日套用保費天數（送審、發布後不動）
     if((salaryData.status || 'draft') === 'draft') salaryData.records.forEach(r => {
       const e = empList.find(x => x.name === r.empName);
-      if(e) applyInsProration(r, e);
+      if(syncInsYear(r) || e) applyInsProration(r, e);   // 先換到當年度的級距表，再按天數
     });
 
     // 歷史月份鎖定職稱：過去月份且該員當月已有薪資記錄 → 職稱以記錄為準，
@@ -2548,6 +2551,7 @@ async function loadSalaryData() {
     renderBottomAction();
     renderLeaveSettleBanner(); // 特補休結清提示（需在 loadLeaveData 之後，才有批次/補休餘額）
     renderExpirySettleBanner(); // 特補休到期結算提示
+    showWageLow();
   } catch(e) {
     console.error('loadSalaryData 失敗:', e);
     showToast('❌ 載入失敗：' + e.message);
@@ -2757,12 +2761,45 @@ function renderEmpList() {
           <div class="emp-salary-name">${getDisplayName(emp.name)} <span style="font-size:11px;background:#f1f3f4;padding:2px 6px;border-radius:4px;font-weight:600;">${emp.role||''}</span></div>
           <div class="emp-salary-role">${currentMonth.replace('-','年')}月 薪資</div>
           ${renderEmpAckBadge(emp, rec)}
+          ${(l => l ? `<div style="font-size:12px;color:#b45309;font-weight:800;margin-top:2px;">⚠️ ${wageLowText(l)}</div>` : '')(wageLowOf(emp))}
         </div>
         <div class="emp-salary-total">$${total.toLocaleString()}</div>
         <div style="font-size:18px;color:var(--text-muted);">›</div>
       </div>
     </div>`;
   }).join('');
+}
+
+// ===== 低於最低工資提醒（2026-12-27 使用者：請店長與加盟主確認薪水結構要不要調整）=====
+// 草稿、送審中才提醒；發布後不提醒。店長看不到店長薪資，提醒也不列。數字在 min-wage.js。
+function wageLowOf(emp) {
+  if(salaryData.status === 'published' || emp.role === '加盟主') return null;
+  const rec = getSalaryRecord(emp.name) || buildDefaultRecord(emp);
+  return MinWage.check(rec, currentMonth, effSalaryRole(emp, rec) === ROLE_PART);
+}
+function wageLowList() {
+  return empList.filter(e => e.role !== ROLE_MANAGER || canEditManagerSalary() || e.name === currentUser?.empName)
+    .map(e => ({ emp: e, low: wageLowOf(e) })).filter(x => x.low);
+}
+const wageLowText = l => `${l.label} $${l.now.toLocaleString()}，標準 $${l.need.toLocaleString()}`;
+const _wageLowSeen = {};
+function showWageLow() {
+  const key = `${currentStore}|${currentMonth}`, list = _wageLowSeen[key] ? [] : wageLowList();
+  if(!list.length) return;
+  _wageLowSeen[key] = true;
+  let m = document.getElementById('wageLowModal');
+  if(!m) { m = document.createElement('div'); m.id = 'wageLowModal'; m.className = 'modal-overlay'; document.body.appendChild(m); }
+  const std = MinWage.of(currentMonth);
+  m.innerHTML = `<div class="modal-box"><div class="modal-handle"></div>
+    <div class="modal-title">⚠️ ${list.length} 人低於最低工資</div>
+    <div style="font-size:14px;line-height:1.6;margin:6px 0 12px;">${getMonthLabel(currentMonth)}標準：時薪 $${std.hour}、月薪 $${std.month.toLocaleString()}。<br>請店長與加盟主確認薪水結構是否調整，點名字可以直接改。</div>
+    <div style="max-height:46vh;overflow-y:auto;">${list.map(x => `<button type="button" onclick="closeModal('wageLowModal');openEmpModal('${x.emp.name}')" style="display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;padding:12px;margin-bottom:6px;border:1px solid #fed7aa;border-radius:10px;background:#fff7ed;font-family:inherit;font-size:14px;cursor:pointer;text-align:left;color:#1f2937;"><b>${getDisplayName(x.emp.name)}</b><span style="color:#b45309;font-weight:700;">${wageLowText(x.low)}</span></button>`).join('')}</div>
+    <button type="button" style="width:100%;margin-top:10px;padding:14px;border:none;border-radius:12px;background:var(--primary,#1a73e8);color:#fff;font-size:16px;font-weight:800;font-family:inherit;cursor:pointer;" onclick="closeModal('wageLowModal')">知道了</button></div>`;
+  openModal('wageLowModal');
+}
+function confirmWageLow(act) {
+  const list = wageLowList();
+  return !list.length || confirm(`⚠️ 還有 ${list.length} 人低於最低工資：\n\n${list.map(x => `• ${getDisplayName(x.emp.name)}：${wageLowText(x.low)}`).join('\n')}\n\n已經跟店長／加盟主確認過，還是要${act}嗎？`);
 }
 
 // ===== 員工薪資編輯 Modal =====
@@ -2874,8 +2911,18 @@ function nightCarry(prev) {
   return { nightMode: prev.nightMode, nightRate: prev.nightRate || 0 };
 }
 
+// 級距表換年度（1 月沿用 12 月的紀錄、或新表比薪資晚放）→ 列號與整月保費換成當年度的
+function syncInsYear(rec) {
+  if(!InsGrades.convert(rec, insuranceGradesData)) return false;
+  syncInsExtra(rec);
+  return true;
+}
 function buildDefaultRecord(emp) {
   const out = buildDefaultRecordRaw(emp);
+  const prevRec = prevSalaryData.find(r => r.empName === emp.name);
+  if(prevRec && prevRec.insuranceGrade != null) { if(prevRec.insYear) out.insYear = prevRec.insYear; }
+  else InsGrades.stamp(out, insuranceGradesData);
+  syncInsYear(out);
   applyInsProration(out, emp);   // 本月到職／離職 → 勞保、勞退按天數、健保照規則
   return out;
 }
@@ -2906,7 +2953,7 @@ function buildDefaultRecordRaw(emp) {
       dependentCount: prev.dependentCount !== undefined ? prev.dependentCount : 0,
       dependentInsurance: prev.dependentInsurance !== undefined ? prev.dependentInsurance : 0,
       laborPension: prev.laborPension !== undefined ? prev.laborPension : (emp.laborPension || 0),
-      insuranceGrade: prev.insuranceGrade || null,
+      insuranceGrade: prev.insuranceGrade ?? null,   // 0＝第一列，不可用 ||
       laborEr: prev.laborEr || 0, healthEr: prev.healthEr || 0, pensionEr: prev.pensionEr || 0,
       personalSickLeave: 0,
       otherDeduction: 0, otherDeductionNote: '', otherBonusNote: '',
@@ -2931,7 +2978,7 @@ function buildDefaultRecordRaw(emp) {
       dependentCount: prev.dependentCount !== undefined ? prev.dependentCount : 0,
       dependentInsurance: prev.dependentInsurance !== undefined ? prev.dependentInsurance : 0,
       laborPension: prev.laborPension !== undefined ? prev.laborPension : (emp.laborPension || 0),
-      insuranceGrade: prev.insuranceGrade || null,
+      insuranceGrade: prev.insuranceGrade ?? null,   // 0＝第一列，不可用 ||
       laborEr: prev.laborEr || 0, healthEr: prev.healthEr || 0, pensionEr: prev.pensionEr || 0,
       otherDeduction: 0, otherDeductionNote: '', otherBonusNote: ''
     };
@@ -3962,6 +4009,7 @@ async function submitSalary() {
     if(!proceed) return;
   }
 
+  if(!confirmWageLow('送審')) return;
   if(!confirm(`確定送出 ${getMonthLabel(currentMonth)} 薪資？\n\n送出後若發現錯誤，可點「↩️ 收回修改」自行收回重填，\n無需等待加盟主退回。`)) return;
   collectRecords();
   stampPayHashes();
@@ -3984,6 +4032,7 @@ async function submitSalary() {
 }
 
 async function publishSalary() {
+  if(!confirmWageLow('發布')) return;
   if(!confirm(`確定發布 ${getMonthLabel(currentMonth)} 薪資？\n發布後員工可查看。`)) return;
   
   collectRecords();

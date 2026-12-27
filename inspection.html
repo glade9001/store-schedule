@@ -73,7 +73,7 @@
   <div class="step-panel" id="panel2" style="display:none;">
     <div class="card">
       <div class="card-title">② 被盤點人員</div>
-      <div class="hint">姓名自行輸入（印在表單上的名字）。正職請填實際薪資項目；工讀預設時薪 196 元。</div>
+      <div class="hint">姓名自行輸入（印在表單上的名字）。正職請填實際薪資項目；工讀沒填時薪時，用當月最低工資。</div>
       <div id="empList"></div>
       <button class="btn-outline edit-only" onclick="openPickEmps()">👥 從員工名單選（可複選）</button>
       <button class="btn-outline edit-only" onclick="openEmpEdit('')">＋ 新增人員</button>
@@ -237,6 +237,8 @@
 <script src="shift-utils.js"></script>
 <script src="rest-days.js"></script>
 <script src="leave-rules.js"></script>
+<script src="ins-grades.js"></script>
+<script src="min-wage.js"></script>
 <script src="inspection-page.js"></script>
 </body>
 </html>

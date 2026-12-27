@@ -454,7 +454,7 @@ function onRoleChange() {
 }
 
 // 主檔 wage 正職存月薪、工讀存時薪，轉工讀時一定要換成時薪（2026-11-01 月薪被當時薪乘工時，預估薪資 326 萬、首頁達標 675%）
-const HOURLY_WAGE_DEFAULT = 196, HOURLY_WAGE_MAX = 1000;
+const HOURLY_WAGE_DEFAULT = MinWage.of(_nextMonthFirst()).hour, HOURLY_WAGE_MAX = 1000;
 function isConvertingToHourly() {
   const pay = document.getElementById('accountPayAsPart');
   const original = document.getElementById('accountRoleOriginal').value;

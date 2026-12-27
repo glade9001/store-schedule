@@ -13,7 +13,7 @@
     wage: '時薪', hours: '工時', extraHours: '額外時數', holidayHours: '國定假日時數',
     lateMinutes: '遲到分鐘', personalSickLeave: '事病假扣款', otherDeduction: '其他扣款', otherDeductionNote: '扣款備註',
     laborInsurance: '勞保', healthInsurance: '健保', dependentInsurance: '眷屬健保', dependentCount: '眷屬人數', hasDependent: '有眷屬',
-    healthUninsured: '健保未投保', insuranceGrade: '投保級距', laborPension: '勞退自提',
+    healthUninsured: '健保未投保', insuranceGrade: '投保級距', insYear: '級距表年度', laborPension: '勞退自提',
     laborEr: '勞保（公司）', healthEr: '健保（公司）', pensionEr: '勞退（公司）', companyPension: '勞退（公司）',
     role: '職稱', payAsPartTime: '以工讀計薪', givenLeave: '給假天數',
     unworkedCompDays: '應休未休天數', unworkedAction: '應休未休處理', unworkedCompGranted: '應休未休已補休', unworkedPayDays: '應休未休發加班費天數', unworkedPayAmt: '應休未休發加班費金額',

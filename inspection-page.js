@@ -29,9 +29,10 @@ let saveTimer = null;
 let dirty = false;
 let editingEmpId = '';
 let myUid = '';
-let insuranceGrades = null;   // settings/insuranceGrades，與薪資系統同一份
+// 投保級距表：依薪資月份取當年度那一份，跟薪資系統共用（ins-grades.js）
+const insTable = () => InsGrades.forMonth(sheet.salaryMonth || lvLocalYmd());
 
-const DEFAULT_WAGE = 196;       // 工讀時薪（盤點預設值）
+const DEFAULT_WAGE = () => MinWage.of(sheet && sheet.salaryMonth || lvLocalYmd()).hour;   // 工讀預設時薪＝薪資月份當時的最低工資
 const OFF = '休';               // 休假在班表與出勤表上的表示法（例假／休息日從這裡挑）
 const HOL = '國';               // 國定假日沒上班：只在產出時顯示（排班不用選，使用者 2026-11-25）
 // 國定假日（勞基法 §37 休假）不是例假、也不是休息日：沒上班的那天不管排班格是空白還是「休」，產出一律印「國」，
@@ -129,8 +130,7 @@ window.onload = async () => {
 
   await loadShiftOptions();
   try {
-    const g = await window.db.collection('settings').doc('insuranceGrades').get();
-    if (g.exists) insuranceGrades = g.data();
+    await InsGrades.load(window.db, lvLocalYmd());
   } catch (e) { }
   const yr = new Date().getFullYear();
   try {
@@ -499,7 +499,7 @@ function renderEmps() {
   // 順序＝輪班表的列順序、出勤表與薪資單的頁順序，所以要能調
   box.innerHTML = emps.map((e, i) => {
     const money = e.role === '工讀'
-      ? `時薪 $${n(e.wage) || DEFAULT_WAGE}`
+      ? `時薪 $${n(e.wage) || DEFAULT_WAGE()}`
       : `底薪 $${comma(n(e.baseSalary))}`;
     return `<div class="emp-row" onclick="openEmpEdit('${e.id}')">
       <span class="emp-ord">${i + 1}</span>
@@ -517,7 +517,7 @@ function renderEmps() {
 
 /** 投保級距選單：與薪資系統同一份 settings/insuranceGrades，選項也照它的分組 */
 function renderGradeSelect(sel) {
-  const grades = insuranceGrades?.grades || [];
+  const grades = insTable()?.grades || [];
   const pt = grades.map((g, i) => ({ ...g, i })).filter(g => g.type === 'partTime');
   const ft = grades.map((g, i) => ({ ...g, i })).filter(g => g.type === 'fullTime');
   const el = document.getElementById('eGrade');
@@ -536,7 +536,7 @@ function renderGradeSelect(sel) {
 
 /** 依選到的級距帶入保費（勞保／健保／眷屬／雇主負擔），畫面同步顯示 */
 function onGradeChange(keepSel) {
-  const grades = insuranceGrades?.grades || [];
+  const grades = insTable()?.grades || [];
   const v = document.getElementById('eGrade').value;
   const depCount = Math.max(0, n(document.getElementById('eDepCount').value));
   const noHealth = document.getElementById('eHealthUninsured').checked;
@@ -707,7 +707,7 @@ function avgWeekHours(e) {
 function openEmpEdit(id) {
   editingEmpId = id;
   if (!canEditSheet() && !id) return;              // 唯讀：不給新增
-  const e = (sheet.employees || []).find(x => x.id === id) || { role: '正職', wage: DEFAULT_WAGE };
+  const e = (sheet.employees || []).find(x => x.id === id) || { role: '正職', wage: DEFAULT_WAGE() };
   document.getElementById('empModalTitle').textContent = id ? '編輯人員' : '新增人員';
   document.getElementById('empDelBtn').style.display = id ? 'block' : 'none';
   const set = (el, v) => { document.getElementById(el).value = (v == null || v === 0) ? (v === 0 ? 0 : '') : v; };
@@ -720,12 +720,13 @@ function openEmpEdit(id) {
   set('eBase', e.baseSalary); set('eAttend', e.fullAttendBonus); set('eMgmt', e.mgmtBonus);
   set('eLaborAllow', e.laborAllowance); set('ePerf', e.performance); set('eOther', e.otherBonus);
   set('eOtHours', e.otHours); set('eLateMin', e.lateMinutes); set('eSick', e.personalSickLeave);
-  document.getElementById('eWage').value = e.wage == null ? DEFAULT_WAGE : e.wage;
+  document.getElementById('eWage').value = e.wage == null ? DEFAULT_WAGE() : e.wage;
   set('eSickP', e.personalSickLeave);
   set('ePension', e.laborPension); set('eOtherDed', e.otherDeduction);
   document.getElementById('eDepCount').value = e.dependentCount || 0;
   document.getElementById('eHealthUninsured').checked = !!e.healthUninsured;
-  renderGradeSelect(e.insuranceGrade == null ? '' : e.insuranceGrade);
+  const eg = { ...e }; InsGrades.convert(eg, insTable());   // 舊年度的列號 → 這個月份的表
+  renderGradeSelect(eg.insuranceGrade == null ? '' : eg.insuranceGrade);
   onGradeChange(true);
   onRoleChange();
   document.getElementById('empModal').classList.add('open');
@@ -753,13 +754,14 @@ function saveEmp() {
     otherBonus: isPart ? 0 : n(g('eOther')),
     otHours: isPart ? 0 : n(g('eOtHours')),
     lateMinutes: isPart ? 0 : n(g('eLateMin')),
-    wage: isPart ? (n(g('eWage')) || DEFAULT_WAGE) : 0,
+    wage: isPart ? (n(g('eWage')) || DEFAULT_WAGE()) : 0,
     personalSickLeave: Math.abs(n(isPart ? g('eSickP') : g('eSick'))),
     laborPension: n(g('ePension')),
     otherDeduction: n(g('eOtherDed')),
     ...gradeFields(),
   };
   sheet.employees = sheet.employees || [];
+  const stampTo = {}; InsGrades.stamp(stampTo, insTable()); data.insYear = stampTo.insYear || null;
   if (editingEmpId) {
     const i = sheet.employees.findIndex(x => x.id === editingEmpId);
     if (i >= 0) sheet.employees[i] = { ...sheet.employees[i], ...data };
@@ -787,7 +789,7 @@ function gradeFields() {
     laborEr: 0, healthEr: 0, pensionEr: 0,
   };
   if (v === '' || v === '-1') return base;
-  const g = (insuranceGrades?.grades || [])[parseInt(v, 10)];
+  const g = (insTable()?.grades || [])[parseInt(v, 10)];
   if (!g) return base;
   const health = noHealth ? 0 : n(g.healthEmp);
   return {
@@ -1227,8 +1229,9 @@ function salaryToSheet(r, part) {
     dependentCount: v('dependentCount'),
     healthUninsured: r.insuranceGrade != null && r.insuranceGrade >= 0 && v('healthInsurance') === 0,
     laborInsurance: v('laborInsurance'), healthInsurance: v('healthInsurance'), dependentInsurance: v('dependentInsurance'),
-    laborEr: v('laborEr'), healthEr: v('healthEr'), pensionEr: v('pensionEr'),
+    laborEr: v('laborEr'), healthEr: v('healthEr'), pensionEr: v('pensionEr'), insYear: r.insYear || null,
   };
+  InsGrades.convert(o, insTable()); if (!o.insYear) o.insYear = null;   // 退回上個月薪資時可能是舊年度的表
   if (part) return o;
   return Object.assign(o, {
     baseSalary: v('baseSalary'), fullAttendBonus: v('fullAttendBonus'),
@@ -1259,7 +1262,7 @@ async function confirmPickEmps() {
         name: x.full, role: part ? '工讀' : '正職', srcName: x.nick,
         hireDate: hires[k] || x.startDate || '', annualUsed: null, weekHours: null,
         baseSalary: 0, fullAttendBonus: 0, mgmtBonus: 0, laborAllowance: 0, performance: 0, otherBonus: 0,
-        otHours: 0, lateMinutes: 0, wage: part ? (x.wage > 0 && x.wage < 1000 ? x.wage : DEFAULT_WAGE) : 0,
+        otHours: 0, lateMinutes: 0, wage: part ? (x.wage > 0 && x.wage < 1000 ? x.wage : DEFAULT_WAGE()) : 0,
         personalSickLeave: 0, laborPension: 0, otherDeduction: 0,
         insuranceGrade: null, dependentCount: 0, healthUninsured: false,
         laborInsurance: 0, healthInsurance: 0, dependentInsurance: 0, laborEr: 0, healthEr: 0, pensionEr: 0,
@@ -1707,7 +1710,7 @@ function calcPay(emp) {
   const sick = Math.abs(n(emp.personalSickLeave));
 
   if (emp.role === '工讀') {
-    const wage = n(emp.wage) || DEFAULT_WAGE;
+    const wage = n(emp.wage) || DEFAULT_WAGE();
     const basePay = Math.round(wage * st.hours);
     const holPay = Math.round(wage * st.holHours);
     const gross = Math.max(0, basePay + holPay - sick);

@@ -749,19 +749,28 @@ function parseChangelog(md) {
 }
 
 // ===== 勞健保級距設定 =====
-let insuranceData = null;
+let insuranceData = null;   // 正在看的那一年；每年一份，見 ins-grades.js
 
 async function openInsuranceModal() {
   openModal('insuranceModal');
   if(insuranceData) { renderInsuranceTable(); return; }
   showLoading('載入級距資料...');
   try {
-    const snap = await window.db.collection('settings').doc('insuranceGrades').get();
-    if(!snap.exists) { showToast('❌ 尚無級距資料'); hideLoading(); closeModal('insuranceModal'); return; }
-    insuranceData = snap.data();
-    renderInsuranceTable();
+    const now = new Date(), ym = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+    await InsGrades.load(window.db, `${now.getFullYear()+1}-01`);   // 明年的先放好也看得到
+    const cur = InsGrades.forMonth(ym);
+    if(!cur) { showToast('❌ 讀不到級距資料'); hideLoading(); closeModal('insuranceModal'); return; }
+    pickInsuranceYear(cur.year);
   } catch(e) { showToast('❌ 載入失敗：' + e.message); }
   hideLoading();
+}
+
+function pickInsuranceYear(y) {
+  insuranceData = JSON.parse(JSON.stringify(InsGrades.byYear(+y)));   // 複本：沒按儲存就不影響
+  const ys = InsGrades.years();
+  document.getElementById('insuranceYears').innerHTML = ys.length < 2 ? '' : ys.map(v =>
+    `<button type="button" onclick="pickInsuranceYear(${v})" style="flex:1;padding:9px;border-radius:8px;border:1.5px solid var(--primary);font-weight:800;font-size:14px;cursor:pointer;background:${v===+y?'var(--primary)':'white'};color:${v===+y?'white':'var(--primary)'};">${v} 年</button>`).join('');
+  renderInsuranceTable();
 }
 
 function renderInsuranceTable() {
@@ -782,7 +791,7 @@ function renderInsuranceTable() {
 
   const tbody = document.getElementById('insuranceTableBody');
   tbody.innerHTML = grades.map((g, i) => {
-    const isMin = g.insuredSalary === 29500;
+    const isMin = g.insuredSalary === d.healthMinSalary;
     const isLaborMax = g.insuredSalary === LABOR_MAX;
     const isPensionMax = g.insuredSalary === PENSION_MAX;
     const bg = isMin ? '#fff9e6' : (i % 2 === 0 ? 'white' : '#f8fafc');
@@ -844,31 +853,10 @@ function applyInsuranceRowEdit(idx) {
 
 function recalcInsuranceGrades() {
   if(!insuranceData) return;
-  const lr  = (parseInt(document.getElementById('inLaborRate').value)  || 125) / 1000;
-  const hr  = (parseInt(document.getElementById('inHealthRate').value) || 517) / 10000;
-  const pr  = (parseInt(document.getElementById('inPensionRate').value)|| 60)  / 1000;
-  const LABOR_MAX   = insuranceData.laborMaxSalary   || 45800;
-  const PENSION_MAX = insuranceData.pensionMaxSalary || 150000;
-  const r = Math.round;
-
-  insuranceData.grades = insuranceData.grades.map(g => {
-    const s  = g.insuredSalary;
-    const ls = Math.min(s, LABOR_MAX);
-    const ps = Math.min(s, PENSION_MAX);
-    const lt = r(ls * lr);
-    const le = r(ls * lr * 0.20);
-    const lg = r(ls * lr * 0.10);
-    return {
-      insuredSalary: s,
-      laborEmp: le, laborEr: lt - le - lg, laborGov: lg, laborTotal: lt,
-      healthEmp: r(s * hr * 0.30), healthEr: r(s * hr * 0.60), healthGov: r(s * hr * 0.10),
-      healthTotal: r(s * hr * 0.30) + r(s * hr * 0.60) + r(s * hr * 0.10),
-      pension: r(ps * pr)
-    };
-  });
   insuranceData.laborRate  = parseInt(document.getElementById('inLaborRate').value)  || 125;
   insuranceData.healthRate = parseInt(document.getElementById('inHealthRate').value) || 517;
   insuranceData.pensionRate= parseInt(document.getElementById('inPensionRate').value)|| 60;
+  insuranceData.grades = insuranceData.grades.map(g => InsGrades.calcRow(g, insuranceData));
   renderInsuranceTable();
   showToast('✅ 已重新計算，請確認後儲存');
 }
@@ -880,7 +868,8 @@ async function saveInsuranceGrades() {
   insuranceData.pensionRate= parseInt(document.getElementById('inPensionRate').value)|| 60;
   showLoading('儲存中...');
   try {
-    await window.db.collection('settings').doc('insuranceGrades').set(insuranceData);
+    await window.db.collection('settings').doc(InsGrades.docId(insuranceData.year)).set(insuranceData);
+    Object.assign(InsGrades.byYear(insuranceData.year), JSON.parse(JSON.stringify(insuranceData)));
     showToast('✅ 級距設定已儲存');
     closeModal('insuranceModal');
   } catch(e) { showToast('❌ 儲存失敗：' + e.message); }
