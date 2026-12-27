@@ -3585,12 +3585,9 @@ function restMarks(empName) {
   days.forEach((x, i) => {
     if(st[x.date] === 'off') mark[x.date] = TW_HOLIDAYS[x.date] ? '國' : x.restLabel === '例假' ? '例' : '休';
     const end = days[i - i % 7 + 6].date;
-    // 只列那週休了什麼，不下判斷（使用者 2026-12-28：寫「少 1 天休息日」會被當成違法）
-    if(x.star) {
-      const w = days.slice(i - i % 7, i - i % 7 + 7).map(d => d.date), n = f => w.filter(f).length;
-      week[end] = [['例', 1], ['國', n(d => st[d] === 'off' && TW_HOLIDAYS[d])], ['特', n(d => st[d] === 'annual')], ['補', n(d => st[d] === 'comp')]].filter(a => a[1]).map(a => a.join(' ')).join('・');
-    }
-    if(x.noRest) week[end] = '沒有例假';
+    // 給店長、加盟主看有沒有違法可能：可補救的寫要做什麼，不行的寫不行（使用者 2026-12-28）
+    if(x.star) week[end] = '少 1 天休息日，要員工同意並給加班費或補休';
+    if(x.noRest) week[end] = '沒有例假，員工同意也不行，要調班';
   });
   return { mark, week, st, from: rg.from, to: rg.to };
 }
