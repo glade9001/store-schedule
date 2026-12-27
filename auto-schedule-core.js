@@ -196,6 +196,62 @@ function asDraftAdoption(cells, records) {
   return out;
 }
 /**
+ * 學店長的修改（2026-12-27 使用者）：最近 8 次套用裡，草稿排 A、店長「幾乎每次」都改成 B → 建議改排班設定。
+ * ⚠️ 一定要看比例，不能只數次數：某正職 7-15→7-16 改過 5 次，但原樣保留 31 次，不是習慣。
+ *    也試過把過去班表當偏好加進計分：回測 9 週相同度只有 57%→58%，沒有用，所以不做。
+ * 門檻：同一種改法 3 次以上，而且佔這個班的 6 成以上（改成休要 7.5 成，因為設成「不能上」影響比較大）。
+ * 設定已經改好的不再提；特休、補休是請假，不算修改。
+ * @param {Array} logs  autoScheduleLog 文件（{week, cells}）
+ * @param {Object} weeks {週: records}
+ * @returns [{key, name, day('' ＝每天), from, to('off' ＝那天不能上), n, total, extraH}]
+ */
+function asLearnFromEdits(logs, weeks, cfg, emps, beforeWeek) {
+  var T = {}, out = [];
+  var role = {}; (emps || []).forEach(function (e) { role[e.name] = e; });
+  (logs || []).filter(function (l) { return l && l.week && l.week < beforeWeek && weeks[l.week]; })
+    .sort(function (a, b) { return a.week < b.week ? 1 : -1; }).slice(0, 8).forEach(function (l) {
+      var now = {}; weeks[l.week].forEach(function (r) { if (asIsHomeRecord(r)) now[r.name + '|' + r.day] = String(r.shift || '').trim(); });
+      Object.keys(l.cells || {}).forEach(function (k) {
+        var name = k.split('|')[0], day = k.split('|')[1], a = asNormShift(l.cells[k]), f = now[k] || '';
+        if (!a || !f || f === '特休' || f === '補休') return;
+        var b = asNormShift(f) || (asShiftKey(f) === '休' ? 'off' : ''); if (!b) return;
+        var st = (cfg.staff || {})[name]; if (!st || !st.auto || !role[name]) return;
+        var own = Array.isArray((st.termDays || {})[day]) && st.termDays[day].length ? day : ''; // 那天有單獨設定 → 分開看
+        var add = function (key, d, to) { var x = T[key] = T[key] || { name: name, day: d, from: a, total: 0, to: {} }; x.total++; if (to !== a) x.to[to] = (x.to[to] || 0) + 1; };
+        if (b !== 'off') add(name + '|' + own + '|' + a, own, b);
+        var o = T[name + '|' + day + '|off'] = T[name + '|' + day + '|off'] || { name: name, day: day, from: '', total: 0, to: {} };
+        o.total++; if (b === 'off') o.to.off = (o.to.off || 0) + 1;
+      });
+    });
+  Object.keys(T).forEach(function (k) {
+    var x = T[k], st = cfg.staff[x.name];
+    Object.keys(x.to).forEach(function (b) {
+      var n = x.to[b]; if (n < 3 || n / x.total < (b === 'off' ? 0.75 : 0.6)) return;
+      var e = role[x.name], pt = e.payAsPartTime || e.role === '工讀', extra = 0;
+      if (b === 'off') { if ((st.termDays || {})[x.day] === 'off') return; }
+      else {
+        var list = (x.day ? (st.termDays || {})[x.day] : st.term) || [], norm = list.map(asNormShift), ia = norm.indexOf(x.from), ib = norm.indexOf(b);
+        if (ib >= 0 && (ia < 0 || ib < ia)) return;                       // 已經設好了
+        if (ia < 0 && !list.some(function (s) { return asShiftWithin(x.from, s); })) return; // 設定早就不排這個班了
+        if (!pt) { extra = shiftTotalHours(b) - shiftTotalHours(x.from); if (shiftTotalHours(b) > 9) return; } // 正職超過 9 小時不自動排
+      }
+      out.push({ key: x.name + '|' + x.day + '|' + x.from + '|' + b, name: x.name, day: x.day, from: x.from, to: b, n: n, total: x.total, extraH: Math.max(0, extra) });
+    });
+  });
+  return out.sort(function (a, b) { return b.n / b.total - a.n / a.total || b.n - a.n; });
+}
+/** 把一條建議套到某人的設定（回傳新的設定，不改原本的） */
+function asApplyLearn(st, s) {
+  var x = JSON.parse(JSON.stringify(st));
+  if (s.to === 'off') { x.termDays = x.termDays || {}; x.termDays[s.day] = 'off'; return x; }
+  var list = ((s.day ? x.termDays[s.day] : x.term) || []).filter(function (v) { return asNormShift(v) !== s.to; });
+  var i = list.map(asNormShift).indexOf(s.from);
+  if (i >= 0) list.splice(i, 1, s.to); else list.unshift(s.to);
+  if (s.day) x.termDays[s.day] = list; else x.term = list;
+  return x;
+}
+
+/**
  * 依所有時段的起訖點切成不重疊的段 [{s, e, n, min}]（人數＝重疊的相加）。
  * 時段沒重疊時＝原本那幾段；人數 0 的段不列。
  */

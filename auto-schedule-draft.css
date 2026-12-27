@@ -55,3 +55,9 @@
 .asd-pick.ot input{margin-top:2px;flex:0 0 auto;}
 .asd-cell.ot{outline:2px solid #2563eb;outline-offset:-2px;}
 .asd-cell.ot small{color:#2563eb;font-weight:800;}
+/* 學店長的修改 */
+.asd-learn { display: flex; align-items: center; gap: 8px; padding: 8px 0 0; }
+.asd-learn > span { flex: 1; min-width: 0; font-size: 14px; }
+.asd-learn small { display: block; font-size: 12px; opacity: .8; }
+.asd-learn button { flex: none; border: none; border-radius: 9px; padding: 10px 12px; font: inherit; font-size: 13px; font-weight: 800; background: #1a73e8; color: #fff; cursor: pointer; }
+.asd-learn button.no { background: #e2e8f0; color: #334155; }

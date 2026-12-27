@@ -21,6 +21,9 @@ echo
 echo "⑥-2 投保級距表依薪資月份套用"
 node tools/check/ins-grades-check.js || fail=1
 echo
+echo "⑥-3 自動排班學店長的修改"
+node tools/check/sched-learn-check.js || fail=1
+echo
 # ⑦ 更新紀錄：設定頁直接讀 README「## 更新紀錄」底下的「### 日期」（2026-12-27：曾寫在標題上面 → 畫面兩週沒更新）
 logd=$(awk '/^## 更新紀錄/{f=1} f&&/^### [0-9]/{print substr($2,1,10); exit}' README.md)
 if git diff --quiet HEAD -- '*.js' '*.html' ':!tools' ':!functions/test'; then coded=$(git log -1 --format=%ad --date=format:%Y-%m-%d -- '*.js' '*.html' ':!tools' ':!functions/test'); else coded=$(date +%F); fi

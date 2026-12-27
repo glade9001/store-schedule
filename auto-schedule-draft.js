@@ -90,7 +90,9 @@ async function asdGenerate(mode) {
     var snaps = await Promise.all([
       storeRef.collection('config').doc('autoSchedule').get(),
       storeRef.collection('weeks').where(FP, '>=', fromWeek).where(FP, '<=', toWeek).get(),
-      storeRef.collection('leaveRequests').get()
+      storeRef.collection('leaveRequests').get(),
+      storeRef.collection('autoScheduleLog').get().catch(function () { return null; }),
+      storeRef.collection('config').doc('autoScheduleLearn').get().catch(function () { return null; })
     ]);
     var cfg = snaps[0].exists ? snaps[0].data() : null;
     if (!asdConfigReady(cfg)) { hideLoading(); asdGoSetup(store); return; }
@@ -149,7 +151,13 @@ async function asdGenerate(mode) {
     });
     var res = asGenerateDraft({ weekStr: week, cfg: cfg, emps: emps, weeks: weeks, leaves: leaves, away: away, catalog: catalog,
       holidays: (typeof TW_HOLIDAYS_SCHED !== 'undefined' ? TW_HOLIDAYS_SCHED : typeof builtinHolidayMap === 'function' ? builtinHolidayMap() : {}) /* 排班頁已同步系統設定 */, opt: { keep: keep } });
-    asdLast = { week: week, store: store, res: res, ms: Date.now() - t0, cur: weeks[week], mode: mode, before: curRecs, fixes: fixes, hasPay: hasPay, otPick: {}, gapSkip: {} };
+    var learn = [];
+    try {
+      var logs = []; if (snaps[3]) snaps[3].forEach(function (d) { logs.push(d.data()); });
+      var skip = (snaps[4] && snaps[4].exists && snaps[4].data().skip) || {};
+      learn = asLearnFromEdits(logs, weeks, snaps[0].data(), emps, shiftWeekStr(lvLocalYmd())).filter(function (s) { return !skip[s.key]; });
+    } catch (e) { console.warn('學習建議失敗（不影響排班）:', e); }
+    asdLast = { learn: learn, emps: emps, week: week, store: store, res: res, ms: Date.now() - t0, cur: weeks[week], mode: mode, before: curRecs, fixes: fixes, hasPay: hasPay, otPick: {}, gapSkip: {} };
     hideLoading();
     asdShowPreview();
   } catch (e) {
@@ -241,6 +249,44 @@ function asdClose() { var ov = document.getElementById('asdOverlay'); if (ov) ov
 
 function asdEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
+// ───────── 學店長的修改（2026-12-27）：幾乎每次都改的班 → 問要不要改排班設定 ─────────
+function asdLearnHtml(L) {
+  if (!L.learn || !L.learn.length) return '';
+  return '<div class="asd-alert blue"><b>💡 這些你幾乎每次都改，以後直接這樣排？</b>' + L.learn.map(function (s, i) {
+    var who = asdEsc(getDisplayName(s.name)), e = (L.emps || []).find(function (x) { return x.name === s.name; }) || {};
+    var what = s.to === 'off' ? who + ' ' + s.day + '不排班' : who + ' ' + (s.day || '') + ' <b>' + asdEsc(s.from) + ' → ' + asdEsc(s.to) + '</b>';
+    var ot = s.extraH ? '，每次加班費約 $' + Math.round(s.extraH * Math.ceil((e.base || 0) / 240) * 1.34) : '';
+    return '<div class="asd-learn"><span>' + what + '<small>排 ' + s.total + ' 次改了 ' + s.n + ' 次' + ot + '</small></span>' +
+      '<button type="button" onclick="asdLearnPick(' + i + ', true)">以後這樣排</button><button type="button" class="no" onclick="asdLearnPick(' + i + ', false)">不用</button></div>';
+  }).join('') + '</div>';
+}
+async function asdLearnPick(i, yes) {
+  var L = asdLast, s = L && L.learn[i];
+  if (!s || L.learnBusy) return;
+  if (L.store !== document.getElementById('storeSelector').value) return;
+  L.learnBusy = true;
+  try {
+    var col = window.db.collection('stores').doc(L.store).collection('config');
+    if (yes) {
+      var ref = col.doc('autoSchedule');
+      // 交易：只改這個人的設定，別人同時在改設定頁也不會被蓋掉
+      await window.db.runTransaction(async function (t) {
+        var d = await t.get(ref), st = d.exists && (d.data().staff || {})[s.name];
+        if (!st) throw new Error('設定裡找不到這個人');
+        t.update(ref, new firebase.firestore.FieldPath('staff', s.name), asApplyLearn(st, s),
+          'updatedAt', new Date().toISOString(), 'updatedBy', currentUser.displayName || currentUser.empName || '');
+      });
+      showToast('✅ 已改排班設定，重新排一次');
+      asdGenerate(L.mode);
+    } else {
+      var o = {}; o[s.key] = { at: Date.now(), by: currentUser.empName || '' };
+      await col.doc('autoScheduleLearn').set({ skip: o }, { merge: true });
+      L.learn.splice(i, 1); asdShowPreview();
+    }
+  } catch (e) { showToast('❌ 沒有改成功：' + e.message); }
+  L.learnBusy = false;
+}
+
 function asdShowPreview() {
   asdEnsureModal();
   var L = asdLast, res = L.res, days = asDayNames();
@@ -260,6 +306,7 @@ function asdShowPreview() {
   var h = L.mode === 'redraft'
     ? '<div class="asd-note">依最新劃休重排：<b>店長手動改過的格子、他店已認領的待補都不動</b>，只重排草稿排的格子。<b class="chg-legend">紫框</b>＝跟現在班表不一樣的格子。</div>'
     : '<div class="asd-note">只會填<b>空白格</b>（共 ' + newCount + ' 格），店長已排的格子不動。橘色＝草稿要填的；灰色＝已排好的（含「手動排」的人，他們的班有算進人力）。套用後照樣可以改。</div>';
+  h += asdLearnHtml(L);
   if (L.fixes && L.fixes.length) {
     h += '<div class="asd-alert blue"><b>📋 依劃休修正 ' + L.fixes.length + ' 格：</b><br>' + L.fixes.map(function (f) {
       return asdEsc(getDisplayName(f.name)) + ' ' + md(asDayNames().indexOf(f.day)) + ' ' + f.why + '：' + asdEsc(f.from || '空白') + ' → ' + (f.to || '重排');
