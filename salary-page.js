@@ -292,6 +292,7 @@ async function openLeaveSettleModal(empName) {
   const emp = empList.find(e => e.name === empName);
   if(!emp) { showToast('找不到員工'); return; }
   showLoading('讀取特補休資料…');
+  if(!await alignBeforeSettle()) return;
   try { await reloadLeaveDataFor(empName); } catch(e) { /* 讀不到就用記憶體現有值 */ }
   hideLoading();
   _lsEmp = empName; _lsCase = settleCaseOf(emp); _lsCalc = buildSettleCalc(empName);
@@ -611,6 +612,7 @@ function renderExpirySettleBanner() {
 let _exEmp = null, _exItems = null, _exBusy = false;
 async function openExpirySettleModal(empName) {
   showLoading('讀取特補休資料…');
+  if(!await alignBeforeSettle()) return;
   try { await loadLeaveData(); } catch(e) { /* 讀不到就用記憶體現有值 */ }
   hideLoading();
   const items = expiryItemsOf(empName);
@@ -4017,6 +4019,12 @@ const HOL_PAY_FROM = '2027-01';
 async function alignHolidayComp() {
   if(currentMonth < HOL_PAY_FROM) return null;
   return (await firebase.app().functions('asia-east1').httpsCallable('alignHolidayComp')({ store: currentStore, ym: currentMonth })).data;
+}
+/** 辦結算前再對齊一次（開頁後可能又收回、改過班；Codex 12/28）。失敗就不讓結算，不然會少付又標記成已結清 */
+async function alignBeforeSettle() {
+  if(currentMonth < HOL_PAY_FROM || salaryData.status === 'published') return true;
+  try { await alignHolidayComp(); return true; }
+  catch(e) { hideLoading(); alert('❌ 當月國定假日補休還沒算進來，先不能結算，請再試一次。\n\n' + (e.message || e)); return false; }
 }
 // 國定假日「加給」和「補休」只能擇一：領工讀薪水（有國定假日加給）的人，同一天不該又有補休（2026-12-27）
 async function holidayDoubleList() {

@@ -84,4 +84,14 @@ setH('2026-12', merge(week('2026-W49', '甲', ['排休', w, w, w, w, w, '排休'
   t('選單：國定假日當天、當月沒有、工讀、待補列、2027 年以前都不顯示', !o('2027-W06', '週一') && !o('2027-W10', '週三') && !o('2027-W06', '週三', '乙') && !o('2027-W06', '週三', '🆘待補1') && !o('2026-W52', '週三'));
   a.appData.records = [{ name: '甲', week: '2027-W06', day: '週二', shift: '排休', holSwap: '2027-02-08' }];
   t('選單：已調走的不再列', o('2027-W06', '週三') === '2027-02-05' && o('2027-W06', '週二') === '2027-02-05,2027-02-08'); }
-done();
+(async () => { // 結算前先對齊國定假日補休；失敗不可打開結算
+  let calls = 0, fail = false, opened = 0;
+  Object.assign(c, { alert() {}, showLoading() {}, hideLoading() {}, openModal() { opened++; }, showToast() {} });
+  c.firebase.app = () => ({ functions: () => ({ httpsCallable: n => async d => { calls++; if (n !== 'alignHolidayComp' || d.ym !== c.__ym) throw new Error('參數錯'); if (fail) throw new Error('x'); return { data: { ok: true } }; } }) });
+  const go = async (ym, st) => { c.__ym = ym; vm.runInContext(`currentMonth='${ym}';salaryData={status:'${st}',records:[]};`, c); return c.alignBeforeSettle(); };
+  const r1 = await go('2027-01', 'draft'), r2 = await go('2027-01', 'submitted'), n = calls; fail = true;
+  const r3 = await go('2027-01', 'draft'), n3 = calls, r4 = await go('2026-12', 'draft'), r5 = await go('2027-01', 'published');
+  c.currentUser = {}; vm.runInContext("currentMonth='2027-01';salaryData={status:'draft',records:[]};", c); await c.openLeaveSettleModal('甲').catch(() => {}); await c.openExpirySettleModal('甲').catch(() => {});
+  t('結算前先算進國定假日補休；失敗不開結算；12 月與已發布不呼叫', r1 && r2 && n === 2 && !r3 && r4 && r5 && n3 === 3 && opened === 0, [r1, r2, n, r3, n3, r4, r5, opened].join());
+  done();
+})();
