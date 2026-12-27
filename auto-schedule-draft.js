@@ -155,7 +155,7 @@ async function asdGenerate(mode) {
     try {
       var logs = []; if (snaps[3]) snaps[3].forEach(function (d) { logs.push(d.data()); });
       var skip = (snaps[4] && snaps[4].exists && snaps[4].data().skip) || {};
-      learn = asLearnFromEdits(logs, weeks, snaps[0].data(), emps, shiftWeekStr(lvLocalYmd())).filter(function (s) { return !skip[s.key]; });
+      learn = asLearnFromEdits(logs, weeks, snaps[0].data(), emps, shiftWeekStr(lvLocalYmd()), leaves).filter(function (s) { return !skip[s.key]; });
     } catch (e) { console.warn('學習建議失敗（不影響排班）:', e); }
     asdLast = { learn: learn, emps: emps, week: week, store: store, res: res, ms: Date.now() - t0, cur: weeks[week], mode: mode, before: curRecs, fixes: fixes, hasPay: hasPay, otPick: {}, gapSkip: {} };
     hideLoading();

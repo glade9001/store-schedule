@@ -200,20 +200,22 @@ function asDraftAdoption(cells, records) {
  * ⚠️ 一定要看比例，不能只數次數：某正職 7-15→7-16 改過 5 次，但原樣保留 31 次，不是習慣。
  *    也試過把過去班表當偏好加進計分：回測 9 週相同度只有 57%→58%，沒有用，所以不做。
  * 門檻：同一種改法 3 次以上，而且佔這個班的 6 成以上（改成休要 7.5 成，因為設成「不能上」影響比較大）。
+ * 當天有劃休（含只休早上／晚上）的格子不看：那是配合劃休的個案，不是習慣（某工讀早班劃休那天才上 16-23；使用者 2026-12-27）。
  * 設定已經改好的不再提；特休、補休是請假，不算修改。
  * @param {Array} logs  autoScheduleLog 文件（{week, cells}）
  * @param {Object} weeks {週: records}
  * @returns [{key, name, day('' ＝每天), from, to('off' ＝那天不能上), n, total, extraH}]
  */
-function asLearnFromEdits(logs, weeks, cfg, emps, beforeWeek) {
-  var T = {}, out = [];
+function asLearnFromEdits(logs, weeks, cfg, emps, beforeWeek, leaves) {
+  var T = {}, out = [], lv = {};
+  (leaves || []).forEach(function (l) { if (l.status !== 'cancelled' && l.status !== 'rejected') lv[l.empName + '|' + l.date] = 1; });
   var role = {}; (emps || []).forEach(function (e) { role[e.name] = e; });
   (logs || []).filter(function (l) { return l && l.week && l.week < beforeWeek && weeks[l.week]; })
     .sort(function (a, b) { return a.week < b.week ? 1 : -1; }).slice(0, 8).forEach(function (l) {
       var now = {}; weeks[l.week].forEach(function (r) { if (asIsHomeRecord(r)) now[r.name + '|' + r.day] = String(r.shift || '').trim(); });
       Object.keys(l.cells || {}).forEach(function (k) {
         var name = k.split('|')[0], day = k.split('|')[1], a = asNormShift(l.cells[k]), f = now[k] || '';
-        if (!a || !f || f === '特休' || f === '補休') return;
+        if (!a || !f || f === '特休' || f === '補休' || lv[name + '|' + asRecordDate(l.week, day)]) return;
         var b = asNormShift(f) || (asShiftKey(f) === '休' ? 'off' : ''); if (!b) return;
         var st = (cfg.staff || {})[name]; if (!st || !st.auto || !role[name]) return;
         var own = Array.isArray((st.termDays || {})[day]) && st.termDays[day].length ? day : ''; // 那天有單獨設定 → 分開看

@@ -5,7 +5,7 @@ const c = loadFront(['holidays.js', 'leave-rules.js', 'shift-utils.js', 'auto-sc
 const W = [40, 41, 42, 43, 44, 45, 46, 47, 48, 49].map(n => '2026-W' + n), emps = [{ name: '甲', role: '工讀' }, { name: '乙', role: '正職', base: 30000 }];
 const cfg = { staff: { 甲: { auto: true, term: ['15-23', '7-15'], termDays: {} }, 乙: { auto: true, term: ['7-15'] } } };
 // rows: [週, 名|日, 草稿, 最後]
-const run = (rows, g = cfg, before = '2026-W50') => { const L = {}, R = {}; rows.forEach(([w, k, a, b]) => { (L[W[w]] = L[W[w]] || { week: W[w], cells: {} }).cells[k] = a; (R[W[w]] = R[W[w]] || []).push({ name: k.split('|')[0], day: k.split('|')[1], shift: b }); }); return c.asLearnFromEdits(Object.values(L), R, g, emps, before); };
+const run = (rows, g = cfg, before = '2026-W50', lv = []) => { const L = {}, R = {}; rows.forEach(([w, k, a, b]) => { (L[W[w]] = L[W[w]] || { week: W[w], cells: {} }).cells[k] = a; (R[W[w]] = R[W[w]] || []).push({ name: k.split('|')[0], day: k.split('|')[1], shift: b }); }); return c.asLearnFromEdits(Object.values(L), R, g, emps, before, lv); };
 const rep = (n, k, a, b, from = 9) => Array.from({ length: n }, (_, i) => [from - i, k, a, b]);
 const s = run([...rep(3, '甲|週一', '15-23', '16-23'), [9, '甲|週二', '15-23', '15-23']]);
 t('同一種改法 3 次、佔 6 成以上 → 會問', s.length === 1 && s[0].to === '16-23' && s[0].n === 3 && s[0].total === 4, JSON.stringify(s));
@@ -15,6 +15,8 @@ t('23-7 改成 23-07 不算改', !run(rep(5, '甲|週一', '23-7', '23-07')).len
 t('特休、補休、空白不算改', !run([...rep(4, '甲|週一', '15-23', '特休'), ...rep(4, '甲|週二', '15-23', '補休'), ...rep(4, '甲|週三', '15-23', '')]).length);
 const off = run(rep(4, '甲|週三', '15-23', '排休'));
 t('固定某天改成休 → 問那天不排班', off.length === 1 && off[0].to === 'off' && off[0].day === '週三', JSON.stringify(off));
+const lvs = st => [9, 8, 7].map(i => ({ empName: '甲', date: c.asRecordDate(W[i], '週一'), shift: 'morning', status: st }));
+t('當天有劃休（只休早上也算）→ 是個案，不學；劃休取消的照算', !run(rep(3, '甲|週一', '15-23', '16-23'), cfg, '2026-W50', lvs('approved')).length && run(rep(3, '甲|週一', '15-23', '16-23'), cfg, '2026-W50', lvs('cancelled')).length === 1);
 t('還沒過去的週不看', !run(rep(3, '甲|週一', '15-23', '16-23'), cfg, '2026-W47').length);
 t('只看最近 8 次，太舊的不算', !run([...rep(3, '甲|週一', '15-23', '16-23', 2), ...rep(7, '甲|週二', '15-23', '15-23')]).length);
 t('正職改成 9 小時 → 會問並算加班；10 小時以上不問', (x => x.length === 1 && x[0].extraH === 1)(run(rep(3, '乙|週一', '7-15', '7-16'))) && !run(rep(3, '乙|週一', '7-15', '7-17')).length);
