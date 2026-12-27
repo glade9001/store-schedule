@@ -10,7 +10,7 @@ const setH = (ym, sched, emp) => { Object.keys(H).forEach(k => delete H[k]); Obj
 const w = '7-15';
 setH('2026-12', week('2026-W52', '甲', ['指休', w, w, w, '指休', w, w]));
 let m = c.restMarks('甲');
-t('那週只休一、五（五是國定假日）→ 一＝例、五＝國、少 1 天休息日', m.mark['2026-12-21'] === '例' && m.mark['2026-12-25'] === '國' && m.week['2026-12-27'] === '少 1 天休息日', JSON.stringify(m));
+t('那週只休一、五（五是國定假日）→ 一＝例、五＝國、那週列「例 1・國 1」', m.mark['2026-12-21'] === '例' && m.mark['2026-12-25'] === '國' && m.week['2026-12-27'] === '例 1・國 1', JSON.stringify(m));
 t('國定假日放假不佔六日應休', c.calcMonthOffDays('甲', '2026-12') === 1);
 setH('2026-12', week('2026-W50', '甲', ['排休', w, '指休', w, w, '排休', w]));
 m = c.restMarks('甲');

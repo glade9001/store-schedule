@@ -3585,7 +3585,11 @@ function restMarks(empName) {
   days.forEach((x, i) => {
     if(st[x.date] === 'off') mark[x.date] = TW_HOLIDAYS[x.date] ? '國' : x.restLabel === '例假' ? '例' : '休';
     const end = days[i - i % 7 + 6].date;
-    if(x.star) week[end] = '少 1 天休息日';
+    // 只列那週休了什麼，不下判斷（使用者 2026-12-28：寫「少 1 天休息日」會被當成違法）
+    if(x.star) {
+      const w = days.slice(i - i % 7, i - i % 7 + 7).map(d => d.date), n = f => w.filter(f).length;
+      week[end] = [['例', 1], ['國', n(d => st[d] === 'off' && TW_HOLIDAYS[d])], ['特', n(d => st[d] === 'annual')], ['補', n(d => st[d] === 'comp')]].filter(a => a[1]).map(a => a.join(' ')).join('・');
+    }
     if(x.noRest) week[end] = '沒有例假';
   });
   return { mark, week, st, from: rg.from, to: rg.to };
