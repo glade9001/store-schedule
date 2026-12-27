@@ -391,7 +391,7 @@ function renderQuickShiftBtns() {
   // ✅ 內建班別：特休/補休（固定顯示，不進系統設定）
   h+=`<button class="quick-shift-btn annual-leave" onclick="setModalShift('特休')">🏖️ 特休</button>`;
   h+=`<button class="quick-shift-btn comp-leave"   onclick="setModalShift('補休')">🗓️ 補休</button>`;
-  if(hsOptions(currentCell).length) h+=`<button class="quick-shift-btn hs" onclick="hsOpen()">🎌 國調</button>`; // 當月沒有可調的國定假日就不顯示
+  if(hsOptions(currentCell).length) h+=`<button class="quick-shift-btn hs" onclick="hsOpen()">🇹🇼 國調</button>`; // 當月沒有可調的國定假日就不顯示
   (appConfig.shifts||[]).filter(s=>s!=='清空').forEach(s => {
     const isOff=(s==='排休'||s==='指休');
     h+=`<button class="quick-shift-btn ${isOff?'off':''}" onclick="setModalShift('${s}')">${s}</button>`;
@@ -637,7 +637,7 @@ async function applyShift() {
     try { why = await hsBlockReason(document.getElementById('storeSelector').value, cell.dataset.emp, hsCellDate(cell), _hs); }
     catch(e) { why = '讀不到補休或薪資資料，請重新整理再試'; }
     if(currentCell !== cell) return;
-    if(why) { alert('🎌 ' + why); return; }
+    if(why) { alert('🇹🇼 ' + why); return; }
   }
 
   pushToUndo(currentCell);
@@ -761,7 +761,7 @@ async function applyShift() {
     const weekStr  = document.getElementById('weekSelector').value;
     deductLeave(empName, day, weekStr, prevShift, newShift);
 
-    // 🎌 國定假日補休偵測
+    // 🇹🇼 國定假日補休偵測
     const dIdx2  = dayNames.indexOf(day);
     if(dIdx2 >= 0) {
       const fullDate2 = weekDatesYmd(weekStr)[dIdx2];

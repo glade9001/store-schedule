@@ -165,7 +165,7 @@ async function checkHolidayCompOnSave(empName, fullDate, prevShift, newShift, em
   // 不再逐格詢問——按錯一次就對不上（美德國慶日 3 位正職有上班、補休卻被撤銷）。更早的週維持詢問（使用者 10/15：已過週次不補發）。
   if(wkOf >= HOL_RESYNC_FROM_WEEK) {
     const wasW = prevShift && !['排休','指休','特休','補休'].includes(prevShift), isW = newShift && !['排休','指休','特休','補休'].includes(newShift);
-    if(wasW !== isW) showToast(`🎌 ${fullDate} ${holidayName}：補休會依班表自動${isW ? '發放' : '收回'}`);
+    if(wasW !== isW) showToast(`🇹🇼 ${fullDate} ${holidayName}：補休會依班表自動${isW ? '發放' : '收回'}`);
     return;
   }
 
@@ -174,7 +174,7 @@ async function checkHolidayCompOnSave(empName, fullDate, prevShift, newShift, em
 
   if(!wasWorking && isWorking) {
     // 新增上班 → 提示發放補休
-    if(confirm(`🎌 ${fullDate} 是${holidayName}（國定假日）
+    if(confirm(`🇹🇼 ${fullDate} 是${holidayName}（國定假日）
 ${getDisplayName(empName)} 有上班，是否發放 1 天補休？`)) {
       const ok = await grantHolidayComp(empName, fullDate, holidayName);
       if(ok) showToast(`✅ 已發放 ${getDisplayName(empName)} ${fullDate} 補休`);

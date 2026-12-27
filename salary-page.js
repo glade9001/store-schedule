@@ -2617,7 +2617,7 @@ function renderMonthInfo() {
     }).join(' ');
 holidayHtml = `
       <div style="margin-bottom:10px;">
-        <div style="font-size:12px;font-weight:800;color:var(--text-muted);margin-bottom:6px;">🎌 本月國定假日</div>
+        <div style="font-size:12px;font-weight:800;color:var(--text-muted);margin-bottom:6px;">🇹🇼 本月國定假日</div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;">${hList}</div>
       </div>`;
   }
