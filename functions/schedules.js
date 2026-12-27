@@ -7,6 +7,7 @@ const { defineSecret } = require("firebase-functions/params");
 const { LINE_TOKEN, VAPID_PRIVATE } = require("./common");
 const R = require("./runners");
 require("./birthday"); // 登記 R.birthdayCheck
+require("./owner-monthly"); // 登記 R.ownerMonthlyPush
 const GB_TOKEN = defineSecret("LINE_GB_ACCESS_TOKEN"); // 同 groupbuy.js（團購機器人退群用）
 
 // 以 Cloud Scheduler 的「預定執行時間」判斷時段（重試時預定時間不變；手動執行沒有就用現在）
@@ -40,9 +41,9 @@ exports.scheduledEvery5Min = onSchedule(
   }
 );
 
-// 定時：04:30 每日清理＋系統費用、週一 08:00 CITY 手順同步、每月 1 日 09:00 薪資可查看通知、
+// 定時：04:30 每日清理＋系統費用、週一 08:00 CITY 手順同步、每月 1 日 09:00 薪資可查看通知、每天 09:00 檢查加盟主每月重點（6～20 號、一個月一則）、
 // 15/17/20:00 每日提醒（薪資簽收／店長摘要／缺卡提醒）、週五 18:00 自動發布＋國定假日補休同步。
-// 每個時段只會有一件事，所以重試（retryCount 3）只會重跑那一件；照原本設定，只有原本有重試的兩件失敗才丟出。
+// 除了 09:00（1 日薪資通知與每月重點不會同一天做事），每個時段只會有一件事，所以重試（retryCount 3）只會重跑那一件；照原本設定，只有原本有重試的兩件失敗才丟出。
 exports.scheduledTimedJobs = onSchedule(
   { schedule: "0,30 4,8,9,15,17,18,20 * * *", timeZone: "Asia/Taipei", region: "asia-east1", timeoutSeconds: 300, memory: "512MiB",
     secrets: [LINE_TOKEN, VAPID_PRIVATE], retryCount: 3 },
@@ -52,6 +53,7 @@ exports.scheduledTimedJobs = onSchedule(
     if (h === 4 && m === 30) jobs.push(["scheduledDailyCleanup", false]);
     if (h === 8 && m === 0 && dow === 1) jobs.push(["scheduledCitySync", false]);
     if (h === 9 && m === 0 && date === 1) jobs.push(["scheduledMonthlySalaryNotify", false]);
+    if (h === 9 && m === 0) jobs.push(["ownerMonthlyPush", false]);   // 每月 6～20 號檢查，一個月只發一則
     if ([15, 17, 20].includes(h) && m === 0) jobs.push(["scheduledDailyReminders", true]);   // 本身只在要重試的那件失敗時丟出
     if (h === 18 && m === 0 && dow === 5) jobs.push(["scheduledAutoPublishPush", true]);
     let retryErr = null;

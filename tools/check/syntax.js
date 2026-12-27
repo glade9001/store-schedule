@@ -33,5 +33,12 @@ try {
   noEp.length ? bad('雲端函式 export', '這些不是 Cloud Function（部署會失敗）：' + noEp.join('、')) : ok('雲端函式載入', names.length + ' 支');
 } catch (e) { bad('雲端函式載入', e.message.split('\n')[0]); }
 
+// 盤損月攤公式前後端兩份要一致（加盟主每月推播 vs 儀表板）
+{
+  const fs = require('fs'), rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+  const same = rd('functions/pnl-loss.js').split('\n').slice(1).join('\n').trim().replace('(module.exports);', '(window);') === rd('pnl-loss.js').trim();
+  same ? ok('盤損月攤公式前後端一致') : bad('盤損月攤公式', 'functions/pnl-loss.js 跟 pnl-loss.js 不一樣，請重新複製');
+}
+
 module.exports = {};
 if (require.main === module) require('./lib').done();
