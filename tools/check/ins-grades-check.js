@@ -16,7 +16,7 @@ const clone = x => JSON.parse(JSON.stringify(x));
   const Y = nt.year, jan = `${Y}-01`, dec = `${base.year}-12`;
   { const c0 = loadFront(['ins-grades.js']); nt.grades = nt.grades.map(g => c0.InsGrades.calcRow(g, nt)); }
   const mk = async (docs, ym) => {
-    const c = loadFront(['holidays.js', 'leave-rules.js', 'shift-utils.js', 'salary-calc.js', 'leave-settle.js', 'ins-grades.js', 'min-wage.js', 'salary-page.js']);
+    const c = loadFront(['holidays.js', 'leave-rules.js', 'shift-utils.js', 'salary-calc.js', 'rest-days.js', 'leave-settle.js', 'ins-grades.js', 'min-wage.js', 'salary-page.js']);
     await c.InsGrades.load({ collection: () => ({ doc: id => ({ get: async () => { if (docs[id] === 'ERR') throw new Error('x'); return { exists: !!docs[id], data: () => docs[id] }; } }) }) }, ym);
     return c;
   };

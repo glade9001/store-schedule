@@ -181,6 +181,8 @@ async function fetchAllStoreData() {
     const monthWeeks = new Set([weekStr]); // 當前班表週一定要讀（顯示用）
     const daysInMonth = new Date(schedYr, schedMo+1, 0).getDate();
     for(let d = 1; d <= daysInMonth; d++) monthWeeks.add(weekStrOfDate(new Date(schedYr, schedMo, d)));
+    // 前後各一週：檢查跨週連續上班（月初第一週要看得到上月底；2026-12-27）
+    [-7, 7].forEach(n => { const x = new Date(weekStringToDate(weekStr)); x.setDate(x.getDate() + n); monthWeeks.add(weekStrOfDate(x)); });
 
     // 平行讀取：本店員工 + 本週班表 + 跨店支援（其他店本週）+ displayName + 班別設定
     const [mainEmpSnap, mainWeekSnap, cfgSnap, accSnap] = await Promise.all([

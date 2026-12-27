@@ -46,7 +46,7 @@ function getMonthWeekendDays(ym) {
 
 function detectHolidayWork(empName, ym) { return SalaryCalc.detectHolidayWork(empName, ym, { scheduleData, holidays: TW_HOLIDAYS }); } // salary-calc.js
 
-function calcMonthOffDays(empName, ym) { return SalaryCalc.calcMonthOffDays(empName, ym, { scheduleData }); } // salary-calc.js
+function calcMonthOffDays(empName, ym) { return SalaryCalc.calcMonthOffDays(empName, ym, { scheduleData, holidays: TW_HOLIDAYS }); } // salary-calc.js
 
 function getDisplayName(empName) {
   return displayNameMap[empName] || empName;

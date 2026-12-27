@@ -26,7 +26,7 @@ function detectHolidayWork(empName, ym) { return SalaryCalc.detectHolidayWork(em
 // ✅ Bug4修正：「已休」只計排休/指休（例休），不含特休/補休
 // 特休/補休是員工另外請的假，不應抵銷週末例休義務
 // ✅ Bug5修正：時薪另計視為當日休假，計入已休
-function calcMonthOffDays(empName, ym) { return SalaryCalc.calcMonthOffDays(empName, ym, { scheduleData }); } // salary-calc.js
+function calcMonthOffDays(empName, ym) { return SalaryCalc.calcMonthOffDays(empName, ym, { scheduleData, holidays: TW_HOLIDAYS }); } // salary-calc.js
 
 // ===== 狀態 =====
 let currentUser = null;
@@ -982,6 +982,20 @@ async function _doGrantUnworked(empName, rec, emp, days) {
     showToast(`✅ 已發放 ${getDisplayName(empName)} ${days} 天應休未休補休`);
   } catch(e) { showToast('❌ 失敗：' + e.message); }
   hideLoading();
+}
+
+/** 應休明細：2026-12 起六日與國定假日分開列 */
+function restDetailRows(empName, actOff) {
+  const we = getMonthWeekendDays(currentMonth).total;
+  const row = (l, v) => `<div class="salary-row"><span class="salary-row-label">${l}</span><span class="salary-row-val">${v}</span></div>`;
+  if(currentMonth < SalaryCalc.REST_V2_FROM) return row('應休天數（六日）', `${we} 天`) + row('已休天數', `${actOff} 天`);
+  const h = SalaryCalc.holidayRest(empName, currentMonth, { scheduleData, holidays: TW_HOLIDAYS });
+  return row('應休', `${we + h.total} 天`)
+    + `<div style="font-size:11px;color:var(--text-muted);text-align:right;margin-top:-4px;">六日 ${we}${h.total ? `＋國定假日 ${h.total}` : ''}</div>`
+    + row('例休已休', `${actOff} 天`)
+    + (h.off ? row('國定假日放假', `${h.off} 天`) : '')
+    + (h.work ? row('國定假日上班（另給補休）', `${h.work} 天`) : '')
+    + (h.leave ? row('國定假日排了特休／補休', `<span style="color:#b45309;">${h.leave} 天，應改排休</span>`) : '');
 }
 
 async function confirmCompEarned(empName) {
@@ -3289,8 +3303,7 @@ function renderSalaryForm(emp, rec, idx, readonly) {
 
     col3 += `<div style="background:#fffbeb;border:1px dashed #fcd34d;padding:10px;border-radius:8px;margin-bottom:12px;">
       <div style="font-size:12px;font-weight:800;color:#b45309;margin-bottom:6px;">⚡ 應休未休補休發放</div>
-      <div class="salary-row"><span class="salary-row-label">應休天數（六日）</span><span class="salary-row-val">${getMonthWeekendDays(currentMonth).total} 天</span></div>
-      <div class="salary-row"><span class="salary-row-label">已休天數</span><span class="salary-row-val">${actOff} 天</span></div>
+      ${restDetailRows(emp.name, actOff)}
       <div class="salary-row"><span class="salary-row-label">未休天數（應補休）</span><span class="salary-row-val" style="color:${shortRest>0?'#d93025':'#1e293b'};">${shortRest} 天</span></div>
       <div class="salary-row" style="font-size:11px;color:var(--text-muted);"><span id="holidayCompNote-${emp.name.replace(/[^a-zA-Z0-9]/g,'_')}">※ 國定假日補休確認中...</span></div>
       ${unworkedHtml}
@@ -3559,6 +3572,24 @@ function getWeekDatesFromStr(weekStr) {
   return res;
 }
 
+// 例／休／國（2026-12 起，只給店長以上看；只是標示，不影響薪資）。規則同勞檢出勤表 rest-days.js：
+// 每週一～日最後一個休的日子＝例假，其餘＝休；國定假日沒上班＝國。跨月的週看完整一週。
+function restMarks(empName) {
+  const st = SalaryCalc.empDayStates(empName, { scheduleData }), emp = empList.find(e => e.name === empName) || {};
+  const [y, m] = currentMonth.split('-').map(Number), last = `${currentMonth}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
+  const rg = rdWeekRange(`${currentMonth}-01`, last), days = [];
+  for(let d = rg.from; d <= rg.to; d = shiftDateAdd(d, 1)) days.push({ date: d, rest: st[d] === 'off' && !TW_HOLIDAYS[d], known: !!st[d],
+    employed: !((emp.startDate && d < emp.startDate) || (emp.retireDate && d >= emp.retireDate)) });
+  rdLabelWeeks(days);
+  const mark = {}, week = {};
+  days.forEach((x, i) => {
+    if(st[x.date] === 'off') mark[x.date] = TW_HOLIDAYS[x.date] ? '國' : x.restLabel === '例假' ? '例' : '休';
+    const end = days[i - i % 7 + 6].date;
+    if(x.star) week[end] = '這週少 1 天休息日';
+    if(x.noRest) week[end] = '這週沒有例假';
+  });
+  return { mark, week };
+}
 function renderCalendar(empName, role) {
   const { empRecs, daysInMonth, firstWeekday } = buildCalendarData(empName, role);
   const [cy, cm] = currentMonth.split('-').map(Number);
@@ -3577,6 +3608,17 @@ function renderCalendar(empName, role) {
   const heads = dayLabels.map(d => `<div class="cal-head">${d}</div>`).join('');
   const empties = Array(startOffset).fill('<div class="cal-cell"></div>').join('');
   
+  const restInfo = !isPartTime && currentMonth >= SalaryCalc.REST_V2_FROM ? restMarks(empName) : null;
+  const cntMark = { 例: 0, 休: 0, 國: 0 };
+  // 週日（或月底）那格後面接一整列提醒
+  const weekNote = (ds, isLast) => {
+    if(!restInfo) return '';
+    const di = ['週一','週二','週三','週四','週五','週六','週日'].indexOf(shiftDayName(ds));
+    if(di !== 6 && !isLast) return '';
+    const t = restInfo.week[shiftDateAdd(ds, 6 - di)]; if(!t) return '';
+    const bad = t.includes('沒有例假');
+    return `<div style="grid-column:1/-1;font-size:11px;font-weight:800;text-align:right;padding:1px 4px 5px;color:${bad ? '#b91c1c' : '#b45309'};">${bad ? '⛔' : '⚠️'} ${t}</div>`;
+  };
   const cells = Array.from({length: daysInMonth}, (_, i) => {
     const d = i + 1;
     const rec = empRecs[d];
@@ -3629,7 +3671,10 @@ function renderCalendar(empName, role) {
     } else if(isRegOff) {
       // 排休/指休：淡紅灰色
       cellClass += ' leave';
-      valHtml = `<div class="cal-cell-val" style="font-size:11px;">休</div>`;
+      const ds = `${currentMonth}-${String(d).padStart(2, '0')}`, mk = (restInfo && restInfo.mark[ds]) || '休';
+      if(restInfo) cntMark[mk]++;
+      if(mk === '例') cellStyle += 'background:#fef3c7;border:1.5px solid #fbbf24;';
+      valHtml = `<div class="cal-cell-val" style="font-size:${restInfo ? 14 : 11}px;${mk === '例' ? 'color:#92400e;' : mk === '國' ? 'color:#c0392b;' : ''}">${mk}</div>`;
     } else if(shift) {
       if(isOT && !isPartTime) {
         cellClass += ' ot';
@@ -3655,7 +3700,7 @@ function renderCalendar(empName, role) {
       <div class="cal-cell-date" style="${isHoliday ? 'color:#c0392b;font-weight:900;' : isWeekend ? 'color:#94a3b8;' : ''}">${d}</div>
       ${valHtml}
       ${holidayBadge}
-    </div>`;
+    </div>` + weekNote(dateStr2, d === daysInMonth);
   }).join('');
   
   const totalR = Math.round(totalH*10)/10;
@@ -3673,7 +3718,7 @@ function renderCalendar(empName, role) {
     // ✅ Bug3修正：正職顯示出勤天數/例休天數/加班時數/補特休天數
     summaryHtml = `
       <div class="cal-summary-item">📅 出勤 ${workDays}天</div>
-      <div class="cal-summary-item" style="color:var(--danger);">😴 例休 ${offRegular}天</div>
+      <div class="cal-summary-item" style="color:var(--danger);">😴 ${restInfo ? `例 ${cntMark.例}・休 ${cntMark.休}${cntMark.國 ? `・國 ${cntMark.國}` : ''} 天` : `例休 ${offRegular}天`}</div>
       <div class="cal-summary-item" style="color:var(--accent);">⚡ 加班 ${totalOTR}h</div>
       ${offCompAnnual > 0 ? `<div class="cal-summary-item" style="color:#7c3aed;">📋 補特休 ${offCompAnnual}天</div>` : ''}
       ${offHourly > 0 ? `<div class="cal-summary-item" style="color:#7c3aed;">⏱️ 時薪另計 ${offHourly}天</div>` : ''}`;

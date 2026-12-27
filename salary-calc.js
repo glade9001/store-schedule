@@ -238,7 +238,44 @@ window.SalaryCalc = (function(){
   const isWorkShift = r => r.shift && r.shift !== '排休' && r.shift !== '指休' && r.shift !== '特休' && r.shift !== '補休';
 
   // 本月已休（例休：排休／指休；時薪另計視為休假）。只看本人名字的列（支援別店的班不算本店的休）
+  // 2026-12 起（使用者 2026-12-27）：
+  //   ① 國定假日另外算，不佔六日應休（那天休＝「國」，不列入這裡的天數）
+  //   ② 去別店支援的日子本店記「排休」，其實有上班 → 不算休
+  // 更早的月份照原本算法：已發布的薪資不動、也不重算出不一樣的數字。
+  const REST_V2_FROM = '2026-12';
+  /** 逐日狀態：{ 'YYYY-MM-DD': 'work'|'off'|'hourly'|'annual'|'comp' }；同一天有上班就算上班（含已核准的跨店支援） */
+  function empDayStates(empName, ctx){
+    const rank = { work: 5, hourly: 4, annual: 3, comp: 2, off: 1 }, out = {};
+    Object.entries(ctx.scheduleData || {}).forEach(([ws, recs]) => {
+      const [y, w] = ws.split('-W').map(Number), mon = week1MondayOf(y);
+      mon.setDate(mon.getDate() + (w - 1) * 7);
+      (recs || []).forEach(r => {
+        const di = WEEKDAY.indexOf(r.day);
+        if(di < 0 || !(r.name === empName || (r.approvalStatus === 'approved' && recBelongsTo(r, empName)))) return;
+        const st = r.isHourly === true ? 'hourly' : r.shift === '排休' || r.shift === '指休' ? 'off' : r.shift === '特休' ? 'annual' : r.shift === '補休' ? 'comp' : /\d/.test(r.shift || '') ? 'work' : '';
+        if(!st) return;
+        const d = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + di);
+        const k = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+        if(!out[k] || rank[st] > rank[out[k]]) out[k] = st;
+      });
+    });
+    return out;
+  }
+  /** 國定假日那幾天：放假幾天、上班幾天、請特補休幾天 */
+  function holidayRest(empName, ym, ctx){
+    const st = empDayStates(empName, ctx), o = { total: 0, off: 0, work: 0, leave: 0 };
+    monthHolidays(ym, ctx.holidays).forEach(h => {
+      const s = st[h.date]; if(!s) return;   // 未在職、還沒排
+      o.total++;
+      if(s === 'off') o.off++; else if(s === 'annual' || s === 'comp') o.leave++; else o.work++;
+    });
+    return o;
+  }
   function calcMonthOffDays(empName, ym, ctx){
+    if(ym >= REST_V2_FROM){
+      const st = empDayStates(empName, ctx), hol = ctx.holidays || {};
+      return Object.keys(st).filter(d => d.startsWith(ym) && (st[d] === 'off' || st[d] === 'hourly') && !hol[d]).length;
+    }
     const cm = Number(ym.split('-')[1]);
     let offDays = 0;
     Object.entries(ctx.scheduleData).forEach(([ws, recs]) => {
@@ -374,6 +411,6 @@ window.SalaryCalc = (function(){
   }
 
   return { ROLE_PART, NIGHT_MODES, calcNightShifts, nightAmount, nightCostOfShift, nightLabel, getWeekDatesFromStr, recBelongsTo, hourlyRate, calcDeduct, calcEmpHours, calcHourlySupportHours, grossFromParts,
-    effSalaryRole, monthHolidays, week1MondayOf, weekStrOfDate, monthWeeks, calcMonthOffDays, detectHolidayWork, calcEmpHolidayHours,
+    effSalaryRole, monthHolidays, week1MondayOf, weekStrOfDate, monthWeeks, calcMonthOffDays, REST_V2_FROM, empDayStates, holidayRest, detectHolidayWork, calcEmpHolidayHours,
     ptmMonthlyFor, calcPtmParts, ptmBreakdown, insExtraFor };
 })();

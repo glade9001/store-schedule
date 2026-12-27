@@ -583,23 +583,17 @@ function detectScheduleConflicts(empName, day, weekStr, newShift, newHours) {
   }
 
   // 3. 連續工作天數（第七天，軟擋 §36 七休一）
-  if(dayIdx >= 0) {
-    let consecutive = 0;
-    // 往前數連續工班天數（含今天）
-    for(let i = dayIdx; i >= 0; i--) {
-      const checkDay = dayNames[i];
-      const checkRec = appData.records.find(r =>
-        r.name === empName && r.day === checkDay && r.week === weekStr
-      );
-      const checkShift = (i === dayIdx) ? newShift : (checkRec?.shift || '');
-      if(checkShift && checkShift !== '排休' && checkShift !== '指休' && checkShift !== '清空') {
-        consecutive++;
-      } else { break; }
-    }
-    // 往後數（下週的連續情況不在本週計算，簡化處理）
-    if(consecutive >= 7) {
-      softBlocks.push({ rule:'weekly1off', measured: consecutive, msg:`本週連續出勤已達 ${consecutive} 天（未滿七休一）` });
-    }
+  // 2026-12-27：原本只數同一週，跨週連上抓不到（回推 3/30 起有 39 次 7 天以上）→ 用上面收好的所有班次逐日往前往後數
+  if(targetIvs.length) {
+    const worked = new Set(empIntervals.map(iv => dayKey(iv.start)));
+    const t0 = new Date(Math.min(...targetIvs.map(t => t.start)));
+    const at = n => dayKey(new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() + n).getTime());
+    let back = 0, fwd = 0;
+    while(back < 31 && worked.has(at(-back - 1))) back++;
+    while(fwd < 31 && worked.has(at(fwd + 1))) fwd++;
+    const run = back + 1 + fwd;
+    if(run >= 7) softBlocks.push({ rule:'weekly1off', measured: run, msg:`連續上班 ${run} 天（最多 6 天要休 1 天）` });
+    else if(run === 6) warnings.push('這樣會連續上班 6 天，隔天要排休');
   }
 
   return { warnings, errors, softBlocks };
@@ -656,7 +650,8 @@ async function applyShift() {
       } catch(e) { console.warn('補休檢查失敗:', e); }
     }
     if(newShift && newShift !== '排休' && newShift !== '指休' && newShift !== '清空') {
-      const { errors, softBlocks } = detectScheduleConflicts(empName, day, weekStr, newShift, newHours);
+      const { errors, softBlocks, warnings } = detectScheduleConflicts(empName, day, weekStr, newShift, newHours);
+      if(warnings.length && !errors.length && !softBlocks.length) showToast('⚠️ ' + warnings[0]);
 
       // 🔴 硬擋（時間重疊等）→ 必須中止
       if(errors.length > 0) {

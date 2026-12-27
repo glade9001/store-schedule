@@ -1,0 +1,48 @@
+// 例／休／國標示、應休天數（2026-12 起國定假日另計、支援日不算休）、跨週連續上班：假資料，不連線
+const { loadFront, ok, bad, done } = require('./lib'), fs = require('fs'), path = require('path'), vm = require('vm');
+const t = (n, c, d) => c ? ok(n) : bad(n, d);
+const c = loadFront(['holidays.js', 'leave-rules.js', 'shift-utils.js', 'salary-calc.js', 'rest-days.js', 'leave-settle.js', 'ins-grades.js', 'min-wage.js', 'salary-page.js']);
+const D = ['週一', '週二', '週三', '週四', '週五', '週六', '週日'];
+const week = (ws, name, arr, extra) => ({ [ws]: arr.map((s, i) => s ? { name, day: D[i], shift: s, ...(extra || {}) } : null).filter(Boolean) });
+const merge = (...a) => a.reduce((o, x) => { for (const k in x) o[k] = (o[k] || []).concat(x[k]); return o; }, {});
+const H = vm.runInContext('TW_HOLIDAYS', c);
+const setH = (ym, sched, emp) => { Object.keys(H).forEach(k => delete H[k]); Object.assign(H, { '2026-10-10': '國慶日', '2026-12-25': '行憲紀念日', '2027-01-01': '元旦' }); c.__s = sched; c.__e = Object.assign({ name: '甲', role: '正職' }, emp); vm.runInContext(`currentMonth='${ym}';scheduleData=__s;empList=[__e];`, c); };
+const w = '7-15';
+setH('2026-12', week('2026-W52', '甲', ['指休', w, w, w, '指休', w, w]));
+let m = c.restMarks('甲');
+t('那週只休一、五（五是國定假日）→ 一＝例、五＝國、少 1 天休息日', m.mark['2026-12-21'] === '例' && m.mark['2026-12-25'] === '國' && m.week['2026-12-27'] === '這週少 1 天休息日', JSON.stringify(m));
+t('國定假日放假不佔六日應休', c.calcMonthOffDays('甲', '2026-12') === 1);
+setH('2026-12', week('2026-W50', '甲', ['排休', w, '指休', w, w, '排休', w]));
+m = c.restMarks('甲');
+t('同週休三天 → 最後一天例、其他都是休、不提醒', m.mark['2026-12-12'] === '例' && m.mark['2026-12-07'] === '休' && m.mark['2026-12-09'] === '休' && !m.week['2026-12-13'], JSON.stringify(m));
+setH('2026-12', week('2026-W50', '甲', [w, w, w, w, w, w, w]));
+t('整週沒休 → 沒有例假', c.restMarks('甲').week['2026-12-13'] === '這週沒有例假');
+setH('2026-12', week('2026-W50', '甲', [w, w, w, '', '', '', '']));
+t('還沒排完的週不提醒', !Object.keys(c.restMarks('甲').week).length);
+setH('2026-12', week('2026-W50', '甲', [w, w, '特休', '補休', w, '指休', '排休']));
+m = c.restMarks('甲'); t('特休、補休不標例休', !m.mark['2026-12-09'] && !m.mark['2026-12-10'] && m.mark['2026-12-13'] === '例' && m.mark['2026-12-12'] === '休');
+const sup = (st) => merge(week('2026-W50', '甲', ['排休', w, w, w, w, '排休', '排休']), { '2026-W50': [{ name: '🆘待補1', day: '週一', shift: '23-7', supportEmp: '聯鑫-甲', approvalStatus: st }] });
+setH('2026-12', sup('approved')); t('支援別店那天（本店記排休）不算休', c.calcMonthOffDays('甲', '2026-12') === 2 && !c.restMarks('甲').mark['2026-12-07']);
+setH('2026-12', sup('pending')); t('支援還沒核准 → 照本店算休', c.calcMonthOffDays('甲', '2026-12') === 3);
+const oct = merge(week('2026-W41', '甲', ['排休', w, w, w, w, '排休', w]), { '2026-W41': [{ name: '🆘待補1', day: '週一', shift: '23-7', supportEmp: '聯鑫-甲', approvalStatus: 'approved' }] });
+setH('2026-10', oct); t('11 月以前照舊算法（已發布的月份不變）', c.calcMonthOffDays('甲', '2026-10') === 2 && !/國定假日 1/.test(c.restDetailRows('甲', 2)) && /應休天數（六日）/.test(c.restDetailRows('甲', 2)));
+setH('2026-12', week('2026-W52', '甲', ['指休', w, w, w, w, '排休', w]));
+t('明細：六日 8＋國定假日 1，上班的國定假日另給補休', /應休<\/span><span class="salary-row-val">9 天/.test(c.restDetailRows('甲', 2)) && /國定假日上班（另給補休）/.test(c.restDetailRows('甲', 2)));
+setH('2027-01', merge(week('2026-W53', '甲', [w, w, w, w, '排休', w, '排休'])));
+m = c.restMarks('甲'); t('跨年週：1/1＝國、1/3＝例', m.mark['2027-01-01'] === '國' && m.mark['2027-01-03'] === '例', JSON.stringify(m));
+setH('2026-12', week('2026-W50', '甲', [w, w, w, w, w, w, w]), { startDate: '2026-12-10' }); t('週中到職 → 那週不提醒', !Object.keys(c.restMarks('甲').week).length);
+
+// 排班：連續上班（跨週、跨店）
+const src = fs.readFileSync(path.join(__dirname, '../../schedule-v2-table.js'), 'utf8'), pg = fs.readFileSync(path.join(__dirname, '../../schedule-v2-page.js'), 'utf8');
+const g = loadFront(['leave-rules.js', 'shift-utils.js'], { }); g.document.getElementById = () => ({ value: '美德' });
+for (const [s, n] of [[pg, 'week1MondayOf'], [pg, 'weekStringToDate'], [src, 'detectScheduleConflicts']]) vm.runInContext(s.match(new RegExp('\\nfunction ' + n + '\\([\\s\\S]*?\\n}\\n'))[0], g);
+vm.runInContext(`var dayNames=${JSON.stringify(D)};var appData={records:[],allStoresRecords:[]};`, g);
+const run = (recs, all, ws, day, sh) => { g.appData.records = recs; g.appData.allStoresRecords = all || []; return g.detectScheduleConflicts('甲', day, ws, sh); };
+const R = (ws, a) => a.map((s, i) => s && { week: ws, day: D[i], name: '甲', shift: s }).filter(Boolean);
+const has = r => r.softBlocks.find(x => x.rule === 'weekly1off');
+t('跨週連上第 7 天 → 擋（要選理由）', (x => x && x.measured === 7)(has(run([...R('2026-W50', ['', '', '', w, w, w, w]), ...R('2026-W51', [w, w])], [], '2026-W51', '週三', w))));
+t('連上第 6 天 → 提醒隔天要休', (r => !has(r) && /隔天要排休/.test(r.warnings[0] || ''))(run([...R('2026-W50', ['', '', '', w, w, w, w]), ...R('2026-W51', [w])], [], '2026-W51', '週二', w)));
+t('補中間空格讓前後接起來 → 也抓得到', (x => x && x.measured === 7)(has(run(R('2026-W51', [w, w, w, '', w, w, w]), [], '2026-W51', '週四', w))));
+t('去別店支援也算上班', !!has(run(R('2026-W51', [w, w, w, w, w]), [{ _store: '聯鑫', week: '2026-W51', day: '週六', name: '🆘待補1', shift: w, supportEmp: '美德-甲', approvalStatus: 'approved' }], '2026-W51', '週日', w)));
+t('中間有休 → 不擋', !has(run(R('2026-W51', [w, w, w, '排休', w, w]), [], '2026-W51', '週日', w)));
+done();
