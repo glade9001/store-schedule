@@ -86,7 +86,7 @@ var BG_CATALOG = [{"sku": "511369", "name": "KT 雙面包+鑰匙圈福袋", "ip"
 {"sku": "511560", "name": "KT Bmx冷暖兩用扇福袋", "ip": "KT", "kind": "冷暖扇・電暖器", "price": 1999, "draws": 5, "snack": 0, "img": "kitty", "box": [[64.9, 17.8, 8.7, 37.2]]},
 {"sku": "511563", "name": "史努比Bmx冷暖兩用扇福袋", "ip": "史努比", "kind": "冷暖扇・電暖器", "price": 1999, "draws": 5, "snack": 0, "img": "snoopy", "box": [[50.9, 16.0, 7.8, 29.5]]},
 {"sku": "511564", "name": "咖波Bmx冷暖兩用扇福袋", "ip": "咖波", "kind": "冷暖扇・電暖器", "price": 1999, "draws": 5, "snack": 0, "img": "capoo", "box": [[28.4, 44.8, 10.4, 37.8]]},
-{"sku": "511566", "name": "西村Bmx冷暖兩用扇福袋", "ip": "西村", "kind": "冷暖扇・電暖器", "price": 1999, "draws": 5, "snack": 0},
+{"sku": "511566", "name": "西村Bmx冷暖兩用扇福袋", "ip": "西村", "kind": "冷暖扇・電暖器", "price": 1999, "draws": 5, "snack": 0, "img": "511566-l", "box": []},
 {"sku": "511567", "name": "線條狗Bmx冷暖兩用扇福袋", "ip": "線條狗", "kind": "冷暖扇・電暖器", "price": 1999, "draws": 5, "snack": 0, "img": "maltese", "box": [[56.7, 45.5, 9.3, 36.0]]},
 {"sku": "511569", "name": "拉拉熊Bmx冷暖兩用扇福袋", "ip": "拉拉熊", "kind": "冷暖扇・電暖器", "price": 1999, "draws": 5, "snack": 0, "img": "rilakkuma", "box": [[43.7, 42.6, 11.9, 41.3]]},
 {"sku": "511571", "name": "KT Bmx兩用電暖器福袋", "ip": "KT", "kind": "冷暖扇・電暖器", "price": 1999, "draws": 5, "snack": 0, "img": "kitty", "box": [[23.7, 63.5, 15.9, 20.5]]},
