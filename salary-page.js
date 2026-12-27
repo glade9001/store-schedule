@@ -3575,21 +3575,21 @@ function getWeekDatesFromStr(weekStr) {
 // 例／休／國（2026-12 起，只給店長以上看；只是標示，不影響薪資）。規則同勞檢出勤表 rest-days.js：
 // 每週一～日最後一個休的日子＝例假，其餘＝休；國定假日沒上班＝國。跨月的週看完整一週。
 function restMarks(empName) {
-  const st = SalaryCalc.empDayStates(empName, { scheduleData }), emp = empList.find(e => e.name === empName) || {};
+  const st = SalaryCalc.empDayStates(empName, { scheduleData }), hol = SalaryCalc.empHolidays(empName, { scheduleData, holidays: TW_HOLIDAYS }), emp = empList.find(e => e.name === empName) || {};
   const [y, m] = currentMonth.split('-').map(Number), last = `${currentMonth}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
   const rg = rdWeekRange(`${currentMonth}-01`, last), days = [];
-  for(let d = rg.from; d <= rg.to; d = shiftDateAdd(d, 1)) days.push({ date: d, rest: st[d] === 'off' && !TW_HOLIDAYS[d], known: !!st[d],
+  for(let d = rg.from; d <= rg.to; d = shiftDateAdd(d, 1)) days.push({ date: d, rest: st[d] === 'off' && !hol[d], known: !!st[d],
     employed: !((emp.startDate && d < emp.startDate) || (emp.retireDate && d >= emp.retireDate)) });
   rdLabelWeeks(days);
   const mark = {}, week = {};
   days.forEach((x, i) => {
-    if(st[x.date] === 'off') mark[x.date] = TW_HOLIDAYS[x.date] ? '國' : x.restLabel === '例假' ? '例' : '休';
+    if(st[x.date] === 'off') mark[x.date] = hol[x.date] ? '國' : x.restLabel === '例假' ? '例' : '休';
     const end = days[i - i % 7 + 6].date;
     // 給店長、加盟主看有沒有違法可能：可補救的寫要做什麼，不行的寫不行（使用者 2026-12-28）
     if(x.star) week[end] = '少 1 天休息日，要員工同意並給加班費或補休';
     if(x.noRest) week[end] = '沒有例假，員工同意也不行，要調班';
   });
-  return { mark, week, st, from: rg.from, to: rg.to };
+  return { mark, week, st, hol, from: rg.from, to: rg.to };
 }
 function renderCalendar(empName, role) {
   const { empRecs, daysInMonth, firstWeekday } = buildCalendarData(empName, role);
@@ -3651,7 +3651,7 @@ function renderCalendar(empName, role) {
 
     let cellClass = 'cal-cell';
     let valHtml = '';
-    let cellStyle = '';
+    let cellStyle = '', swapNote = '';
 
     // 國定假日判斷
     const dateStr2 = `${String(cy).padStart(4,'0')}-${String(cm).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
@@ -3677,6 +3677,7 @@ function renderCalendar(empName, role) {
       cellClass += ' leave';
       const ds = `${currentMonth}-${String(d).padStart(2, '0')}`, mk = (restInfo && restInfo.mark[ds]) || '休';
       if(restInfo) cntMark[mk]++;
+      swapNote = mk === '國' && !TW_HOLIDAYS[ds] ? '國調' : '';
       if(mk === '例') cellStyle += 'background:#fef3c7;border:1.5px solid #fbbf24;';
       valHtml = `<div class="cal-cell-val" style="font-size:${restInfo ? 14 : 11}px;${mk === '例' ? 'color:#92400e;' : mk === '國' ? 'color:#c0392b;' : ''}">${mk}</div>`;
     } else if(shift) {
@@ -3695,10 +3696,10 @@ function renderCalendar(empName, role) {
 
     // 國定假日標記（紅色日期 + 假日名稱）
     if(isHoliday && !isOff) cellStyle += 'border:1.5px solid #fca5a5;';
-    if(isHoliday && isRegOff) cellStyle += 'background:#fce8e6;';
+    if(isHoliday && isRegOff && !(restInfo && !restInfo.hol[dateStr2])) cellStyle += 'background:#fce8e6;';
     const holidayBadge = isHoliday
-      ? `<div style="font-size:8px;color:#c0392b;font-weight:800;line-height:1.2;margin-top:1px;word-break:keep-all;">${holiday}</div>`
-      : '';
+      ? `<div style="font-size:8px;color:#c0392b;font-weight:800;line-height:1.2;margin-top:1px;word-break:keep-all;">${holiday}${restInfo && !restInfo.hol[dateStr2] ? '（已調）' : ''}</div>`
+      : swapNote ? `<div style="font-size:8px;color:#c0392b;font-weight:800;">${swapNote}</div>` : '';
 
     return `<div class="${cellClass}" style="${cellStyle}">
       <div class="cal-cell-date" style="${isHoliday ? 'color:#c0392b;font-weight:900;' : isWeekend ? 'color:#94a3b8;' : ''}">${d}</div>

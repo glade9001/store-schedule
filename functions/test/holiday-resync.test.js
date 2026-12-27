@@ -88,6 +88,28 @@ const rec = (name, shift, extra) => ({ week: W, day: "週五", name, shift, loca
   const want = { P1: 1, P2: 1, P3: 0, P4: 0, P5: 1, P6: 0, P7: 1, P8: 1 };
   await waitFor(nx, want, "交界判斷"); await sleep(1500); assert.deepStrictEqual(await nx(), want);
   console.log("✓ 1/1 才轉正職→發、1/1 轉工讀→不發、2/1 才轉→照發、當月薪資領工讀→不發、以前轉過工讀又回任→照發");
+  // 國調（2027-01 起）：1/1 調到 1/6（別週）→ 1/1 上班不發補休；取消就恢復
+  const w1 = db.doc("stores/聯鑫/weeks/2027-W01"), sup = db.doc("stores/美德/weeks/2027-W01"), day = (name, d, shift, x) => ({ week: "2027-W01", day: d, name, shift, location: "本店", ...x });
+  const nj = async (n) => { let v = 0; const s = await db.doc(`employees/${n}/leaveLog/2027-01`).get(); ((s.exists && s.data().records) || []).forEach((r) => { if (r.date === N) v += r.type === "comp_earn" ? 1 : -1; }); return v; };
+  const P1 = () => nj("P1");
+  await w1.set({ records: [day("P1", "週三", "排休", { holSwap: N })] });
+  await waitFor(P1, 0, "調走 → 收回"); assert.strictEqual(await nj("P2"), 1, "別人不受影響");
+  const wx = db.doc(`stores/聯鑫/weeks/${X}`), rx = (await wx.get()).data().records;
+  await wx.set({ records: rx.map((r) => r.name === "P1" ? { ...r, shift: "8-16" } : r) }, { merge: true });
+  await sleep(3000); assert.strictEqual(await P1(), 0, "調走後再改 1/1 的班，仍不發");
+  await w1.set({ records: [day("P1", "週三", "7-15", { holSwap: N })] });
+  await waitFor(P1, 1, "那天改成上班（殘留 holSwap）→ 恢復");
+  await w1.set({ records: [day("P1", "週三", "排休", { holSwap: N })] });
+  await waitFor(P1, 0, "再調一次");
+  await sup.set({ records: [{ week: "2027-W01", day: "週三", name: "🆘待補1", shift: "15-23", supportEmp: "聯鑫-P1", approvalStatus: "approved" }] });
+  await waitFor(P1, 1, "調過去那天又去支援 → 沒放到假，恢復補休");
+  await sup.set({ records: [] });
+  await waitFor(P1, 0, "支援取消 → 又算調走");
+  await w1.set({ records: [day("P1", "週三", "排休")] });
+  await waitFor(P1, 1, "取消國調 → 恢復");
+  await db.doc("stores/美德/weeks/2026-W53").set({ records: [{ week: "2026-W53", day: "週三", name: "A", shift: "排休", location: "本店", holSwap: D }] });
+  await sleep(3000); assert.strictEqual(await net("A"), 1, "2026-12 不適用");
+  console.log("✓ 國調：調走不發、取消恢復、去支援恢復、2026 年不適用");
   console.log("✅ 國定假日補休自動對齊全部通過");
   process.exit(0);
 })().catch((e) => { console.error("❌", e.message); process.exit(1); });

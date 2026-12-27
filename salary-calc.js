@@ -261,10 +261,32 @@ window.SalaryCalc = (function(){
     });
     return out;
   }
+  /**
+   * 國調（國定假日調移，2026-12-28）：這個人實際適用的國定假日 { 日期: 名稱 }。
+   * 班表格子是排休＋holSwap（原本的國定假日）→ 原本那天拿掉、換成這天。限同月、一個假日只調一次、那天真的有休才算。
+   * 規則同 schedule-v2-holswap.js、functions/schedule.js holSwapsOf
+   */
+  const HOLSWAP_FROM = '2027-01';
+  function empHolidays(empName, ctx){
+    const base = ctx.holidays || {}, out = { ...base }, used = {}, list = [];
+    Object.entries(ctx.scheduleData || {}).forEach(([ws, recs]) => (recs || []).forEach(r => {
+      if(!r || !r.holSwap || r.name !== empName || !(r.shift === '排休' || r.shift === '指休')) return;
+      const di = WEEKDAY.indexOf(r.day); if(di < 0) return;
+      const [y, w] = ws.split('-W').map(Number), d = week1MondayOf(y); d.setDate(d.getDate() + (w - 1) * 7 + di);
+      list.push([`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`, r.holSwap]);
+    }));
+    if(!list.length) return out;
+    const st = empDayStates(empName, ctx);
+    list.sort((a, b) => a[0].localeCompare(b[0])).forEach(([to, from]) => {
+      if(from.slice(0, 7) !== to.slice(0, 7) || to.slice(0, 7) < HOLSWAP_FROM || !base[from] || base[to] || used[from] || st[to] !== 'off') return;
+      used[from] = 1; delete out[from]; out[to] = base[from];
+    });
+    return out;
+  }
   /** 國定假日那幾天：放假幾天、上班幾天、請特補休幾天 */
   function holidayRest(empName, ym, ctx){
     const st = empDayStates(empName, ctx), o = { total: 0, off: 0, work: 0, leave: 0 };
-    monthHolidays(ym, ctx.holidays).forEach(h => {
+    monthHolidays(ym, empHolidays(empName, ctx)).forEach(h => {
       const s = st[h.date]; if(!s) return;   // 未在職、還沒排
       o.total++;
       if(s === 'off') o.off++; else if(s === 'annual' || s === 'comp') o.leave++; else o.work++;
@@ -273,7 +295,7 @@ window.SalaryCalc = (function(){
   }
   function calcMonthOffDays(empName, ym, ctx){
     if(ym >= REST_V2_FROM){
-      const st = empDayStates(empName, ctx), hol = ctx.holidays || {};
+      const st = empDayStates(empName, ctx), hol = empHolidays(empName, ctx);
       return Object.keys(st).filter(d => d.startsWith(ym) && (st[d] === 'off' || st[d] === 'hourly') && !hol[d]).length;
     }
     const cm = Number(ym.split('-')[1]);
@@ -295,7 +317,7 @@ window.SalaryCalc = (function(){
   // ⚠️ 原本 my-salary 那份只看本人名字、而且把特休／補休當上班（員工端會看到「國定假日上班」其實是請特休），2026-10-16 統一成這份
   function detectHolidayWork(empName, ym, ctx){
     const worked = [];
-    monthHolidays(ym, ctx.holidays).forEach(h => {
+    monthHolidays(ym, empHolidays(empName, ctx)).forEach(h => {
       const hm = Number(h.date.slice(5, 7)), hd = Number(h.date.slice(8, 10));
       let hasWork = false;
       Object.entries(ctx.scheduleData).forEach(([ws, recs]) => {
@@ -475,6 +497,6 @@ window.SalaryCalc = (function(){
   }
 
   return { ROLE_PART, NIGHT_MODES, calcNightShifts, nightAmount, nightCostOfShift, nightLabel, getWeekDatesFromStr, recBelongsTo, hourlyRate, calcDeduct, calcEmpHours, calcHourlySupportHours, grossFromParts,
-    effSalaryRole, monthHolidays, week1MondayOf, weekStrOfDate, monthWeeks, calcMonthOffDays, REST_V2_FROM, empDayStates, holidayRest, detectHolidayWork, calcEmpHolidayHours,
+    effSalaryRole, monthHolidays, week1MondayOf, weekStrOfDate, monthWeeks, calcMonthOffDays, REST_V2_FROM, empDayStates, empHolidays, holidayRest, detectHolidayWork, calcEmpHolidayHours,
     ptmMonthlyFor, calcPtmParts, ptmBreakdown, insExtraFor, costPartsOf, explainCost };
 })();

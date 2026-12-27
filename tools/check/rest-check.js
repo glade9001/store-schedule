@@ -60,4 +60,28 @@ setH('2026-12', merge(week('2026-W49', '甲', ['排休', w, w, w, w, w, '排休'
   const sd = { ym: '2026-12', store: '測試店', last: '2026-12-31' }, mgr = a.lrSheetHtml(sd, x, null), emp = a.lrSheetHtml(sd, x, null, true);
   t('員工端出勤表：沒有＊與無休提示，例假與其他備註照留', !/＊|無休|norest/.test(emp) && /<b>例假<\/b>/.test(emp) && /遲到 5 分/.test(emp));
   t('店長端出勤表照舊', /例假＊/.test(mgr) && /本週無休/.test(mgr) && /sh-norest/.test(mgr)); }
+// 國調：1/1 → 1/6（2027-01 起）
+{ const swap = (d, extra) => merge(week('2026-W53', '甲', ['指休', w, w, w, d, w, w]), { '2027-W01': D.map((day, i) => ({ name: '甲', day, shift: [w, w, '排休', w, w, '排休', '排休'][i], ...(i === 2 ? { holSwap: '2027-01-01' } : {}) })).concat(extra || []) });
+  setH('2027-01', swap('排休')); let m = c.restMarks('甲');
+  t('國調：1/1 變休、1/6 變國，那週不再少休', m.mark['2027-01-01'] === '例' && m.mark['2026-12-28'] === '休' && m.mark['2027-01-06'] === '國' && !m.week['2027-01-03'] && !m.week['2027-01-10'], JSON.stringify(m.mark) + JSON.stringify(m.week));
+  t('國調：例休天數與國定假日天數', c.calcMonthOffDays('甲', '2027-01') === 3 && /國定假日放假<\/span><span class="salary-row-val">1 天/.test(c.restDetailRows('甲', 3)));
+  const h = c.renderCalendar('甲', '正職'); t('月曆標出國調', /國調/.test(h) && /（已調）/.test(h));
+  setH('2027-01', swap(w)); t('國調：1/1 上班不算國定假日上班', c.detectHolidayWork('甲', '2027-01').length === 0);
+  setH('2027-01', swap(w, [{ name: '🆘待補1', day: '週三', shift: '15-23', supportEmp: '美德-甲', approvalStatus: 'approved' }]));
+  t('調過去那天去支援 → 國調不算數', c.detectHolidayWork('甲', '2027-01').length === 1);
+  setH('2027-01', { '2026-W53': [{ name: '甲', day: '週五', shift: w }, { name: '甲', day: '週三', shift: '排休', holSwap: '2027-01-01' }] });
+  t('不可跨月調', c.detectHolidayWork('甲', '2027-01').length === 1);
+  setH('2026-12', { '2026-W52': [{ name: '甲', day: '週五', shift: w }], '2026-W53': [{ name: '甲', day: '週三', shift: '排休', holSwap: '2026-12-25' }] });
+  t('2026-12 不適用國調', c.detectHolidayWork('甲', '2026-12').length === 1); }
+{ // 排班頁選單
+  const a = loadFront(['holidays.js', 'leave-rules.js', 'shift-utils.js', 'schedule-v2-holswap.js']);
+  const T = { '2026-09-25': '中秋節', '2026-12-25': '行憲紀念日', '2027-02-05': '甲節', '2027-02-08': '乙節' }, cell = (wk, day, emp = '甲') => ({ dataset: { emp, day, week: wk, holswap: '' } });
+  Object.assign(a, { TW_HOLIDAYS_SCHED: T, dayNames: D, isPartTimeEmp: e => e.role === '工讀', weekDatesYmd: ws => { const [y, n] = ws.split('-W').map(Number), m0 = a.shiftDateAdd; let d = y + '-01-04'; while (a.shiftDayName(d) !== '週一') d = m0(d, -1); d = m0(d, (n - 1) * 7); return D.map((_, i) => m0(d, i)); } });
+  a.document.getElementById = id => ({ value: id === 'weekSelector' ? '2027-W06' : '測試店', style: {} });
+  a.appData = { employees: [{ name: '甲', role: '正職' }, { name: '乙', role: '工讀' }], records: [], allStoresRecords: [] };
+  const o = (...x) => a.hsOptions(cell(...x)).join();
+  t('選單：列當月國定假日', o('2027-W06', '週三') === '2027-02-05,2027-02-08', o('2027-W06', '週三'));
+  t('選單：國定假日當天、當月沒有、工讀、待補列、2027 年以前都不顯示', !o('2027-W06', '週一') && !o('2027-W10', '週三') && !o('2027-W06', '週三', '乙') && !o('2027-W06', '週三', '🆘待補1') && !o('2026-W52', '週三'));
+  a.appData.records = [{ name: '甲', week: '2027-W06', day: '週二', shift: '排休', holSwap: '2027-02-08' }];
+  t('選單：已調走的不再列', o('2027-W06', '週三') === '2027-02-05' && o('2027-W06', '週二') === '2027-02-05,2027-02-08'); }
 done();

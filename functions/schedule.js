@@ -584,6 +584,33 @@ function holIsPartTime(date, e, acc, rec) {
   if (rec && rec.role) return pt(rec.role, rec.payAsPartTime);
   return pt(e.role, e.payAsPartTime);
 }
+/**
+ * 國調（國定假日調移，2026-12-28）：這家店這個月已調走的國定假日 → Set「姓名|原本的國定假日」，這些不發補休。
+ * 班表格子＝排休＋holSwap。限同月、一個假日只調一次、調過去那天沒有去別店支援才算。規則同 salary-calc.js empHolidays。
+ */
+const HOLSWAP_FROM = "2027-01";
+async function holSwapsOf(db, store, ym, hol) {
+  const out = new Set(); if (ym < HOLSWAP_FROM) return out;
+  const last = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).getUTCDate(), weeks = [];
+  for (let d = 1; d <= last; d++) { const w = weekStrOfTp(new Date(`${ym}-${String(d).padStart(2, "0")}T00:00:00Z`)); if (!weeks.includes(w)) weeks.push(w); }
+  const stores = (await getAllStores(db)).filter((x) => x !== "人力支援" && x !== store);
+  for (const w of weeks) {
+    const s = await db.collection("stores").doc(store).collection("weeks").doc(w).get(); // 讀不到就丟錯，不可當成沒調（會多發）
+    const list = ((s.exists && s.data().records) || []).filter((r) => r && r.holSwap && ["排休", "指休"].includes(r.shift));
+    if (!list.length) continue;
+    const mon = weekMonStrOf(w), away = new Set();
+    for (const st of stores) {
+      const o = await db.collection("stores").doc(st).collection("weeks").doc(w).get();
+      ((o.exists && o.data().records) || []).forEach((r) => { if (r && r.approvalStatus === "approved" && String(r.supportEmp || "").startsWith(store + "-") && !HOL_OFF.includes(String(r.shift || "").trim())) away.add(`${r.supportEmp.slice(store.length + 1)}|${r.day}`); });
+    }
+    for (const r of list) {
+      const di = WEEK_DAYS.indexOf(r.day); if (di < 0) continue;
+      const to = addDaysStr(mon, di);
+      if (to.slice(0, 7) === ym && String(r.holSwap).slice(0, 7) === ym && hol[r.holSwap] && !hol[to] && !away.has(`${r.name}|${r.day}`)) out.add(`${r.name}|${r.holSwap}`);
+    }
+  }
+  return out;
+}
 async function syncHolidayCompForWeek(db, store, weekStr, by, dryRun, opts) {
   const mon = weekMonStrOf(weekStr), dates = WEEK_DAYS.map((_, i) => addDaysStr(mon, i));
   const years = [...new Set(dates.map((d) => d.slice(0, 4)))], hol = {};
@@ -616,6 +643,8 @@ async function syncHolidayCompForWeek(db, store, weekStr, by, dryRun, opts) {
     const s = await db.collection("stores").doc(store).collection("salary").doc(m).get();
     recsOf[m] = {}; ((s.exists && s.data().records) || []).forEach((r) => { if (r && r.empName) recsOf[m][r.empName] = r; });
   }
+  const swapped = new Set();
+  for (const m of [...new Set(holDays.map((h) => h.d.slice(0, 7)))]) (await holSwapsOf(db, store, m, hol)).forEach((k) => swapped.add(k));
   const out = { granted: [], revoked: [] }, now = new Date().toISOString();
   for (const name of Object.keys(emps)) {
     const e = emps[name];
@@ -634,10 +663,10 @@ async function syncHolidayCompForWeek(db, store, weekStr, by, dryRun, opts) {
         });
         return net;
       };
-      const target = isWorking ? 1 : 0;
+      const target = isWorking && !swapped.has(`${name}|${h.d}`) ? 1 : 0; // 已國調到別天 → 那天是一般上班，不發補休
       // 讀淨額→寫差額放在同一個交易：連續改班觸發的多次對齊同時跑時，Firestore 會讓後到的重讀重算，不會重複發放／收回（Codex 12/6 審查）
       const plan = (net) => {
-        if (net === target || (net > 1 && isWorking)) return null;
+        if (net === target || (net > 1 && target)) return null;
         const diff = target - net; // +1 發放、−1 撤銷（net 異常時一次補齊到 target）
         return { diff, rec: { date: h.d, type: diff > 0 ? "comp_earn" : "comp_cancel", days: Math.abs(diff), source: "holiday", savedBy: by, ts: Date.now(),
           note: `${h.d} ${h.name} 國定假日補休${diff > 0 ? "" : "撤銷"}（班表${opts && opts.resync ? "修改" : "發布"}時依班表${diff > 0 ? "發放" : "撤銷"}）` } };
@@ -673,10 +702,23 @@ async function syncHolidayCompForWeek(db, store, weekStr, by, dryRun, opts) {
 // 發布後改班 → 國定假日補休自動重新對齊（2026-12-06）。只處理「已同步過」的週；改到的人可能是別店支援，所以三店都重對。
 // 班表內容沒變（只改了發布旗標、備註以外的欄位）或這週沒有國定假日就不做事。
 const HOL_RESYNC_FROM_WEEK = "2026-W42"; // 發布時同步（10/15 34dee87）從這週起；同 schedule-v2-leave.js
-function holRecKey(r) { return r ? [r.name, r.day, String(r.shift || "").trim(), r.supportEmp || "", r.approvalStatus || ""].join("|") : ""; }
+function holRecKey(r) { return r ? [r.name, r.day, String(r.shift || "").trim(), r.supportEmp || "", r.approvalStatus || "", r.holSwap || ""].join("|") : ""; }
 async function resyncHolidayCompOnEdit(db, weekStr, before, after, by) {
   const a = (after.records || []).map(holRecKey).sort().join("\n"), b = (before.records || []).map(holRecKey).sort().join("\n");
   if (a === b) return;
+  // 國調新增、取消、或那天改成去支援：原本的國定假日可能在別週 → 那一週也要重新對齊
+  const swapWeeks = new Set();
+  const recsA = after.records || [], recsB = before.records || [];
+  const collect = (rs) => rs.forEach((r) => { if (r && /^\d{4}-\d{2}-\d{2}$/.test(r.holSwap || "")) swapWeeks.add(weekStrOfTp(new Date(`${r.holSwap}T00:00:00Z`))); });
+  collect(recsA); collect(recsB);
+  const supKey = (rs) => rs.filter((r) => r && r.supportEmp).map(holRecKey).sort().join("\n");
+  if (supKey(recsA) !== supKey(recsB)) for (const st of (await getAllStores(db)).filter((x) => x !== "人力支援")) {
+    const s = await db.collection("stores").doc(st).collection("weeks").doc(weekStr).get(); collect((s.exists && s.data().records) || []);
+  }
+  swapWeeks.delete(weekStr);
+  for (const w of [...swapWeeks, weekStr]) await resyncHolidayWeek(db, w, by);
+}
+async function resyncHolidayWeek(db, weekStr, by) {
   const mon = weekMonStrOf(weekStr), dates = WEEK_DAYS.map((_, i) => addDaysStr(mon, i)), hol = {};
   for (const y of [...new Set(dates.map((d) => d.slice(0, 4)))]) {
     const hs = await db.collection("settings").doc("holidays").collection("years").doc(y).get().catch(() => null);

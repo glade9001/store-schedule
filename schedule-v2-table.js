@@ -74,6 +74,7 @@ function buildCellButton(emp, eIdx, day, store, weekStr, isReadonly) {
   btn.dataset.approval = rec.approvalStatus || '';
   btn.dataset.reqoff = rec.requestOff || false;
   btn.dataset.lawoverrides = (rec.lawOverrides && rec.lawOverrides.length) ? JSON.stringify(rec.lawOverrides) : '';
+  btn.dataset.holswap = hsIsSwap(rec) ? rec.holSwap : ''; // 國調：調自哪個國定假日（schedule-v2-holswap.js）
   btn.dataset.draft = rec.draft ? 'true' : ''; // 🤖 草稿排的格子（店長改過就拿掉）→「依最新劃休重排」只重排這些
   btn.dataset.eidx = eIdx;
 
@@ -194,7 +195,9 @@ function updateCellUI(btn, extraHtml='') {
     btn.innerHTML=txt+extraHtml; return;
   }
 
-  if(s==='指休') { txt='休'; btn.classList.add('zhi-xiu'); }
+  // 國調只給能排班的人看；其他人照常看到「休」
+  if(btn.dataset.holswap && (s==='排休'||s==='指休') && canScheduleStore(document.getElementById('storeSelector').value)) { txt=`國調<br><small>${hsMd(btn.dataset.holswap)}</small>`; btn.classList.add('pai-xiu'); }
+  else if(s==='指休') { txt='休'; btn.classList.add('zhi-xiu'); }
   else if(s==='排休') { txt='休'; btn.classList.add('pai-xiu'); }
   // ✅ 特休/補休：專屬樣式，不走 shift-morning/night
   else if(s==='特休') { txt='🏖️<br><small>特休</small>'; btn.classList.add('annual-leave'); }
@@ -319,6 +322,7 @@ function handleCellClick(btn, eIdx, isVirtual) {
     }
   }
   renderQuickShiftBtns();
+  hsReset(isVirtual ? '' : btn.dataset.holswap);
 
   // 重置班別格式提示（開新格子不殘留上一格的錯誤）
   const _fmtHint = document.getElementById('shiftFmtHint');
@@ -387,6 +391,7 @@ function renderQuickShiftBtns() {
   // ✅ 內建班別：特休/補休（固定顯示，不進系統設定）
   h+=`<button class="quick-shift-btn annual-leave" onclick="setModalShift('特休')">🏖️ 特休</button>`;
   h+=`<button class="quick-shift-btn comp-leave"   onclick="setModalShift('補休')">🗓️ 補休</button>`;
+  if(hsOptions(currentCell).length) h+=`<button class="quick-shift-btn hs" onclick="hsOpen()">🎌 國調</button>`; // 當月沒有可調的國定假日就不顯示
   (appConfig.shifts||[]).filter(s=>s!=='清空').forEach(s => {
     const isOff=(s==='排休'||s==='指休');
     h+=`<button class="quick-shift-btn ${isOff?'off':''}" onclick="setModalShift('${s}')">${s}</button>`;
@@ -401,8 +406,9 @@ function renderQuickShiftBtns() {
     ).join('');
   }
 }
-function setModalShift(s) { document.getElementById('modalShift').value=s; autoFillHours(); }
+function setModalShift(s) { hsReset(''); document.getElementById('modalShift').value=s; autoFillHours(); }
 function clearModalShift() {
+  hsReset('');
   document.getElementById('modalShift').value='';
   document.getElementById('modalHours').value='';
   document.getElementById('modalOT').checked=false;
@@ -623,6 +629,16 @@ async function applyShift() {
   // ✅ 班別格式驗證（避免 .30 被當 .3、. 後空白等造成工時誤算）
   const fmtErr = validateShiftFormat(document.getElementById('modalShift').value);
   if(fmtErr) { alert('❌ ' + fmtErr); return; }
+  // 國調：只有排休才算；改成別的班就取消
+  const _hsShift = document.getElementById('modalShift').value.trim(), _hs = (_hsShift === '排休' || _hsShift === '指休') ? hsPick : '';
+  if(_hs && _hs !== currentCell.dataset.holswap) {
+    const cell = currentCell;
+    let why;
+    try { why = await hsBlockReason(document.getElementById('storeSelector').value, cell.dataset.emp, hsCellDate(cell), _hs); }
+    catch(e) { why = '讀不到補休或薪資資料，請重新整理再試'; }
+    if(currentCell !== cell) return;
+    if(why) { alert('🎌 ' + why); return; }
+  }
 
   pushToUndo(currentCell);
   currentCell.dataset.draft = ''; // 店長手動改過 → 不再算草稿格（重排時保留）
@@ -695,6 +711,7 @@ async function applyShift() {
 
   const prevShift = currentCell.dataset.shift;
   currentCell.dataset.shift=document.getElementById('modalShift').value;
+  currentCell.dataset.holswap = isVirtual ? '' : _hs;
   currentCell.dataset.hours=document.getElementById('modalHours').value;
   currentCell.dataset.ot=document.getElementById('modalOT').checked;
   currentCell.dataset.hourly=document.getElementById('modalHourly').checked;

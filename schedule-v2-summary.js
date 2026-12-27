@@ -192,7 +192,7 @@ function syncUIToMemory() {
     // ✅ 以「格子自己的週」為準（非全域 selector），避免換週瞬間把畫面資料標成新週而覆蓋他週
     const week=btn.dataset.week||selWeek;
     const idx=appData.records.findIndex(r=>r.name===btn.dataset.emp&&r.day===btn.dataset.day&&r.week===week);
-    const data={ week, day:btn.dataset.day, name:btn.dataset.emp, shift:btn.dataset.shift||'', location:btn.dataset.loc||'本店', note:btn.dataset.note||'', actualHours:parseFloat(btn.dataset.hours||0), isOT:btn.dataset.ot==='true', isHourly:btn.dataset.hourly==='true', supportEmp:btn.dataset.support||'', approvalStatus:btn.dataset.approval||'', supportUpdatedAt:btn.dataset.supportat||'', requestOff:btn.dataset.reqoff==='true', lawOverrides: btn.dataset.lawoverrides ? JSON.parse(btn.dataset.lawoverrides) : [], ...(btn.dataset.draft==='true' ? { draft:true } : {}) };
+    const data={ week, day:btn.dataset.day, name:btn.dataset.emp, shift:btn.dataset.shift||'', location:btn.dataset.loc||'本店', note:btn.dataset.note||'', actualHours:parseFloat(btn.dataset.hours||0), isOT:btn.dataset.ot==='true', isHourly:btn.dataset.hourly==='true', supportEmp:btn.dataset.support||'', approvalStatus:btn.dataset.approval||'', supportUpdatedAt:btn.dataset.supportat||'', requestOff:btn.dataset.reqoff==='true', lawOverrides: btn.dataset.lawoverrides ? JSON.parse(btn.dataset.lawoverrides) : [], ...(btn.dataset.draft==='true' ? { draft:true } : {}), ...(btn.dataset.holswap ? { holSwap:btn.dataset.holswap } : {}) };
     const hasData=btn.dataset.shift||btn.dataset.note||btn.dataset.ot==='true'||btn.dataset.support||btn.dataset.reqoff==='true';
     if(hasData) { if(idx!==-1) appData.records[idx]=data; else appData.records.push(data); }
     else { if(idx!==-1) appData.records.splice(idx,1); }
@@ -208,7 +208,7 @@ function syncUIToMemory() {
 
 // ===== Undo =====
 function pushToUndo(btn) {
-  undoStack.push({ btn, s:btn.dataset.shift, h:btn.dataset.hours, l:btn.dataset.loc, n:btn.dataset.note, ot:btn.dataset.ot, supp:btn.dataset.support, app:btn.dataset.approval, reqOff:btn.dataset.reqoff, lo:btn.dataset.lawoverrides, dr:btn.dataset.draft||'' });
+  undoStack.push({ btn, s:btn.dataset.shift, h:btn.dataset.hours, l:btn.dataset.loc, n:btn.dataset.note, ot:btn.dataset.ot, supp:btn.dataset.support, app:btn.dataset.approval, reqOff:btn.dataset.reqoff, lo:btn.dataset.lawoverrides, dr:btn.dataset.draft||'', hs:btn.dataset.holswap||'' });
   if(undoStack.length>30) undoStack.shift();
 }
 function undoLastAction() {
@@ -227,7 +227,7 @@ function undoLastAction() {
   }
   const fromShift=l.btn.dataset.shift||''; // 回復前的班別
   l.btn.dataset.shift=l.s; l.btn.dataset.hours=l.h; l.btn.dataset.loc=l.l; l.btn.dataset.note=l.n;
-  l.btn.dataset.ot=l.ot; l.btn.dataset.support=l.supp; l.btn.dataset.approval=l.app; l.btn.dataset.reqoff=l.reqOff; l.btn.dataset.lawoverrides=l.lo||''; l.btn.dataset.draft=l.dr||'';
+  l.btn.dataset.ot=l.ot; l.btn.dataset.support=l.supp; l.btn.dataset.approval=l.app; l.btn.dataset.reqoff=l.reqOff; l.btn.dataset.lawoverrides=l.lo||''; l.btn.dataset.draft=l.dr||''; l.btn.dataset.holswap=l.hs||'';
   // 🌟 undo 也要同步特休/補休扣還（否則回復班別後假別對不上）
   if(fromShift!==(l.s||'')) deductLeave(l.btn.dataset.emp, l.btn.dataset.day, document.getElementById('weekSelector').value, fromShift, l.s||'');
   syncUIToMemory(); renderSchedule(); triggerAutoSave();
@@ -286,7 +286,7 @@ function clearWeekShifts() {
   undoStack.push({ clearedRecords: targets.map(r => JSON.parse(JSON.stringify(r))) });
   if(undoStack.length>30) undoStack.shift();
   targets.forEach(r => {
-    r.shift=''; r.actualHours=0; r.isOT=false; r.lawOverrides=[]; delete r.draft;
+    r.shift=''; r.actualHours=0; r.isOT=false; r.lawOverrides=[]; delete r.draft; delete r.holSwap;
   });
   appData.records = appData.records.filter(r => !(targets.includes(r) && !r.note && !r.isHourly));
   invalidateDayViewCache(document.getElementById('storeSelector').value);
