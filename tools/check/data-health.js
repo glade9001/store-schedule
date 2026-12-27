@@ -46,6 +46,7 @@ async function leaveStats() {
 // 原本只檢查「同步時發的後來有沒有被撤銷」，抓不到「發布後改班、補休沒跟著調」（美德國慶日就是這樣漏掉的）。
 async function holidayComp() {
   const synced = await list('holidayCompSync');
+  const paidC = {}, paid = async (st, ym) => { const k = st + ym; if (!(k in paidC)) paidC[k] = ['submitted', 'approved', 'published'].includes((((await getDoc(`stores/${st}/salary/${ym}`)) || {}).data || {}).status); return paidC[k]; }; // 2027-01 起送出薪資才發：已送出的月份才檢查
   if (!synced.length) { ok('國定假日補休', '還沒有同步過的週'); return; }
   const net = {}, late = {};
   (await group('leaveLog')).forEach(d => { const p = d.path.split('/'); if (p[0] !== 'employees') return;
@@ -65,7 +66,8 @@ async function holidayComp() {
     const jan4 = new Date(Date.UTC(y, 0, 4)), mon = new Date(jan4); mon.setUTCDate(jan4.getUTCDate() - ((jan4.getUTCDay() + 6) % 7) + (w - 1) * 7);
     const dates = WD.map((_, i) => { const d = new Date(mon); d.setUTCDate(mon.getUTCDate() + i); return d.toISOString().slice(0, 10); });
     const hol = Object.assign({}, ...(await Promise.all([...new Set(dates.map(d => d.slice(0, 4)))].map(holOf))));
-    const holDays = dates.map((d, i) => ({ d, day: WD[i] })).filter(x => hol[x.d]);
+    const holDays = [];
+    for (const x of dates.map((d, i) => ({ d, day: WD[i] }))) if (hol[x.d] && (x.d < '2027-01' || await paid(store, x.d.slice(0, 7)))) holDays.push(x);
     if (!holDays.length) continue;
     const working = new Set();
     for (const st of allStores) {

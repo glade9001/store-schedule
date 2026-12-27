@@ -405,7 +405,7 @@ async function togglePublish() {
   if(isPublished && pd.published) {
     if(!confirm('確定要取消發布嗎？員工將看不到班表。')) return;
   } else if(!isPublished) {
-    if(!confirm('確定要發布此週班表嗎？員工將可以看到。\n\n這週如果有國定假日，發布時會依班表自動發放正職的國定假日補休（沒上班的會撤回）。')) return;
+    if(!confirm('確定要發布此週班表嗎？員工將可以看到。\n\n正職國定假日上班的補休，送出當月薪資時自動發放。')) return;
     // 發布前：偵測空白格，詢問是否填「休」
     const blanks = getBlankCellsData(weekStr);
     if(blanks.length){

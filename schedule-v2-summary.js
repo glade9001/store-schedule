@@ -51,8 +51,9 @@ function fetchLeaveSum(empName) {
   if(leaveSumCache[empName]) return leaveSumCache[empName];
   const p = Promise.all([
     window.db.collection('employees').doc(empName).collection('leaveBatches').get(),
-    caCompAvailability(empName)
-  ]).then(([bSnap, ca]) => {
+    caCompAvailability(empName),
+    (e => e && !isPartTimeEmp(e) ? caHolidayExpected(empName, appConfig.stores || []) : [])((appData.employees || []).find(e => e.name === empName))
+  ]).then(([bSnap, ca, expected]) => {
     const todayStr2 = new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().split('T')[0];
     let annual = 0;
     bSnap.forEach(b => {
@@ -66,7 +67,7 @@ function fetchLeaveSum(empName) {
     });
     const pending = ca.pending || [];
     return { annual, noAnnual: bSnap.size === 0, comp: ca.effective,
-             pending, pendingDays: pending.reduce((a,x) => a + x.n, 0) };
+             expected, pending, pendingDays: pending.reduce((a,x) => a + x.n, 0) };
   });
   leaveSumCache[empName] = p;   // 存 Promise：同一輪多人重畫只會各打一次
   p.catch(() => { delete leaveSumCache[empName]; });  // 失敗不留快取，下次重試
@@ -147,7 +148,8 @@ async function updateSummary(idx, emp) {
     // 補休顯示「現在可以用的」：還沒過的國定假日補休另外標，避免店長照著排出負數
     const compTip = s.pending.length ? ` title="另有國定假日補休：${caPendingText(s.pending)}"` : '';
     const compPart = `<span style="color:${s.comp < 0 ? '#d93025' : '#0891b2'};font-weight:700;margin-left:4px;"${compTip}>🗓️補${s.comp}天</span>`
-      + (s.pending.length ? `<span style="color:#94a3b8;margin-left:2px;"${compTip}>+${s.pendingDays}待生效</span>` : '');
+      + (s.pending.length ? `<span style="color:#94a3b8;margin-left:2px;"${compTip}>+${s.pendingDays}待生效</span>` : '')
+      + (s.expected.length ? `<br><span style="color:#94a3b8;" title="${s.expected.map(hsMd).join('、')} 國定假日上班，送出薪資時發">預計補休 ${s.expected.length} 天</span>` : '');
     el.innerHTML = annualPart + compPart;
   }).catch(()=>{});
 

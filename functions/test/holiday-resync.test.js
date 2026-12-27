@@ -85,6 +85,24 @@ const rec = (name, shift, extra) => ({ week: W, day: "週五", name, shift, loca
   await db.doc("stores/聯鑫/salary/2027-01").set({ status: "draft", records: [{ empName: "P5", role: "正職" }, { empName: "P6", role: "工讀" }] });
   await db.doc(`stores/聯鑫/weeks/${X}`).set({ published: true, records: Object.keys(E).map((name) => ({ week: X, day: "週五", name, shift: "7-15", location: "本店" })) });
   const nx = async () => { const o = {}; for (const n in E) { const s = await db.doc(`employees/${n}/leaveLog/2027-01`).get(); o[n] = ((s.exists && s.data().records) || []).filter((r) => r.date === N).length; } return o; };
+  // 2027-01 起：發布班表不發，送出薪資時（alignHolidayComp）才發
+  await sleep(4000); assert.deepStrictEqual(await nx(), { P1: 0, P2: 0, P3: 0, P4: 0, P5: 0, P6: 0, P7: 0, P8: 0 }, "發布時不發");
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const align = async (uid, data) => { const now = Math.floor(Date.now() / 1000);
+    const tk = `${b64({ alg: "none", typ: "JWT" })}.${b64({ sub: uid, user_id: uid, aud: "demo-promo", iss: "https://securetoken.google.com/demo-promo", iat: now, exp: now + 3600, auth_time: now, firebase: { sign_in_provider: "custom" } })}.`;
+    const r = await fetch(`http://${process.env.FUNCTIONS_EMULATOR_HOST || "127.0.0.1:5001"}/demo-promo/asia-east1/alignHolidayComp`, { method: "POST", headers: { "Content-Type": "application/json", ...(uid ? { Authorization: "Bearer " + tk } : {}) }, body: JSON.stringify({ data }) });
+    const j = await r.json(); return j.error ? j.error.status : j.result; };
+  await db.doc("users/m1").set({ store: "聯鑫", permission: "manager", displayName: "店長" });
+  await db.doc("users/m2").set({ store: "美德", permission: "manager" });
+  await db.doc("users/e1").set({ store: "聯鑫", permission: "employee" });
+  const req = { store: "聯鑫", ym: "2027-01" };
+  assert.strictEqual(await align("", req), "UNAUTHENTICATED"); assert.strictEqual(await align("e1", req), "PERMISSION_DENIED"); assert.strictEqual(await align("m2", req), "PERMISSION_DENIED");
+  assert.strictEqual(await align("m1", { store: "聯鑫", ym: "2027-13" }), "INVALID_ARGUMENT"); assert.deepStrictEqual(await align("m1", { store: "聯鑫", ym: "2026-12" }), { ok: true, granted: 0, revoked: 0 });
+  await db.doc("stores/聯鑫/salary/2027-02").set({ status: "published", records: [] });
+  assert.strictEqual(await align("m1", { store: "聯鑫", ym: "2027-02" }), "FAILED_PRECONDITION");
+  assert.deepStrictEqual(await align("m1", req), { ok: true, granted: 5, revoked: 0 });
+  assert.deepStrictEqual(await align("m1", req), { ok: true, granted: 0, revoked: 0 }, "重送不重複發");
+  console.log("✓ 2027 起：發布不發、送出薪資才發、重送不重複；沒登入／員工／別店店長／已發布都擋");
   const want = { P1: 1, P2: 1, P3: 0, P4: 0, P5: 1, P6: 0, P7: 1, P8: 1 };
   await waitFor(nx, want, "交界判斷"); await sleep(1500); assert.deepStrictEqual(await nx(), want);
   console.log("✓ 1/1 才轉正職→發、1/1 轉工讀→不發、2/1 才轉→照發、當月薪資領工讀→不發、以前轉過工讀又回任→照發");
@@ -92,6 +110,15 @@ const rec = (name, shift, extra) => ({ week: W, day: "週五", name, shift, loca
   const w1 = db.doc("stores/聯鑫/weeks/2027-W01"), sup = db.doc("stores/美德/weeks/2027-W01"), day = (name, d, shift, x) => ({ week: "2027-W01", day: d, name, shift, location: "本店", ...x });
   const nj = async (n) => { let v = 0; const s = await db.doc(`employees/${n}/leaveLog/2027-01`).get(); ((s.exists && s.data().records) || []).forEach((r) => { if (r.date === N) v += r.type === "comp_earn" ? 1 : -1; }); return v; };
   const P1 = () => nj("P1");
+  const salRef = db.doc("stores/聯鑫/salary/2027-01"), cnt = async () => ((await db.doc("employees/P1/leaveLog/2027-01").get()).data().records || []).length;
+  // 收回修改中（草稿）：改班、國調都不動帳本；沒改就重送 → 一筆都不多
+  const c0 = await cnt(); assert.strictEqual((await align("m1", req)).granted, 0); assert.strictEqual(await cnt(), c0, "沒改重送不多寫");
+  await w1.set({ records: [day("P1", "週三", "排休", { holSwap: N })] }); await w1.set({ records: [] }); await w1.set({ records: [day("P1", "週三", "排休", { holSwap: N })] });
+  await sleep(4000); assert.strictEqual(await cnt(), c0, "草稿改班不動帳本");
+  assert.deepStrictEqual(await align("m1", req), { ok: true, granted: 0, revoked: 1 }); assert.strictEqual(await cnt(), c0 + 1, "重送只補一筆差額");
+  await w1.set({ records: [] }); await align("m1", req); assert.strictEqual(await P1(), 1);
+  await salRef.set({ status: "submitted" }, { merge: true });   // 已送出 → 改班即時對齊
+  console.log("✓ 收回修改中不動帳本，沒改重送不多寫，有改只補差額");
   await w1.set({ records: [day("P1", "週三", "排休", { holSwap: N })] });
   await waitFor(P1, 0, "調走 → 收回"); assert.strictEqual(await nj("P2"), 1, "別人不受影響");
   const wx = db.doc(`stores/聯鑫/weeks/${X}`), rx = (await wx.get()).data().records;

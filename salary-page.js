@@ -2554,6 +2554,11 @@ async function loadSalaryData() {
 
     updateStatusBadge();
     renderMonthInfo();
+    // 有人要結清（離職、轉工讀）或 12 月補休到期：先把當月國定假日補休發好，結算才不會少算
+    if(currentMonth >= HOL_PAY_FROM && (salaryData.status || 'draft') === 'draft' && canEditSalary() && (currentMonth.endsWith('-12') || empList.some(e => settleCaseOf(e)))) {
+      try { await alignHolidayComp(); }
+      catch(e) { alert('⚠️ 當月國定假日補休還沒算進來，請重新整理後再辦結算，不然會少算。'); }
+    }
     await loadLeaveData(); // ✅ 讀取特補休資料
 
     // ✅ 排班讀取後立即同步所有正職/店長的加班時數
@@ -2668,7 +2673,7 @@ holidayHtml = `
           <span>• 遲到扣款分鐘數需手動填入，系統不自動抓取</span>
           <span>• 特休、補休餘額是否正確</span>
           <span>• 勞健保費、勞退金額是否依最新投保級距</span>
-          <span>• 國定假日補休是否已在排班系統完成發放</span>
+          <span>• ${currentMonth >= HOL_PAY_FROM ? '國定假日上班的補休，送出薪資時自動發放' : '國定假日補休是否已在排班系統完成發放'}</span>
         </span>
       </div>
     </div>`;
@@ -3329,7 +3334,7 @@ function renderSalaryForm(emp, rec, idx, readonly) {
             if(allGranted) {
               el2.innerHTML = `<span style="color:#16a34a;font-weight:700;">✅ 國定假日補休已自動完成發放（${holidayNames}）</span>`;
             } else if(noneGranted) {
-              el2.innerHTML = `<span style="color:#d97706;font-weight:700;">⚠️ 國定假日（${holidayNames}）補休尚未發放，請至排班系統完成</span>`;
+              el2.innerHTML = _ym >= HOL_PAY_FROM && salaryData.status !== 'published' ? `國定假日上班（${holidayNames}）：送出薪資時發 ${_worked.length} 天補休` : `<span style="color:#d97706;font-weight:700;">⚠️ 國定假日（${holidayNames}）補休尚未發放，請至排班系統完成</span>`;
             } else {
               el2.innerHTML = `<span style="color:#d97706;font-weight:700;">⚠️ 國定假日（${holidayNames}）部分補休未發放，請至排班系統完成</span>`;
             }
@@ -4007,6 +4012,12 @@ async function saveDraft() {
   hideLoading();
 }
 
+// 國定假日補休 2027-01 起在送出薪資時才發（使用者 2026-12-28）：請後端依目前班表對齊整個月；重跑安全
+const HOL_PAY_FROM = '2027-01';
+async function alignHolidayComp() {
+  if(currentMonth < HOL_PAY_FROM) return null;
+  return (await firebase.app().functions('asia-east1').httpsCallable('alignHolidayComp')({ store: currentStore, ym: currentMonth })).data;
+}
 // 國定假日「加給」和「補休」只能擇一：領工讀薪水（有國定假日加給）的人，同一天不該又有補休（2026-12-27）
 async function holidayDoubleList() {
   const out = [];
@@ -4094,6 +4105,8 @@ async function submitSalary() {
   collectRecords();
   stampPayHashes();
   showLoading('送出中...');
+  try { await alignHolidayComp(); }
+  catch(e) { hideLoading(); alert('❌ 國定假日補休沒有發成功，薪資先不送出，請再試一次。\n\n' + (e.message || e)); return; }
   try {
     await window.db.collection('stores').doc(currentStore).collection('salary').doc(currentMonth).set({
       ...salaryData,

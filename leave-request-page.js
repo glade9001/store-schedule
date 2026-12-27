@@ -18,6 +18,7 @@ let storeRequests = []; // 本店所有申請（看名額）
 let publishData = {}; // weekStr -> published bool
 let annualBalance = 0; // 特休可用天數
 let compBalance = 0;   // 補休可用天數（已生效）
+let compExpected = []; // 國定假日上班、送出薪資時才發的補休 [日期]
 let compPending = [];  // 還沒生效的國定假日補休 [{date, n}]
 let weekReqCount = 0;  // 本週排休已申請天數（正職用）
 let displayNameMap = {};
@@ -605,6 +606,7 @@ async function loadBalance(){
     const ca = await caCompAvailability(empName);
     compBalance = ca.effective;           // 允許負數（撤回補休時）
     compPending = ca.pending;             // 還沒生效的國定假日補休
+    compExpected = lvIsPayPartTime(currentUser) ? [] : await caHolidayExpected(empName, appConfig.stores || [currentStore]).catch(() => []);
   }catch(e){ compBalance = 0; compPending = []; }
 }
 
@@ -706,7 +708,7 @@ function renderCalendar(){
     <div class="balance-card" style="${compBalance < 0 ? 'border:1.5px solid var(--danger);' : ''}">
       <div class="balance-label">🗓️ 補休可用</div>
       <div class="balance-val comp" style="${compBalance < 0 ? 'color:var(--danger);' : ''}">${compBalance}</div>
-      <div class="balance-sub">${compBalance < 0 ? '<span style="color:var(--danger);font-size:9px;">待下次發放抵銷</span>' : '天'}${compPending.length ? `<div style="font-size:10px;color:var(--text-muted);margin-top:2px;">另有國定假日補休：${caPendingText(compPending)}</div>` : ''}</div>
+      <div class="balance-sub">${compBalance < 0 ? '<span style="color:var(--danger);font-size:9px;">待下次發放抵銷</span>' : '天'}${compPending.length ? `<div style="font-size:10px;color:var(--text-muted);margin-top:2px;">另有國定假日補休：${caPendingText(compPending)}</div>` : ''}${compExpected.length ? `<div style="font-size:10px;color:var(--text-muted);margin-top:2px;">預計再有 ${compExpected.length} 天（${compExpected.map(d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`).join('、')} 上班），結算薪資後發放</div>` : ''}</div>
     </div>
   </div>`;
 

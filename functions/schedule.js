@@ -611,6 +611,9 @@ async function holSwapsOf(db, store, ym, hol) {
   }
   return out;
 }
+// 2027-01 起（使用者 2026-12-28）：國定假日補休改成「送出薪資時」才發，不再隨班表發布發放。
+//   opts.payroll＝'YYYY-MM'：只處理那個月的國定假日（alignHolidayComp 呼叫）；沒帶＝班表發布／改班，只處理 2027 年以前的國定假日。
+const HOL_PAY_FROM = "2027-01";
 async function syncHolidayCompForWeek(db, store, weekStr, by, dryRun, opts) {
   const mon = weekMonStrOf(weekStr), dates = WEEK_DAYS.map((_, i) => addDaysStr(mon, i));
   const years = [...new Set(dates.map((d) => d.slice(0, 4)))], hol = {};
@@ -618,7 +621,8 @@ async function syncHolidayCompForWeek(db, store, weekStr, by, dryRun, opts) {
     const hs = await db.collection("settings").doc("holidays").collection("years").doc(y).get().catch(() => null);
     Object.assign(hol, (hs && hs.exists && hs.data().dates) || {});
   }
-  const holDays = dates.map((d, i) => ({ d, day: WEEK_DAYS[i], name: hol[d] })).filter((x) => x.name);
+  const holDays = dates.map((d, i) => ({ d, day: WEEK_DAYS[i], name: hol[d] })).filter((x) => x.name)
+    .filter((x) => (opts && opts.payroll) ? x.d.startsWith(opts.payroll) : x.d.slice(0, 7) < HOL_PAY_FROM);
   if (!holDays.length) return null;
   const wk = await db.collection("stores").doc(store).collection("weeks").doc(weekStr).get().catch(() => null);
   if (!wk || !wk.exists) return null;
@@ -669,7 +673,7 @@ async function syncHolidayCompForWeek(db, store, weekStr, by, dryRun, opts) {
         if (net === target || (net > 1 && target)) return null;
         const diff = target - net; // +1 發放、−1 撤銷（net 異常時一次補齊到 target）
         return { diff, rec: { date: h.d, type: diff > 0 ? "comp_earn" : "comp_cancel", days: Math.abs(diff), source: "holiday", savedBy: by, ts: Date.now(),
-          note: `${h.d} ${h.name} 國定假日補休${diff > 0 ? "" : "撤銷"}（班表${opts && opts.resync ? "修改" : "發布"}時依班表${diff > 0 ? "發放" : "撤銷"}）` } };
+          note: `${h.d} ${h.name} 國定假日補休${diff > 0 ? "" : "撤銷"}（${opts && opts.payroll ? "薪資送出" : "班表" + (opts && opts.resync ? "修改" : "發布")}時依班表${diff > 0 ? "發放" : "撤銷"}）` } };
       };
       let done;
       if (dryRun) done = plan(netOf(await logRef.get().catch(() => null)));
@@ -692,6 +696,10 @@ async function syncHolidayCompForWeek(db, store, weekStr, by, dryRun, opts) {
   }
   if (dryRun) return out;
   const syncRef = db.collection("holidayCompSync").doc(`${store}__${weekStr}`);
+  if (opts && opts.payroll) {
+    if (out.granted.length || out.revoked.length) console.log("[holidayCompPay]", store, opts.payroll, JSON.stringify(out));
+    return out;
+  }
   if (opts && opts.resync) {   // 發布後改班重新對齊：保留第一次發布的紀錄，有變動才追加
     if (out.granted.length || out.revoked.length) await syncRef.set({ resyncs: FieldValue.arrayUnion({ at: now, by, ...out }) }, { merge: true });
   } else await syncRef.set({ store, weekStr, at: now, by, ...out });
@@ -725,6 +733,14 @@ async function resyncHolidayWeek(db, weekStr, by) {
     Object.assign(hol, (hs && hs.exists && hs.data().dates) || {});
   }
   if (!dates.some((d) => hol[d])) return;
+  // 2027-01 起的國定假日：那個月薪資已送出（待審／已審／已發布）才跟著改班重新對齊。
+  // 草稿、收回修改中都不動帳本，等（重新）送出時只補差額，免得收回一次就多一串「發了又收」（使用者 2026-12-28）
+  const payMonths = [...new Set(dates.filter((d) => hol[d] && d.slice(0, 7) >= HOL_PAY_FROM).map((d) => d.slice(0, 7)))];
+  for (const ym of payMonths) for (const st of (await getAllStores(db)).filter((x) => x !== "人力支援")) {
+    const sal = await db.collection("stores").doc(st).collection("salary").doc(ym).get();
+    if (sal.exists && ["submitted", "approved", "published"].includes(sal.data().status)) await syncHolidayCompForWeek(db, st, weekStr, by ? `班表修改（${by}）` : "班表修改", false, { payroll: ym });
+  }
+  if (!dates.some((d) => hol[d] && d.slice(0, 7) < HOL_PAY_FROM)) return;
   for (const st of (await getAllStores(db)).filter((x) => x !== "人力支援")) {
     // 同步過、或已手動發布的週才對齊（發布時同步失敗也能在改班時補上；Codex 12/6）。發布前的草稿不動。
     // 10/15 前發布的舊週只靠 published 也會進來 → 用 HOL_RESYNC_FROM_WEEK 擋（使用者 10/15：已過週次不補發）
@@ -739,6 +755,30 @@ async function resyncHolidayWeek(db, weekStr, by) {
     await syncHolidayCompForWeek(db, st, weekStr, by ? `班表修改（${by}）` : "班表修改", false, { resync: true });
   }
 }
+
+// 某店某月的國定假日補休依目前班表對齊（送出薪資、離職或年底結算前呼叫；重跑安全，淨額已對就不寫）
+async function alignHolidayCompMonth(db, store, ym, by) {
+  const last = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).getUTCDate(), weeks = [], res = { granted: [], revoked: [] };
+  for (let d = 1; d <= last; d++) { const w = weekStrOfTp(new Date(`${ym}-${String(d).padStart(2, "0")}T00:00:00Z`)); if (!weeks.includes(w)) weeks.push(w); }
+  for (const w of weeks) {
+    const o = await syncHolidayCompForWeek(db, store, w, by, false, { payroll: ym });
+    if (o) { res.granted.push(...o.granted); res.revoked.push(...o.revoked); }
+  }
+  return res;
+}
+exports.alignHolidayComp = onCall({ region: "asia-east1" }, async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "請先登入");
+  const db = getFirestore(), caller = (await db.collection("users").doc(request.auth.uid).get()).data();
+  if (!caller || !ALLOWED_PERMS.includes(caller.permission)) throw new HttpsError("permission-denied", "僅店長以上可用");
+  const store = String((request.data && request.data.store) || ""), ym = String((request.data && request.data.ym) || "");
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym) || !(await getAllStores(db)).includes(store)) throw new HttpsError("invalid-argument", "門市或月份不對");
+  if (caller.permission === "manager" && caller.store !== store) throw new HttpsError("permission-denied", "只能處理自己門市");
+  if (ym < HOL_PAY_FROM) return { ok: true, granted: 0, revoked: 0 };
+  const sal = await db.collection("stores").doc(store).collection("salary").doc(ym).get();
+  if (sal.exists && sal.data().status === "published") throw new HttpsError("failed-precondition", "這個月薪資已發布");
+  const r = await alignHolidayCompMonth(db, store, ym, `薪資送出（${caller.displayName || caller.empName || ""}）`);
+  return { ok: true, granted: r.granted.length, revoked: r.revoked.length };
+});
 
 exports.onSchedulePublishedPush = onDocumentWritten(
   { document: "stores/{store}/weeks/{weekStr}", region: "asia-east1", secrets: [VAPID_PRIVATE] },

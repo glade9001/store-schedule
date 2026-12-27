@@ -3,6 +3,7 @@
 // 9/28 以前不能用（包括劃後面日子的補休）——避免之後改班表、那天不上班收回補休時變負數。
 // 可用＝今年取得（leaveLog）−今年使用（compUsage）＋去年遞延 −「還沒過的國定假日補休」。
 // 還沒過的＝leaveLog 裡 comp_earn 來源是國定假日、日期 ≥ 今天，扣掉同日期的國定假日補休撤銷（comp_cancel）。
+// 2027-01 起國定假日補休改在送出薪資時才發（使用者 2026-12-28）→ 發放前用 caHolidayExpected 顯示「預計」。
 // 本檔只有 function 宣告（前綴 ca），任何頁面掛上來都不會撞名。
 
 function caToday() { return lvLocalYmd(); } // leave-rules.js（載入本檔的頁面要先載 leave-rules.js）
@@ -54,4 +55,37 @@ function caPendingText(pending) {
     var d = new Date(p.date + 'T00:00:00'); d.setDate(d.getDate() + 1);
     return (d.getMonth() + 1) + '/' + d.getDate() + ' 起可用 ' + p.n + ' 天';
   }).join('、');
+}
+
+/**
+ * 國定假日有上班、還沒發的補休（送出薪資時才發）→ [日期]。只看近 45 天到下週、已發布的班表；已國調走的不算。
+ * 只給正職、店長呼叫（工讀領加給，不發補休）。stores＝全部門市
+ */
+async function caHolidayExpected(empName, stores) {
+  var FROM = '2027-01', t = caToday(), hol = builtinHolidayMap(), db = window.db;
+  var ds = Object.keys(hol).filter(function (d) { return d.slice(0, 7) >= FROM && d >= shiftDateAdd(t, -45) && d <= shiftDateAdd(t, 13); }).sort();
+  if (!ds.length) return [];
+  var cache = {}, week = function (st, w) { var k = st + w; return cache[k] = cache[k] || db.collection('stores').doc(st).collection('weeks').doc(w).get(); };
+  var OFF = ['排休', '指休', '特休', '補休', '清空', ''], DN = ['週一', '週二', '週三', '週四', '週五', '週六', '週日'], out = [];
+  for (var i = 0; i < ds.length; i++) {
+    var d = ds[i], w = shiftWeekStr(d), day = shiftDayName(d), ym = d.slice(0, 7), mon = shiftDateAdd(d, -DN.indexOf(day));
+    var log = await db.collection('employees').doc(empName).collection('leaveLog').doc(ym).get();
+    if (lvHolidayCompNet(log.exists ? log.data().records || [] : [], d) > 0) continue;
+    var auto = new Date() >= new Date(shiftDateAdd(mon, -3) + 'T18:00:00'), worked = false;
+    var snaps = await Promise.all(stores.map(function (st) { return week(st, w); }));
+    snaps.forEach(function (s) {
+      if (!s.exists || !(s.data().published === true || auto)) return;
+      (s.data().records || []).forEach(function (r) {
+        var mine = r.name === empName || (r.approvalStatus === 'approved' && String(r.supportEmp || '').split('-').slice(1).join('-') === empName);
+        if (mine && r.day === day && OFF.indexOf(String(r.shift || '').trim()) < 0) worked = true;
+      });
+    });
+    if (!worked) continue;
+    var wks = [], last = new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0).getDate();
+    for (var k = 1; k <= last; k++) { var x = shiftWeekStr(ym + '-' + String(k).padStart(2, '0')); if (wks.indexOf(x) < 0) wks.push(x); }
+    var ms = await Promise.all(wks.reduce(function (a, x) { return a.concat(stores.map(function (st) { return week(st, x); })); }, []));
+    var swapped = ms.some(function (s) { return s.exists && (s.data().records || []).some(function (r) { return r.name === empName && r.holSwap === d && (r.shift === '排休' || r.shift === '指休'); }); });
+    if (!swapped) out.push(d);
+  }
+  return out;
 }
