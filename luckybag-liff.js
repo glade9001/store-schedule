@@ -79,7 +79,7 @@ function bgRender() {
 function bgAll() {
   var have = {}; BG.items.forEach(function (i) { have[i.sku] = i; });
   var cat = (typeof BG_CATALOG === 'undefined' ? [] : BG_CATALOG), seen = {};
-  var rows = cat.map(function (c) { seen[c.sku] = 1; var i = have[c.sku]; return i ? Object.assign({}, c, i, { kind: c.kind }) : Object.assign({ none: true, left: 0 }, c); });
+  var rows = cat.filter(function (c) { return !c.hide || have[c.sku]; }).map(function (c) { seen[c.sku] = 1; var i = have[c.sku]; return i ? Object.assign({}, c, i, { kind: c.kind }) : Object.assign({ none: true, left: 0 }, c); });
   BG.items.forEach(function (i) { if (!seen[i.sku]) rows.push(Object.assign({ kind: i.category, ip: '其他' }, i)); });
   return rows;
 }
@@ -102,7 +102,7 @@ function bgList() {
   return '<div class="card bg-note">' + (BG.canBook ? '' : '<p><b class="bg-price">預訂已截止</b></p>') +
     '<p>按下預訂後，店員會到架上幫你把福袋保留起來。看到 <span class="bg-tag ok">已保留</span> 就是留好了，' + bgDay() + ' 請到' + pmEsc(BG.camp.storeName) + '結帳。</p>' +
     '<p>福袋數量有限，保留完成前可能已先被其他客人訂走或買走，會在群組通知你。</p></div>' +
-    bgDraws(all) +
+    bgPromo() + bgDraws(all) +
     '<div class="bg-f">' + bgSel('ip', '聯名', bgUniq(all, 'ip').map(function (x) { return [x, BG_IP[x] || x]; })) + bgSel('price', '金額', [[1, '$499 以下'], [2, '$500～999'], [3, '$1,000～1,999'], [4, '$2,000 以上']]) + bgSel('kind', '種類', bgUniq(all, 'kind').map(same)) + '</div>' +
     '<label class="bg-only"><input type="checkbox"' + (f.mine ? ' checked' : '') + ' onchange="BG.f.mine=this.checked;bgRender()"> 只看' + pmEsc(BG.camp.storeName) + '有的</label>' +
     '<div class="foot" style="margin:0 0 12px;">照片僅供參考，抽獎與優惠活動以 7-ELEVEN 官方資訊為準</div>' +
@@ -112,6 +112,11 @@ function bgList() {
       var left = l.reduce(function (t, i) { return t + i.left; }, 0), none = l.every(function (r) { return r.none; });
       return '<details class="bg-cat"' + (on ? '' : ' data-c="' + pmEsc(c) + '"') + (on || BG.open[c] ? ' open' : '') + '><summary>' + pmEsc(c) + '<span>' + (none ? '門市未進貨' : left ? '還有 ' + left + ' 個' : '已訂完') + '</span></summary>' + l.map(bgItem).join('') + '</details>';
     }).join('') + bgRules();
+}
+// 滿額優惠（2026-12-27 使用者：要一眼看懂「先折 120，折後還滿 1,111 再送衛生紙」）；內容讀活動設定 promos
+function bgPromo() {
+  var lv = bgLevels(); if (!lv.length) return '';
+  return '<div class="card bg-promo"><b>💰 滿額優惠</b>' + lv.map(function (l) { return '<div><strong>滿 ' + bgMoney(l.t) + '</strong><span>' + pmEsc(l.text) + '</span></div>'; }).join('') + bgPromoNote() + '</div>';
 }
 // 每個價位抽幾次（2026-12-26 使用者）：從目錄整理，改目錄就會跟著變
 function bgDraws(all) {
