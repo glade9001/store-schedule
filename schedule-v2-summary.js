@@ -2,13 +2,8 @@
 
 // 取得某記錄屬於哪個月份（YYYY-MM）
 function getRecordMonth(r) {
-  const yr = r.week.split('-W')[0];
-  const dates = getWeekDates(r.week);
   const dayIdx = dayNames.indexOf(r.day);
-  if(dayIdx < 0) return null;
-  const dateStr = dates[dayIdx]; // "4/27"
-  const p = dateStr.split('/');
-  return `${yr}-${p[0].padStart(2,'0')}`;
+  return dayIdx < 0 ? null : weekDatesYmd(r.week)[dayIdx].slice(0, 7);
 }
 
 // 工讀時薪：優先用當月薪資記錄；員工主檔 wage 正職存月薪、轉工讀不會改，超過上限視為月薪不採用（回 0＝不顯示估算）
@@ -22,12 +17,7 @@ function schedHourlyWage(emp) {
 
 // 取得本週涵蓋的月份清單（可能1或2個）
 function getWeekMonths(weekStr) {
-  const yr = weekStr.split('-W')[0];
-  const dates = getWeekDates(weekStr);
-  return [...new Set(dates.map(d => {
-    const p = d.split('/');
-    return `${yr}-${p[0].padStart(2,'0')}`;
-  }))];
+  return [...new Set(weekDatesYmd(weekStr).map(d => d.slice(0, 7)))];
 }
 
 // 判斷某筆記錄是否屬於指定員工（含跨店支援，去除重複計算）

@@ -82,6 +82,12 @@ function getWeekDates(wStr) {
   for(let i=0; i<7; i++) { res.push((d.getMonth()+1)+'/'+d.getDate()); d.setDate(d.getDate()+1); }
   return res;
 }
+// 這週七天的完整日期 ['YYYY-MM-DD', …]。要年份一律用這支：2026-W53 含 2027/1/1～1/3，
+// 拿週次的年份去拼會變成 2026-01-01（2026-12-27 查到因此多發 9 筆元旦補休、跨年週劃休異動空白、1 月統計漏三天）。
+function weekDatesYmd(wStr) {
+  const mon = weekStringToDate(wStr);
+  return Array.from({ length: 7 }, (_, i) => lvLocalYmd(new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i)));
+}
 // 週次字串必須是上面 getWeekDates() 的精準反函式（每週以「週一」起算）。
 // 舊寫法直接把「日期＋時間」套年度週次：週界會隨該年 1/1 是星期幾而變，
 // 導致每個週六/週日都算成下一週 —— 與「跳到含今天的週次」的原意相反。

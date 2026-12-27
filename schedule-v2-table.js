@@ -750,11 +750,9 @@ async function applyShift() {
     deductLeave(empName, day, weekStr, prevShift, newShift);
 
     // 🎌 國定假日補休偵測
-    const dates2 = getWeekDates(weekStr);
     const dIdx2  = dayNames.indexOf(day);
     if(dIdx2 >= 0) {
-      const [m2, d2] = dates2[dIdx2].split('/');
-      const fullDate2 = `${weekStr.split('-W')[0]}-${m2.padStart(2,'0')}-${d2.padStart(2,'0')}`;
+      const fullDate2 = weekDatesYmd(weekStr)[dIdx2];
       const emp2 = appData.employees?.find(e => e.name === empName);
       checkHolidayCompOnSave(empName, fullDate2, prevShift, newShift, emp2);
     }

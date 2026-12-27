@@ -24,12 +24,7 @@ function empChangeWeek(offset) {
     const limitMonth = now.getMonth() === 0
       ? `${now.getFullYear()-1}-12`
       : `${now.getFullYear()}-${String(now.getMonth()).padStart(2,'0')}`;
-    const newDates = getWeekDates(newWeekStr);
-    const newYr = newWeekStr.split('-W')[0];
-    const weekMonths = newDates.map(d => {
-      const mo = d.split('/')[0].padStart(2,'0');
-      return `${newYr}-${mo}`;
-    });
+    const weekMonths = weekDatesYmd(newWeekStr).map(d => d.slice(0, 7));
     if(!weekMonths.some(m => m >= limitMonth)) {
       showToast('⚠️ 最多只能查閱上個月的班表');
       return;

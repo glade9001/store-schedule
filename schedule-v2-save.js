@@ -97,12 +97,7 @@ async function loadLogs() {
   el.innerHTML = '載入中...';
   try {
     // 取得本週七天的日期範圍
-    const dates = getWeekDates(weekStr); // ['M/D', ...]
-    const year  = parseInt(weekStr.split('-W')[0]);
-    const dateStrs = dates.map(md => {
-      const [m, d] = md.split('/');
-      return `${year}-${m.padStart(2,'0')}-${d.padStart(2,'0')}`;
-    });
+    const dateStrs = weekDatesYmd(weekStr);
     const [startDate, endDate] = [dateStrs[0], dateStrs[6]];
 
     // 讀 leaveRequests（不需索引：直接讀全部，JS 端過濾日期範圍）

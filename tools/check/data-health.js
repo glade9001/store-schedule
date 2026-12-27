@@ -47,10 +47,11 @@ async function leaveStats() {
 async function holidayComp() {
   const synced = await list('holidayCompSync');
   if (!synced.length) { ok('國定假日補休', '還沒有同步過的週'); return; }
-  const net = {};
+  const net = {}, late = {};
   (await group('leaveLog')).forEach(d => { const p = d.path.split('/'); if (p[0] !== 'employees') return;
     (d.data.records || []).forEach(r => { if (!(r.source === 'holiday' || String(r.note || '').includes('國定假日'))) return;
       const k = p[1] + '|' + r.date, n = parseFloat(r.days) || 1;
+      if (r.type === 'comp_earn' && r.ts > Date.parse(r.date) + 90 * 864e5) late[k] = 1;   // 過了 90 天才發：多半是年份算錯（2026-12 有 9 筆 2027 元旦被發成 2026 元旦）
       net[k] = (net[k] || 0) + (r.type === 'comp_earn' ? n : r.type === 'comp_cancel' ? -n : 0); }); });
   const holCache = {}, holOf = async y => holCache[y] || (holCache[y] = (((await getDoc(`settings/holidays/years/${y}`)) || {}).data || {}).dates || {});
   const HOFF = ['排休', '指休', '特休', '補休', '清空', ''];
@@ -83,6 +84,7 @@ async function holidayComp() {
       }
     }
   }
+  Object.keys(late).filter(k => net[k] > 0).forEach(k => miss.push(`${k.split('|')[1]} ${tag(k.split('|')[0])} 過了 90 天才發放`));
   miss.length ? bad('國定假日補休', '班表和補休對不上：' + miss.join('、')) : ok('國定假日補休', synced.length + ' 週與班表一致');
 }
 
