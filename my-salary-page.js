@@ -467,7 +467,7 @@ function renderEmpList() {
     const sig = preSign ? { text: '出勤紀錄未經電子簽署' }
       : myAck && myAck.signedAttHash === myAtt.hash ? null : { text: myAck && myAck.signedAttHash ? '簽署後內容有異動，需重簽' : '尚未電子簽署' };
     el.innerHTML = tabs + `${preSign ? `<div class="ms-att-hint">${+LR_ESIGN_START.slice(5)} 月起薪資和出勤一起簽名；這個月只能看，不用簽。</div>` : ''}
-      <div class="ms-att-wrap"><div class="ms-att-paper" id="msAttPaper">${lrSheetHtml(myAtt.D, myAtt.x, sig)}</div></div>
+      <div class="ms-att-wrap"><div class="ms-att-paper" id="msAttPaper">${lrSheetHtml(myAtt.D, myAtt.x, sig, true)}</div></div>
       <div class="emp-salary-card" style="margin-top:10px;">${signBlock}</div>`;
     fitAttPaper();
     if(!preSign && myAck && myAck.signedAttHash === myAtt.hash) fillAttSignature();
@@ -513,7 +513,7 @@ async function fillAttSignature() {
     const img = doc.exists && doc.data().signatureDataUrl;
     const paper = document.getElementById('msAttPaper');
     if(!img || !paper || myTab !== 'att') return;
-    paper.innerHTML = lrSheetHtml(myAtt.D, myAtt.x, { img, at: myAck.attSignedAt || myAck.signedAt, ver: myAtt.hash });
+    paper.innerHTML = lrSheetHtml(myAtt.D, myAtt.x, { img, at: myAck.attSignedAt || myAck.signedAt, ver: myAtt.hash }, true);
   } catch(e) {}
 }
 function openEmpModal(empName) {

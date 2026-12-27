@@ -54,4 +54,10 @@ setH('2026-12', merge(week('2026-W49', '甲', ['排休', w, w, w, w, w, '排休'
   const off = p => { const e = a.asGenerateDraft(inp(p)).perEmp.甲; return e.offTargetRaw != null ? e.offTargetRaw : e.offTarget; };
   const n0 = off([]), n1 = off(D.slice(0, 5).map(day => ({ week: '2026-W50', name: '甲', day, shift: '23-07', actualHours: 8 })));
   t('自動排班：上週去別店支援 5 天 → 本週應休變多', n1 > n0, n0 + '→' + n1); }
+{ const a = loadFront(['holidays.js', 'leave-rules.js', 'shift-utils.js', 'rest-days.js', 'labor-record-core.js']);
+  const row = (o) => Object.assign({ date: '2026-12-06', wd: '日', holName: '', schedTxt: w, off: false, cells: [], hours: null, notes: [], restLabel: '' }, o);
+  const x = { name: '甲', emp: { name: '甲', role: '正職' }, law: [], sum: { days: 0, hours: 0, late: 0, lateMin: 0, miss: 0, holDays: 0, rest: 0, satSun: 8, noRest: 1, star: 1 }, rows: [row({ noRest: true, notes: ['⚠️ 本週無休（例假出勤）', '遲到 5 分'] }), row({ date: '2026-12-13', restLabel: '例假', star: true })] };
+  const sd = { ym: '2026-12', store: '測試店', last: '2026-12-31' }, mgr = a.lrSheetHtml(sd, x, null), emp = a.lrSheetHtml(sd, x, null, true);
+  t('員工端出勤表：沒有＊與無休提示，例假與其他備註照留', !/＊|無休|norest/.test(emp) && /<b>例假<\/b>/.test(emp) && /遲到 5 分/.test(emp));
+  t('店長端出勤表照舊', /例假＊/.test(mgr) && /本週無休/.test(mgr) && /sh-norest/.test(mgr)); }
 done();

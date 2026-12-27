@@ -306,8 +306,10 @@ function lrVisibleToEmp(x, rel) { return !x.law.length || !!rel[x.emp.name]; }
 // ───────── 一張出勤表（列印、查看薪水共用同一份 HTML）─────────
 /**
  * @param sig 員工簽名欄：null＝空白（手簽）；{img, at, account, ver}＝電子簽名；{text}＝狀態字（尚未電子簽署…）
+ * @param plain 員工端：不顯示「＊」與「⚠️ 本週無休」提示（使用者 2026-12-27）；日期、班別、例假、上下班時間照實。店長端與列印照舊。
+ *   指紋 lrAttHash 本來就不含這兩樣，所以不影響簽名
  */
-function lrSheetHtml(D, x, sig) {
+function lrSheetHtml(D, x, sig, plain) {
   const [y, m] = D.ym.split('-').map(Number);
   const empCell = sig && sig.img ? `<img class="sh-sig" src="${sig.img}" alt="員工電子簽名">`
     : sig && sig.text ? `<em class="sh-sigtxt">${lrEsc(sig.text)}</em>` : '';
@@ -320,22 +322,22 @@ function lrSheetHtml(D, x, sig) {
       <thead><tr><th style="width:5%">日</th><th style="width:5%">星期</th><th style="width:13%">排定班別</th><th style="width:9%">上班</th><th style="width:11%">下班</th><th style="width:12%">時數</th><th>備註</th></tr></thead>
       <tbody>${x.rows.map(r => {
         const n = Math.max(1, r.cells.length);
-        const cls = r.noRest ? 'norest' : (r.holName ? 'hol' : (r.off ? 'off' : ''));
+        const cls = r.noRest && !plain ? 'norest' : (r.holName ? 'hol' : (r.off ? 'off' : ''));
         // 例假／休息日直接寫在排定班別（使用者 2026-09-28：不另開一欄）
-        const schedCell = r.holOff ? '<b>國</b>' : r.restLabel ? `<b>${r.restLabel}${r.star ? '＊' : ''}</b>` : (r.rest && !r.schedTxt ? '休' : lrEsc(r.schedTxt));
+        const schedCell = r.holOff ? '<b>國</b>' : r.restLabel ? `<b>${r.restLabel}${r.star && !plain ? '＊' : ''}</b>` : (r.rest && !r.schedTxt ? '休' : lrEsc(r.schedTxt));
         return Array.from({ length: n }, (_, i) => {
           const c = r.cells[i] || { in: '', out: '', outNext: false };
           const first = i === 0;
           return `<tr class="${cls}">
             ${first ? `<td rowspan="${n}">${+r.date.slice(8)}</td><td rowspan="${n}">${r.wd}</td><td rowspan="${n}">${schedCell}</td>` : ''}
             <td>${c.in}</td><td>${c.out}${c.outNext && c.out ? '<small>(次日)</small>' : ''}</td>
-            ${first ? `<td rowspan="${n}">${r.hours != null ? lrHrs(r.hours) : ''}</td><td rowspan="${n}" class="nt">${lrEsc(r.notes.join('；'))}</td>` : ''}
+            ${first ? `<td rowspan="${n}">${r.hours != null ? lrHrs(r.hours) : ''}</td><td rowspan="${n}" class="nt">${lrEsc(r.notes.filter(t => !plain || !t.startsWith('⚠️ 本週無休')).join('；'))}</td>` : ''}
           </tr>`;
         }).join('');
       }).join('')}</tbody>
     </table>
     <div class="sh-sum">出勤天數：${x.sum.days} 天　總時數：${lrHrs(x.sum.hours)}　遲到：${x.sum.late} 次（${x.sum.lateMin} 分）　缺卡未補：${x.sum.miss}　國定假日出勤：${x.sum.holDays} 天${x.emp.pt ? '' : `　本月休假：${x.sum.rest} 天（週六日 ${x.sum.satSun} 天）`}</div>
-    ${x.sum.noRest ? `<div class="sh-norest">⚠️ 有 ${x.sum.noRest} 週整週無休（例假出勤）</div>` : ''}
+    ${x.sum.noRest && !plain ? `<div class="sh-norest">⚠️ 有 ${x.sum.noRest} 週整週無休（例假出勤）</div>` : ''}
     <div class="sh-foot">例假／休息日：每週一～週日，最後一個休假日為例假、倒數第二個為休息日（特休、補休不計入）。時數＝依排定班別計算（與薪資一致；遲到／早退分鐘記於備註）；已核准加班、無排班出勤者依實際打卡計算；下班超過排定時間 30 分鐘且未經核准加班者，於備註註明；上下班時間照實記載至分鐘；資料取自打卡系統，列印時間 ${lrYmd(new Date())} ${lrHm(Date.now())}。</div>
     <div class="sh-confirm">本人確認上列出勤紀錄及時數正確無誤。排定班別以外於店內停留而未依規定申請加班者，係本人個人因素之非工作停留（如用餐、休息、等候交通等），非屬延長工作時間。工作時間達 4 小時以上者，均已依法安排 30 分鐘以上休息時間（採輪休制且照常計薪）。</div>
     <div class="sh-sign"><div>${empCell}<span></span>員工簽名</div><div>${dateCell ? `<b class="sh-sigat">${dateCell}</b>` : ''}<span></span>${sig && sig.img ? '電子簽署時間' : '日期'}</div><div><span></span>店長</div></div>
