@@ -93,6 +93,11 @@ setH('2026-12', merge(week('2026-W49', '甲', ['排休', w, w, w, w, w, '排休'
   t('自動排班：平常的週照原本攤法', n.t === 1, JSON.stringify(n));
   const sw = past(2); sw['2027-W04'] = [{ week: '2027-W04', name: '甲', day: '週三', shift: '排休', holSwap: '2027-01-22' }]; sw['2027-W03'] = [{ week: '2027-W03', name: '甲', day: '週五', shift: '排休' }];
   t('自動排班：國調走的國定假日放假算例休', go(H2, sw).offs >= 1 && go(H2, sw).offs === go(H2, sw).row.filter(s => s === '排休').length); }
+{ // 自動排班：正職的休假要分散，不擠在同一天；每人例休天數不變
+  const a = loadFront(['holidays.js', 'leave-rules.js', 'shift-utils.js', 'auto-schedule-core.js']), N = ['甲', '乙', '丙', '丁'];
+  const go = k => { const x = a.asGenerateDraft({ weekStr: '2027-W11', cfg: { staff: Object.fromEntries(N.map(n => [n, { auto: true, term: ['7-15'], termDays: {} }])), demand: Object.fromEntries(D.map(d => [d, [{ s: 7, e: 15, n: 1 }]])) }, emps: N.map(name => ({ name, role: '正職', base: 30000 })), weeks: {}, leaves: [{ empName: '甲', date: '2027-03-15', type: 'off', shift: 'full' }, { empName: '乙', date: '2027-03-15', type: 'off', shift: 'full' }], away: [], catalog: ['7-15'], holidays: {}, opt: { weights: k == null ? undefined : { crowd: k } } }); return { day: D.map((_, i) => x.state.filter(r => /休/.test(r[i])).length), off: N.map(n => x.perEmp[n].offs), row: x.state }; };
+  const on = go(), off = go(0);
+  t('自動排班：正職休假分散，每人例休不變、劃休照給', Math.max(...on.day) <= 2 && on.day[0] === 2 && on.off.join() === off.off.join() && on.row[0][0] === '指休' && on.row[1][0] === '指休', JSON.stringify([on.day, off.day, on.off])); }
 (async () => { // 結算前先對齊國定假日補休；失敗不可打開結算
   let calls = 0, fail = false, opened = 0;
   Object.assign(c, { alert() {}, showLoading() {}, hideLoading() {}, openModal() { opened++; }, showToast() {} });

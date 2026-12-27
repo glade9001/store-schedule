@@ -636,7 +636,7 @@ function asGenerateDraft(inp) {
   // gapSeg：每段待補的固定成本；softOT：正職清單明寫的班多 1 小時，加班費以外再加的偏好成本（不輕易用）
   // ptOverH / ptOverDay：工讀超過設定頁每週上限（每小時／每天）。本店人上班優先於待補（使用者 2026-10-21）：
   //   比缺人(每小時 2000＋每段 6000)輕 → 補得到「最少人數」就寧可超過；比「目標人數」(每小時 600)重 → 只是想多一個人不會超過
-  var W = { min: 1000, tgt: 300, ot: 100000, offDev: 20000, sixth: 800, rot: 60, capPerDollar: 1, fair: 4, ptShift: 250, pairOff: 900, gapSeg: 6000, softOT: 200, gap2: 1500, gapDay: 12000, ptOverH: 1200, ptOverDay: 3000 };
+  var W = { min: 1000, tgt: 300, ot: 100000, offDev: 20000, sixth: 800, rot: 60, capPerDollar: 1, fair: 4, ptShift: 250, pairOff: 900, gapSeg: 6000, softOT: 200, gap2: 1500, gapDay: 12000, ptOverH: 1200, ptOverDay: 3000, crowd: 8000 };
   // keep：重排時每改動一格原本的草稿格扣的分（比缺半小時人力 1000 輕：要補人還是會改，但不會為了小事大洗牌）
   W.keep = 400;
   if (opt.weights) Object.keys(opt.weights).forEach(function (k) { W[k] = opt.weights[k]; }); // 調參／回測用
@@ -647,6 +647,9 @@ function asGenerateDraft(inp) {
   var endAbs = function (di, shift) { var sp = shiftSpan(shift); return sp ? di * 24 + sp.endH : null; };
   var startAbs = function (di, shift) { var sp = shiftSpan(shift); return sp ? di * 24 + sp.startH : null; };
 
+  // crowd：同一天休假的正職不要太多（使用者 2026-12-28）。只罰超過「平均一天幾人休」的部分，越多越重；
+  //   特休、補休、劃休、去支援都算不在店裡，但那是固定的，草稿排的休要避開那幾天
+  var ftP = []; P.forEach(function (p, pi) { if (!p.pt) ftP.push(pi); });
   function costOf(state, bd) {
     var cost = 0;
     var tag = function (t, v) { if (bd) bd[t] = (bd[t] || 0) + v; return v; };
@@ -759,6 +762,12 @@ function asGenerateDraft(inp) {
         ptMonthHours.push(ms(p.name, monthsOfWeek[monthsOfWeek.length - 1]).hours + wkH);
       }
     });
+    if (ftP.length > 1) {
+      var offDay = [0, 0, 0, 0, 0, 0, 0], offAll = 0;
+      ftP.forEach(function (pi) { for (var d1 = 0; d1 < 7; d1++) if (!isW(state[pi][d1]) || P[pi].cells[d1].away) { offDay[d1]++; offAll++; } });
+      var even = Math.ceil(offAll / 7);
+      for (var d2 = 0; d2 < 7; d2++) if (offDay[d2] > even) cost += tag('crowd', W.crowd * (offDay[d2] - even) * (offDay[d2] - even));
+    }
     // 3) 工讀時數接近（最後才考慮）
     if (ptMonthHours.length > 1) {
       var mean = ptMonthHours.reduce(function (a, b) { return a + b; }, 0) / ptMonthHours.length;
