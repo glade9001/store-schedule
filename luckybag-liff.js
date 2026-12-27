@@ -1,7 +1,7 @@
 // 開運福袋 客人頁（LIFF，2026-12-25）——promo.html?p=bag 載入，登入與共用函式在 promo-liff.js
 // 網址：https://liff.line.me/<LIFF_ID>?p=bag（群組）／?p=bag&src=qr（櫃台 QR）／&cid= 指定活動（測試用）
 // ⚠️ 不可以用 ?c=：團購機器人會把群組裡 liff.line.me/...?c= 當成團購文案
-var BG = { camp: null, items: [], mine: [], canBook: false, tab: 'list', open: null, f: { ip: '', price: '', kind: '', mine: false }, busy: false, timer: 0 };
+var BG = { camp: null, items: [], mine: [], canBook: false, tab: 'list', open: null, f: { ip: '', price: '', kind: '', mine: true, avail: true }, busy: false, timer: 0 };
 
 function bgHero() {
   document.body.className = 'bag';
@@ -93,9 +93,12 @@ function bgSel(key, label, opts) {
 }
 function bgList() {
   var all = bgAll(), f = BG.f, same = function (x) { return [x, x]; };
-  var rows = all.filter(function (r) {
+  // 預設只看門市有的＋還可以訂的（2026-12-27 使用者）；下拉選單也只列目前看得到的，免得選了是空的
+  var base = all.filter(function (r) { return (!f.mine || !r.none) && (!f.avail || r.left > 0); });
+  var opt = function (k) { var o = bgUniq(base, k); if (f[k] && o.indexOf(f[k]) < 0) o.push(f[k]); return o; };
+  var rows = base.filter(function (r) {
     var g = f.price ? BG_RANGE[+f.price - 1] : null;
-    return (!f.ip || r.ip === f.ip) && (!f.kind || r.kind === f.kind) && (!g || (r.price >= g[0] && r.price <= g[1])) && (!f.mine || !r.none);
+    return (!f.ip || r.ip === f.ip) && (!f.kind || r.kind === f.kind) && (!g || (r.price >= g[0] && r.price <= g[1]));
   });
   var on = !!(f.ip || f.kind || f.price), cats = bgUniq(rows, 'kind');
   if (!BG.open) { BG.open = {}; if (cats.length) BG.open[cats[0]] = true; }
@@ -103,10 +106,11 @@ function bgList() {
     '<p>按下預訂後，店員會到架上幫你把福袋保留起來。看到 <span class="bg-tag ok">已保留</span> 就是留好了，' + bgDay() + ' 請到' + pmEsc(BG.camp.storeName) + '結帳。</p>' +
     '<p>福袋數量有限，保留完成前可能已先被其他客人訂走或買走，會在群組通知你。</p></div>' +
     bgPromo() + bgDraws(all) +
-    '<div class="bg-f">' + bgSel('ip', '聯名', bgUniq(all, 'ip').map(function (x) { return [x, BG_IP[x] || x]; })) + bgSel('price', '金額', [[1, '$499 以下'], [2, '$500～999'], [3, '$1,000～1,999'], [4, '$2,000 以上']]) + bgSel('kind', '種類', bgUniq(all, 'kind').map(same)) + '</div>' +
+    '<div class="bg-f">' + bgSel('ip', '聯名', opt('ip').map(function (x) { return [x, BG_IP[x] || x]; })) + bgSel('price', '金額', [[1, '$499 以下'], [2, '$500～999'], [3, '$1,000～1,999'], [4, '$2,000 以上']]) + bgSel('kind', '種類', opt('kind').map(same)) + '</div>' +
     '<label class="bg-only"><input type="checkbox"' + (f.mine ? ' checked' : '') + ' onchange="BG.f.mine=this.checked;bgRender()"> 只看' + pmEsc(BG.camp.storeName) + '有的</label>' +
+    '<label class="bg-only"><input type="checkbox"' + (f.avail ? ' checked' : '') + ' onchange="BG.f.avail=this.checked;bgRender()"> 只看還可以訂的</label>' +
     '<div class="foot" style="margin:0 0 12px;">照片僅供參考，抽獎與優惠活動以 7-ELEVEN 官方資訊為準</div>' +
-    (cats.length ? '' : '<div class="card sub">沒有符合的福袋</div>') +
+    (cats.length ? '' : '<div class="card sub">沒有符合的福袋' + (f.mine || f.avail ? '，取消上面的勾選可以看更多' : '') + '</div>') +
     cats.map(function (c) {
       var l = rows.filter(function (r) { return r.kind === c; }).sort(function (a, b) { return (a.none ? 1 : 0) - (b.none ? 1 : 0); });
       var left = l.reduce(function (t, i) { return t + i.left; }, 0), none = l.every(function (r) { return r.none; });

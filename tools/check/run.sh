@@ -18,5 +18,10 @@ echo
 echo "⑥ 部分工時月薪公式（合約情境手算對照）"
 node tools/check/ptm-check.js || fail=1
 echo
+# ⑦ 更新紀錄：設定頁直接讀 README「## 更新紀錄」底下的「### 日期」（2026-12-27：曾寫在標題上面 → 畫面兩週沒更新）
+logd=$(awk '/^## 更新紀錄/{f=1} f&&/^### [0-9]/{print substr($2,1,10); exit}' README.md)
+if git diff --quiet HEAD -- '*.js' '*.html' ':!tools' ':!functions/test'; then coded=$(git log -1 --format=%ad --date=format:%Y-%m-%d -- '*.js' '*.html' ':!tools' ':!functions/test'); else coded=$(date +%F); fi
+if [[ "$logd" < "$coded" ]]; then echo "❌ ⑦ 更新紀錄停在 $logd，程式 $coded 有改：請在 README「## 更新紀錄」下面加「### $coded（星期）」"; fail=1; else echo "✅ ⑦ 更新紀錄 $logd"; fi
+echo
 (( fail )) && echo "❌ 上線前檢查沒過，先修好再上線" || echo "✅ 上線前檢查全部通過"
 exit $fail

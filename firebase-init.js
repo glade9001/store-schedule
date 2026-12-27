@@ -21,7 +21,9 @@
 //   .js 雖然是 network-first，但那只在重新載入時才會去抓；切走再切回來只是恢復原本那一頁。
 //   結果是改版後同一台手機可能停在舊版好幾個小時，看起來像「改了沒上線」。
 //   （原本唯一會自動重載的條件是 sw.js 本身變動，但平常改的都是頁面 JS，不會觸發。）
-// 作法：載入時先記下這一頁用到的 JS 的 ETag，回到前景時（最多每 3 分鐘查一次）再比一次，
+// ⚠️ 不可比 ETag（2026-12-27 使用者回報「一直跳有新版本」）：GitHub Pages 的 ETag 是上線時間，任何一次上線全部檔案都會變，
+//   而且同一個檔在不同節點／壓縮格式會差 1 秒，沒有新版也會誤跳。內容沒變時 no-cache 只會收到 304，不會重抓整份。
+// 作法：載入時先記下這一頁用到的 JS 的內容指紋，回到前景時（最多每 3 分鐘查一次）再比一次，
 //   不一樣就顯示「有新版本」的小條，點一下才重新載入——不自動重載，免得打斷正在填的表單。
 (function () {
   var MIN_GAP = 3 * 60 * 1000;
@@ -31,11 +33,16 @@
     return Array.prototype.slice.call(document.scripts)
       .map(function (s) { return s.src; })
       .filter(function (u) { return u && u.indexOf(location.origin) === 0; })
-      .slice(0, 6);
+      .slice(0, 30);
   }
   function stamp(url) {
-    return fetch(url, { method: 'HEAD', cache: 'no-store' })
-      .then(function (r) { return r.headers.get('etag') || r.headers.get('last-modified') || ''; })
+    return fetch(url, { cache: 'no-cache' })
+      .then(function (r) { return r.ok ? r.text() : null; })
+      .then(function (t) {
+        if (t === null) return null;
+        for (var h = 5381, i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) | 0;
+        return t.length + '.' + h;
+      })
       .catch(function () { return null; });   // 抓不到（離線等）→ null，這輪不比對
   }
   function snapshot() {
