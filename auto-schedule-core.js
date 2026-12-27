@@ -496,6 +496,16 @@ function asGenerateDraft(inp) {
   var monthsOfWeek = [];
   dates.forEach(function (d) { var m = d.slice(0, 7); if (monthsOfWeek.indexOf(m) < 0) monthsOfWeek.push(m); });
   var monthStat = {}; // name|ym → {hours, offs, wkOffs, weOffs}
+  // 國定假日放假另外算，不當成例休（同薪資頁；使用者 2026-12-28）。國調過的人：原本那天變一般日子、調過去那天才是國定假日
+  var swapBy = {};
+  Object.keys(weeks).forEach(function (w) {
+    (weeks[w] || []).forEach(function (r) {
+      if (!r.holSwap || (r.shift !== '排休' && r.shift !== '指休')) return;
+      var to = asRecordDate(w, r.day), o = swapBy[r.name] = swapBy[r.name] || {};
+      if (to && to.slice(0, 7) === String(r.holSwap).slice(0, 7)) { o[r.holSwap] = false; o[to] = true; }
+    });
+  });
+  var isHolFor = function (n, d) { var o = swapBy[n]; return o && o[d] !== undefined ? o[d] : !!(inp.holidays || {})[d]; };
   var ms = function (n, m) { var k = n + '|' + m; return monthStat[k] = monthStat[k] || { hours: 0, offs: 0, weOffs: 0, wdOffs: 0 }; };
   Object.keys(weeks).forEach(function (w) {
     if (w === week) return;
@@ -503,6 +513,7 @@ function asGenerateDraft(inp) {
       var dt = asRecordDate(w, r.day);
       if (!dt || dt >= mon || monthsOfWeek.indexOf(dt.slice(0, 7)) < 0 || !asIsHomeRecord(r)) return;
       var o = ms(r.name, dt.slice(0, 7)), sh = String(r.shift || '').trim();
+      if ((sh === '排休' || sh === '指休') && isHolFor(r.name, dt)) return;
       if (sh === '排休' || sh === '指休' || r.isHourly === true) {
         o.offs++;
         var wd = new Date(dt + 'T00:00:00').getDay();
@@ -514,7 +525,7 @@ function asGenerateDraft(inp) {
   var futureLeaveOffs = {}; // name|ym → n
   Object.keys(leaveBy).forEach(function (k) {
     var p = k.split('|'), dt = p[1];
-    if (!leaveBy[k].full || dt <= dates[6] || monthsOfWeek.indexOf(dt.slice(0, 7)) < 0) return;
+    if (!leaveBy[k].full || isHolFor(p[0], dt) || dt <= dates[6] || monthsOfWeek.indexOf(dt.slice(0, 7)) < 0) return;
     futureLeaveOffs[p[0] + '|' + dt.slice(0, 7)] = (futureLeaveOffs[p[0] + '|' + dt.slice(0, 7)] || 0) + 1;
   });
   var daysInMonth = function (ym) { var y = +ym.slice(0, 4), m = +ym.slice(5, 7); return new Date(y, m, 0).getDate(); };
@@ -580,7 +591,9 @@ function asGenerateDraft(inp) {
         target += left > 0 ? Math.min(inWeek.length, Math.max(0, q) * inWeek.length / left) : 0;
       });
       p.offTargetRaw = target;
-      p.offTarget = Math.max(1, Math.round(target));
+      // 有國定假日的那週：例休至少 2 天（例假＋休息日，國定假日不能抵）。平常的週照月應休攤，不另外加（使用者 2026-12-28）
+      var holWeek = dates.some(function (d) { return !!(inp.holidays || {})[d]; }) && !(p.from && p.from > dates[0]) && !(p.to && p.to < dates[6]);
+      p.offTarget = Math.max(holWeek ? 2 : 1, Math.round(target));
     }
   });
 
@@ -687,7 +700,7 @@ function asGenerateDraft(inp) {
           }
           if (p.pt && !c.fixed) cost += tag('W.ptShift', W.ptShift);
           workFlags.push(true);
-        } else { workFlags.push(false); if (sh === '排休' || sh === '指休') offs++; }
+        } else { workFlags.push(false); if ((sh === '排休' || sh === '指休') && !isHolFor(p.name, dates[di])) offs++; }
       }
       cost += tag('W.ot * overDay', W.ot * overDay);
       if (wkNormal > 40) cost += tag('weekly40', W.ot * (wkNormal - 40)); // 正常工時一週 40；每天超過 8 的部分已算加班
@@ -980,7 +993,7 @@ function asGenerateDraft(inp) {
   var perEmp = {};
   P.forEach(function (p, pi) {
     var h = 0, offs = 0;
-    bestState[pi].forEach(function (sh) { if (asIsWorkShift(sh)) h += shiftTotalHours(sh); else if (sh === '排休' || sh === '指休') offs++; });
+    bestState[pi].forEach(function (sh, di) { if (asIsWorkShift(sh)) h += shiftTotalHours(sh); else if ((sh === '排休' || sh === '指休') && !isHolFor(p.name, dates[di])) offs++; });
     // 工讀本月薪資提醒：本週之前＋這週草稿，超過 1.8 萬（或照月份進度已超前）就提醒店長考慮開跨店支援
     if (p.pt && p.wage > 0) {
       monthsOfWeek.forEach(function (m) {

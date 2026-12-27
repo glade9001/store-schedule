@@ -84,6 +84,15 @@ setH('2026-12', merge(week('2026-W49', '甲', ['排休', w, w, w, w, w, '排休'
   t('選單：國定假日當天、當月沒有、工讀、待補列、2027 年以前都不顯示', !o('2027-W06', '週一') && !o('2027-W10', '週三') && !o('2027-W06', '週三', '乙') && !o('2027-W06', '週三', '🆘待補1') && !o('2026-W52', '週三'));
   a.appData.records = [{ name: '甲', week: '2027-W06', day: '週二', shift: '排休', holSwap: '2027-02-08' }];
   t('選單：已調走的不再列', o('2027-W06', '週三') === '2027-02-05' && o('2027-W06', '週二') === '2027-02-05,2027-02-08'); }
+{ // 自動排班：有國定假日的那週，正職例休至少 2 天、不靠國定假日湊；平常的週不變
+  const a = loadFront(['holidays.js', 'leave-rules.js', 'shift-utils.js', 'auto-schedule-core.js']), H2 = { '2027-01-22': '測試節' }, one = [{ from: 7, to: 15, need: 1, min: 1 }];
+  const past = off => Object.fromEntries(['2027-W01', '2027-W02'].map(k => [k, D.map((day, i) => ({ week: k, name: '甲', day, shift: i < off ? '排休' : '7-15', actualHours: i < off ? 0 : 8 }))]));
+  const go = (hol, weeks) => { const x = a.asGenerateDraft({ weekStr: '2027-W03', cfg: { staff: { 甲: { auto: true, term: ['7-15'], termDays: {} } }, demand: Object.fromEntries(D.map(d => [d, one])) }, emps: [{ name: '甲', role: '正職', base: 30000 }], weeks, leaves: [], away: [], catalog: ['7-15'], holidays: hol, opt: {} }); return { t: x.perEmp.甲.offTarget, row: x.state[0], offs: x.perEmp.甲.offs }; };
+  const h = go(H2, past(5)), n = go({}, past(5)), rest = h.row.filter((s, i) => s === '排休' && i !== 4).length;
+  t('自動排班：國定假日那週例休排滿 2 天（不含國定假日）', h.t === 2 && rest === 2 && h.offs === 2, JSON.stringify(h));
+  t('自動排班：平常的週照原本攤法', n.t === 1, JSON.stringify(n));
+  const sw = past(2); sw['2027-W04'] = [{ week: '2027-W04', name: '甲', day: '週三', shift: '排休', holSwap: '2027-01-22' }]; sw['2027-W03'] = [{ week: '2027-W03', name: '甲', day: '週五', shift: '排休' }];
+  t('自動排班：國調走的國定假日放假算例休', go(H2, sw).offs >= 1 && go(H2, sw).offs === go(H2, sw).row.filter(s => s === '排休').length); }
 (async () => { // 結算前先對齊國定假日補休；失敗不可打開結算
   let calls = 0, fail = false, opened = 0;
   Object.assign(c, { alert() {}, showLoading() {}, hideLoading() {}, openModal() { opened++; }, showToast() {} });
