@@ -2,7 +2,7 @@
 // 本人：生日當天第一次進首頁跳滿版「拆禮物」，拆開就記 openedAt（birthdayLog/{日期}_{uid}），之後不再跳。
 //       拆完後首頁整天掛生日橫幅；打開 App 噴 2 秒彩帶（無聲、不擋點擊、隔 30 分鐘才再噴，返回首頁不算）。
 //       離上班剩 1 分鐘內（或已到班還沒打上班卡）先不跳，打完卡才跳，免得害人遲到。
-// 店長／加盟主：首頁膠囊「今天生日」＋本人有沒有打開。
+// 店長／加盟主：首頁膠囊「今天生日」；本人有沒有打開只顯示給 admin。
 // birthdayLog 由後端每小時檢查建立（functions/birthday.js）；前端讀不到生日本身，只知道「今天是不是」。
 // 首頁與打卡頁共用。⚠️ 本檔頂層只用 function 與 var（見 home-nav.js 開頭說明）。
 var bdBusy = false;
@@ -218,7 +218,7 @@ function previewBirthday() {
   bdShow(null, { displayName: currentUser.displayName || currentUser.empName || '' });
 }
 
-/** 店長看本店、加盟主／admin 看全部：今天生日的人＋有沒有打開（不列自己，免得破梗） */
+/** 店長看本店、加盟主／admin 看全部：今天生日的人；有沒有打開只有 admin 看得到（不列自己，免得破梗） */
 async function bdStaffPill() {
   var pill = document.getElementById('birthdayPill');
   if (!pill || !currentUser || ['manager', 'owner', 'admin'].indexOf(currentUser.permission) < 0) return;
@@ -232,8 +232,8 @@ async function bdStaffPill() {
       var k = x.store + '|' + x.empName;   // 同一人可能有兩份登入資料 → 合併，任一份打開就算
       by[k] = { t: (x.displayName || x.empName) + '（' + x.store + '）', o: !!x.openedAt || !!(by[k] && by[k].o) };
     });
-    var list = Object.values(by);
+    var list = Object.values(by), showOpen = currentUser.permission === 'admin';   // 有沒有打開只給系統管理員看（2026-12-28 使用者決定）
     pill.style.display = list.length ? 'flex' : 'none';
-    document.getElementById('birthdayPillText').textContent = '今天生日：' + list.map(function (x) { return x.t + (x.o ? '已拆禮物' : '還沒打開'); }).join('、');
+    document.getElementById('birthdayPillText').textContent = '今天生日：' + list.map(function (x) { return x.t + (showOpen ? (x.o ? '已拆禮物' : '還沒打開') : ''); }).join('、');
   } catch (e) { console.warn('[birthday] 今日壽星', e.message); }
 }
