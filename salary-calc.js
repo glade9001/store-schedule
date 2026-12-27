@@ -410,7 +410,71 @@ window.SalaryCalc = (function(){
     return Math.max(0, Math.round(er(chosen) - er(base)));
   }
 
+  // ===== 薪資比上月多／少的原因（使用者 2026-12-27）=====
+  // list = [{ rec, role, gross }]；每一項都是「金額差」，全部相加必等於兩個月應發的差
+  const COST_CAUSES = [['ft','正職人員增減'],['ptm','部分工時月薪'],['base','正職底薪與全勤'],['mgmt','管理獎金'],['allow','津貼與獎金'],['ot','正職加班'],
+    ['ptHours','工讀時數'],['ptWage','工讀時薪'],['hol','國定假日上班'],['night','夜班津貼'],['encash','結算特補休'],['other','其他（遲到、事病假等）']];
+  function costPartsOf(x){
+    const { rec, role } = x, gross = n(x.gross), p = {}, encash = n(rec.annualLeaveEncash) + n(rec.compLeaveEncash);
+    p.encash = encash;
+    if(rec.ptm) return { kind: 'ptm', parts: { ptm: gross - encash, encash } };
+    if(role === ROLE_PART){
+      const wage = n(rec.wage);
+      p.hol = Math.round(wage * n(rec.holidayHours));
+      p.night = rec.nightMode ? n(rec.nightAllowance) : 0;
+      p.allow = n(rec.roleBonus);
+      p.other = -Math.abs(n(rec.personalSickLeave));
+      const pay = gross - p.encash - p.hol - p.night - p.allow - p.other;   // 用實發倒推，才跟當時發的一致
+      return { kind: 'pt', parts: p, pay, wage, hours: wage ? pay / wage : 0 };
+    }
+    p.base = n(rec.baseSalary) + n(rec.fullAttendBonus);
+    p.mgmt = ['mgmtOps','mgmtQuality','mgmtKPI','mgmtAccount','mgmtLeader'].reduce((s, k) => s + n(rec[k]), 0);
+    p.allow = n(rec.laborAllowance) + n(rec.performance) + n(rec.roleBonus) + n(rec.otherBonus);
+    p.night = n(rec.nightAllowance);
+    p.hol = n(rec.holidayOtPay);
+    const custom = rec.customOtEnabled === true, rate = custom ? n(rec.customOtRate) : Math.ceil(hourlyRate(rec));
+    p.ot = Math.ceil(rate * (custom && rec.customOtX134 === false ? 1 : 1.34) * n(rec.otHours)) + n(rec.restDayOtPay);
+    p.other = gross - Object.values(p).reduce((s, v) => s + v, 0);
+    return { kind: 'ft', parts: p };
+  }
+  function explainCost(prevList, curList){
+    const sum = {}, who = {}, hours = { prev: 0, cur: 0 }, ft = { prev: 0, cur: 0 };
+    const add = (k, name, v) => { v = Math.round(v); if(!v) return; sum[k] = (sum[k] || 0) + v; (who[k] = who[k] || []).push({ name, amt: v }); };
+    const key = l => Object.fromEntries((l || []).filter(x => x.rec && x.rec.empName).map(x => [x.rec.empName, { ...costPartsOf(x), gross: n(x.gross), er: n(x.rec.laborEr) + n(x.rec.healthEr) + n(x.rec.pensionEr) }]));
+    const A = key(prevList), B = key(curList), er = [];
+    [...new Set([...Object.keys(A), ...Object.keys(B)])].forEach(name => {
+      const a = A[name], b = B[name];
+      if(a && a.kind === 'pt') hours.prev += a.hours;
+      if(b && b.kind === 'pt') hours.cur += b.hours;
+      if(a && a.kind === 'ft') ft.prev++;
+      if(b && b.kind === 'ft') ft.cur++;
+      const dEr = (b ? b.er : 0) - (a ? a.er : 0);
+      if(dEr) er.push({ name, amt: dEr });
+      const enc = (b ? b.parts.encash : 0) - (a ? a.parts.encash : 0);
+      add('encash', name, enc);
+      if(a && b && a.kind === b.kind){
+        const before = Object.values(sum).reduce((s, v) => s + v, 0);
+        Object.keys({ ...a.parts, ...b.parts }).filter(k => k !== 'encash' && k !== 'other').forEach(k => add(k, name, n(b.parts[k]) - n(a.parts[k])));
+        if(a.kind === 'pt'){ add('ptHours', name, (b.hours - a.hours) * a.wage); add('ptWage', name, (b.wage - a.wage) * b.hours); }
+        const done = Object.values(sum).reduce((s, v) => s + v, 0) - before;
+        add('other', name, (b.gross - a.gross) - enc - done);   // 四捨五入的零頭也收在這裡
+        return;
+      }
+      // 到職、離職、正職與工讀互轉：正職整筆算「正職人數」，工讀拆成時數與加給
+      [[a, -1], [b, 1]].forEach(([x, sg]) => {
+        if(!x) return;
+        if(x.kind !== 'pt') return add(x.kind, name, sg * (x.gross - x.parts.encash));
+        let rest = x.gross - x.parts.encash;
+        ['hol', 'night', 'allow', 'other'].forEach(k => { add(k, name, sg * x.parts[k]); rest -= Math.round(x.parts[k]); });
+        add('ptHours', name, sg * rest);
+      });
+    });
+    const total = (l => l.reduce((s, x) => s + n(x.gross), 0));
+    return { diff: total(curList || []) - total(prevList || []), hours, ft, er: { diff: er.reduce((s, x) => s + x.amt, 0), who: er },
+      causes: COST_CAUSES.filter(([k]) => sum[k]).map(([k, label]) => ({ key: k, label, amt: sum[k], who: who[k] })).sort((x, y) => Math.abs(y.amt) - Math.abs(x.amt)) };
+  }
+
   return { ROLE_PART, NIGHT_MODES, calcNightShifts, nightAmount, nightCostOfShift, nightLabel, getWeekDatesFromStr, recBelongsTo, hourlyRate, calcDeduct, calcEmpHours, calcHourlySupportHours, grossFromParts,
     effSalaryRole, monthHolidays, week1MondayOf, weekStrOfDate, monthWeeks, calcMonthOffDays, REST_V2_FROM, empDayStates, holidayRest, detectHolidayWork, calcEmpHolidayHours,
-    ptmMonthlyFor, calcPtmParts, ptmBreakdown, insExtraFor };
+    ptmMonthlyFor, calcPtmParts, ptmBreakdown, insExtraFor, costPartsOf, explainCost };
 })();

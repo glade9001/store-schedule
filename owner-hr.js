@@ -418,43 +418,48 @@
     });
     fs.forEach(store => {
       ymList.forEach(ym => {
-        let gross = 0, er = 0, ot = 0, hol = 0; const names = new Set();
+        let gross = 0, er = 0, ot = 0, hol = 0, enc = 0; const names = new Set();
         Object.values(salaryMap[ym] || {}).filter(r => r._store === store).forEach(rec => {
           const role = effR(null, rec);
           gross += calcGross(rec, role); er += calcErBurden(rec, role);
           ot += calcOtPay(rec); hol += role === '工讀' ? Math.round(n(rec.wage) * n(rec.holidayHours)) : n(rec.holidayOtPay);
+          enc += n(rec.annualLeaveEncash) + n(rec.compLeaveEncash);   // 結算特補休：一次性，另列
           names.add(rec.empName || '');
         });
         allEmps.filter(e => e.store === store && isEmpActiveInMonth(e, ym) && !names.has(e.name)).forEach(emp => {
           er += calcErBurden({ baseSalary: emp.baseSalary || 0, fullAttendBonus: emp.fullAttendBonus || 0, wage: emp.wage || 0, laborEr: 0, healthEr: 0, pensionEr: 0 }, emp.role || '');
         });
         const sIn = inM[store][ym] || 0, sOut = outM[store][ym] || 0, actual = gross + sIn - sOut;
-        rows.push({ store, ym, gross, er, ot, hol, sIn, sOut, actual, total: actual + er });
+        rows.push({ store, ym, gross, er, ot, hol, enc, sIn, sOut, actual, total: actual + er });
       });
     });
     return { rows, flows };
   }
   function renderCost(D, fs) {
     const { rows } = computeCost(D, fs), yl = D.ymList;
-    const byYm = ym => rows.filter(r => r.ym === ym).reduce((a, r) => ({ gross: a.gross + r.gross, er: a.er + r.er, ot: a.ot + r.ot, hol: a.hol + r.hol, total: a.total + r.total, sIn: a.sIn + r.sIn, sOut: a.sOut + r.sOut }), { gross: 0, er: 0, ot: 0, hol: 0, total: 0, sIn: 0, sOut: 0 });
+    const byYm = ym => rows.filter(r => r.ym === ym).reduce((a, r) => ({ gross: a.gross + r.gross, er: a.er + r.er, ot: a.ot + r.ot, hol: a.hol + r.hol, enc: a.enc + r.enc, total: a.total + r.total, sIn: a.sIn + r.sIn, sOut: a.sOut + r.sOut }), { gross: 0, er: 0, ot: 0, hol: 0, enc: 0, total: 0, sIn: 0, sOut: 0 });
     const tot = rows.reduce((a, r) => a + r.total, 0), otHol = rows.reduce((a, r) => a + r.ot + r.hol, 0), grossAll = rows.reduce((a, r) => a + r.gross, 0);
     const last = byYm(yl[yl.length - 1]), prev = yl.length > 1 ? byYm(yl[yl.length - 2]) : null;
     const chg = prev && prev.total ? Math.round((last.total - prev.total) / prev.total * 1000) / 10 : null;
     const kpi = `<div class="kpi-grid" style="margin-bottom:10px;">
       <div class="kpi"><div class="kpi-label">人事成本（含公司負擔）</div><div class="kpi-val">${wan(tot)}</div><div class="kpi-yoy ${chg == null ? 'flat' : chg > 0 ? 'down' : 'up'}">${chg == null ? `共 ${yl.length} 個月` : `${ymLabel(yl[yl.length - 1])}比上月 ${chg > 0 ? '+' : ''}${chg}%`}</div></div>
       <div class="kpi"><div class="kpi-label">加班費＋國定假日</div><div class="kpi-val">${wan(otHol)}</div><div class="kpi-yoy flat">占應發薪資 ${grossAll ? (otHol / grossAll * 100).toFixed(1) : 0}%</div></div></div>`;
+    // 結算特補休是一次性的：另外算「扣掉結算」的漲跌，不然會以為薪資變多
+    const chgX = prev && (last.enc || prev.enc) && prev.total - prev.enc ? Math.round(((last.total - last.enc) - (prev.total - prev.enc)) / (prev.total - prev.enc) * 1000) / 10 : null;
+    const encNote = chgX == null ? '' : `<div style="font-size:12px;color:var(--muted);margin:-4px 2px 10px;line-height:1.6;">🧾 ${ymLabel(yl[yl.length - 1])}結算特補休 $${comma(last.enc)}（上月 $${comma(prev.enc)}）；扣掉後比上月 <b>${chgX > 0 ? '+' : ''}${chgX}%</b></div>`;
     const W = v => Math.round(v / 1000) / 10;
     const chart = chartBox('hrStack', { type: 'bar', data: { labels: yl.map(ymLabel), datasets: [
-      { label: '薪資', data: yl.map(ym => { const b = byYm(ym); return W(b.gross - b.ot - b.hol); }), backgroundColor: '#1a73e8', stack: 's', borderRadius: 3 },
+      { label: '薪資', data: yl.map(ym => { const b = byYm(ym); return W(b.gross - b.ot - b.hol - b.enc); }), backgroundColor: '#1a73e8', stack: 's', borderRadius: 3 },
       { label: '加班＋國假', data: yl.map(ym => { const b = byYm(ym); return W(b.ot + b.hol); }), backgroundColor: '#e67e22', stack: 's', borderRadius: 3 },
+      { label: '結算特補休', data: yl.map(ym => W(byYm(ym).enc)), backgroundColor: '#9334e6', stack: 's', borderRadius: 3 },
       { label: '公司負擔', data: yl.map(ym => W(byYm(ym).er)), backgroundColor: '#34a853', stack: 's', borderRadius: 3 } ] },
       options: cOpts(v => v + ' 萬', { scales: { x: { stacked: true, grid: { display: false }, ticks: { font: { size: 10 } } }, y: { stacked: true, ticks: { callback: v => v + '萬', font: { size: 10 } }, grid: { color: '#f1f5f9' } } } }) }, 210);
-    const tbl = `<div class="scroll"><table class="tbl"><thead><tr><th>門市</th><th>月份</th><th>應發薪資</th><th>公司負擔</th><th>被支援</th><th>支援別人</th><th>含負擔合計</th></tr></thead><tbody>${
-      rows.map(r => `<tr><td>${r.store}</td><td>${ymLabel(r.ym)}</td><td>$${comma(r.gross)}</td><td>$${comma(r.er)}</td><td>${r.sIn ? '<span style="color:#c5221f">+$' + comma(r.sIn) + '</span>' : '—'}</td><td>${r.sOut ? '<span style="color:#137333">−$' + comma(r.sOut) + '</span>' : '—'}</td><td><b>$${comma(r.total)}</b></td></tr>`).join('')}</tbody></table></div>
+    const tbl = `<div class="scroll"><table class="tbl"><thead><tr><th>門市</th><th>月份</th><th>應發薪資</th><th>其中結算特補休</th><th>公司負擔</th><th>被支援</th><th>支援別人</th><th>含負擔合計</th></tr></thead><tbody>${
+      rows.map(r => `<tr><td>${r.store}</td><td>${ymLabel(r.ym)}</td><td>$${comma(r.gross)}</td><td>${r.enc ? '$' + comma(r.enc) : '—'}</td><td>$${comma(r.er)}</td><td>${r.sIn ? '<span style="color:#c5221f">+$' + comma(r.sIn) + '</span>' : '—'}</td><td>${r.sOut ? '<span style="color:#137333">−$' + comma(r.sOut) + '</span>' : '—'}</td><td><b>$${comma(r.total)}</b></td></tr>`).join('')}</tbody></table></div>
       <div style="font-size:11px;color:var(--muted);margin-top:6px;">含負擔合計＝應發薪資＋被支援－支援別人＋公司負擔（勞健保、勞退）。</div>`;
     const wks = Object.values(D.weeklyTrend || {}).filter(w => w.sortKey <= Date.now()).sort((a, b) => a.sortKey - b.sortKey);
     const wtbl = wks.length ? `<div class="scroll"><table class="tbl"><thead><tr><th>週</th>${fs.map(s => `<th>${s}</th>`).join('')}</tr></thead><tbody>${wks.map(w => `<tr><td>${w.label}${Date.now() - w.sortKey < 7 * 86400000 ? ' <span style="font-size:10.5px;color:var(--muted);">進行中</span>' : ''}</td>${fs.map(s => `<td>${w.byStore[s] != null ? w.byStore[s] : '—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div><div style="font-size:11px;color:var(--muted);margin-top:6px;">實體工時（h）＝自有＋受支援－外派</div>` : '<div class="empty">無資料</div>';
-    return kpi + `<div class="chart-card"><div class="chart-t">每月成本組成</div><div class="chart-s">單位萬元・未含跨店支援調整（見「跨店支援」）</div>${chart}</div>`
+    return kpi + encNote + `<div class="chart-card"><div class="chart-t">每月成本組成</div><div class="chart-s">單位萬元・未含跨店支援調整（見「跨店支援」）</div>${chart}</div>`
       + foldBox('costTbl', '📋 門市 × 月份明細', `${rows.length} 列`, tbl + exportBtn('cost'))
       + foldBox('weekly', '📅 各店每週工時', `${wks.length} 週`, wtbl);
   }
@@ -571,7 +576,7 @@
   async function exportXls(kind) {
     try { await loadXlsx(); } catch (e) { alert(e.message); return; }
     const D = ST.data, fs = scopeStores(); let aoa = [], name = '';
-    if (kind === 'cost') { name = '人事成本'; aoa = [['門市', '月份', '應發薪資', '公司負擔', '被支援', '支援別人', '含負擔合計', '加班費', '國假費用']].concat(computeCost(D, fs).rows.map(r => [r.store, r.ym, Math.round(r.gross), Math.round(r.er), r.sIn, r.sOut, Math.round(r.total), r.ot, r.hol])); }
+    if (kind === 'cost') { name = '人事成本'; aoa = [['門市', '月份', '應發薪資', '公司負擔', '被支援', '支援別人', '含負擔合計', '加班費', '國假費用', '結算特補休']].concat(computeCost(D, fs).rows.map(r => [r.store, r.ym, Math.round(r.gross), Math.round(r.er), r.sIn, r.sOut, Math.round(r.total), r.ot, r.hol, r.enc])); }
     else if (kind === 'watch') { name = '要注意的人'; aoa = [['姓名', '門市', '說明']]; buildWatch(D, fs).forEach(p => p.lines.forEach(l => aoa.push([dispName(p.emp), p.store, l.line]))); }
     else if (kind === 'support') { name = '跨店支援'; aoa = [['月份', '支援者', '從', '到', '時數', '時薪', '費用']].concat(computeCost(D, fs).flows.map(f => [f.ym, dispName(f.empName), f.from, f.to, f.hours, Math.round(f.hrRate), f.amt])); }
     else { name = '員工'; aoa = [['姓名', '門市', '職位', '時薪', '排班工時', '加班時數', '加班費', '國假時數', '國假費用', '支援時數', '支援費用', '成本']].concat(buildEmps(D, fs).map(e => [dispName(e.nm), e.store, e.role, Math.round(e.hrRate), Math.round(e.hours || 0), e.otH, e.otPay, e.holH, e.holPay, e.supH, e.supCost, Math.round(e.cost)])); }

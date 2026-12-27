@@ -4519,8 +4519,69 @@ async function openCostModal() {
     } catch(e) {}
   }
   renderCostModal(supportOut, supportIn, frozen);
+  fillCostLeave();
 }
 
+// 結算特補休（特休折現＋補休折現）：一次性的錢，跟每月薪資分開列，才看得出薪資漲跌的原因（使用者 2026-12-27）
+const encashOf = rec => (parseFloat(rec && rec.annualLeaveEncash) || 0) + (parseFloat(rec && rec.compLeaveEncash) || 0);
+/** 上月應發與結算；上月有人沒有金額快照就不比（不可用本月班表重算上月） */
+function prevCostBase() {
+  const rs = (prevSalaryData || []).filter(r => r && r.empName);
+  if(!rs.length || rs.some(r => r.grossAmt == null)) return null;
+  const enc = rs.reduce((s, r) => s + encashOf(r), 0);
+  return { enc, pay: rs.reduce((s, r) => s + (parseFloat(r.grossAmt) || 0), 0) - enc };
+}
+/** 比上月多／少的原因：金額由 SalaryCalc.explainCost 拆，加總必等於應發差額 */
+const costPrevMonth = () => { const [y, m] = currentMonth.split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; };
+const costPrevList = () => (prevSalaryData || []).filter(r => r && r.empName).map(rec => ({ rec, role: rec.payAsPartTime ? ROLE_PART : rec.role, gross: rec.grossAmt }));
+function costCurList(salRows) {
+  const pub = salaryData.status === 'published';   // 已發布看當時的職稱，不看現在的
+  return salRows.map(({ emp, gross, rec }) => ({ rec: { ...rec, empName: emp.name }, gross,
+    role: pub && rec.role ? (rec.payAsPartTime ? ROLE_PART : rec.role) : effSalaryRole(emp, rec) }));
+}
+function costLeaveDays(list, sched, ym) {
+  return list.filter(x => x.role !== ROLE_PART && !x.rec.ptm).reduce((t, x) => t + Object.entries(SalaryCalc.empDayStates(x.rec.empName, { scheduleData: sched }))
+    .filter(([d, v]) => d.startsWith(ym) && (v === 'annual' || v === 'comp')).length, 0);
+}
+/** 發薪給本店的人當月總工時（含去別店支援），跟薪資同一群人才比得起來 */
+const costTotalHours = (list, sched, ym) => Math.round(list.reduce((t, x) => t + SalaryCalc.calcEmpHours(x.rec.empName, { scheduleData: sched, currentMonth: ym }).totalH, 0));
+function costWhyHtml(salRows) {
+  const w = SalaryCalc.explainCost(costPrevList(), costCurList(salRows));
+  const comma = v => Math.round(v).toLocaleString();
+  const esc = t => String(t).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+  const diff = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}$${comma(Math.abs(v))}`, col = v => v > 0 ? '#c5221f' : '#137333';
+  const h = v => Math.round(v * 10) / 10;
+  const sub = { ptHours: `${h(w.hours.prev)} → ${h(w.hours.cur)} 小時`, ft: w.ft.prev !== w.ft.cur ? `${w.ft.prev} → ${w.ft.cur} 人` : '' };
+  const line = (id, label, note, amt, who) => `<div onclick="toggleCostSection('${id}')" style="display:flex;align-items:center;padding:5px 0;cursor:pointer;">
+      <span style="flex:1;">${label}${note ? `<span style="font-size:11px;color:var(--text-muted);margin-left:6px;">${note}</span>` : ''}</span><b style="color:${col(amt)};">${diff(amt)}</b><span id="arrow-${id}" style="margin-left:8px;color:var(--text-muted);">›</span></div>
+    <div id="detail-${id}" style="display:none;font-size:12px;color:var(--text-muted);padding:0 0 6px 10px;line-height:1.7;">${who.slice().sort((a, b) => Math.abs(b.amt) - Math.abs(a.amt)).map(x => `${esc(getDisplayName(x.name))} ${diff(x.amt)}`).join('、')}</div>`;
+  const rows = w.causes.map(c => line('why-' + c.key, c.label, sub[c.key], c.amt, c.who));
+  const hol = ym => SalaryCalc.monthHolidays(ym, TW_HOLIDAYS).length;
+  return `<div style="background:#f8fafc;border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:10px;font-size:13px;">
+    <div style="display:flex;font-size:14px;font-weight:800;margin-bottom:4px;"><span style="flex:1;">應發比上月</span><span style="color:${col(w.diff)};">${diff(w.diff)}</span></div>
+    ${rows.slice(0, 5).join('')}${rows.length > 5 ? `<details><summary style="cursor:pointer;padding:5px 0;color:var(--text-muted);">其他 ${rows.length - 5} 項</summary>${rows.slice(5).join('')}</details>` : ''}
+    <div style="border-top:1px solid var(--border);margin-top:6px;padding-top:4px;">${w.er.diff ? line('why-er', '公司負擔勞健保', '', w.er.diff, w.er.who) : ''}
+    <div style="display:flex;padding:5px 0;"><span style="flex:1;">總工時<span style="font-size:11px;color:var(--text-muted);margin-left:6px;">正職＋工讀</span></span><span id="costWhyHours">…</span></div>
+    <div style="display:flex;padding:5px 0;"><span style="flex:1;">正職休特補休</span><span id="costWhyLeave">…</span></div>
+    <div style="display:flex;padding:5px 0;"><span style="flex:1;">國定假日</span><span>${hol(currentMonth)} 天（上月 ${hol(costPrevMonth())} 天）</span></div></div></div>`;
+}
+/** 上月班表平常不載入，打開人事成本才讀（三店都要：有人去別店支援） */
+async function fillCostLeave() {
+  const el = document.getElementById('costWhyLeave'), elH = document.getElementById('costWhyHours'); if(!el || !elH) return;
+  const store = currentStore, ym = currentMonth, pm = costPrevMonth(), stores = appConfig.stores || [store];
+  const cur = costCurList(empList.map(emp => ({ emp, gross: 0, rec: getSalaryRecord(emp.name) || buildDefaultRecord(emp) }))), prev = costPrevList();
+  const now = costLeaveDays(cur, scheduleData, ym), nowH = costTotalHours(cur, scheduleData, ym).toLocaleString();
+  try {
+    const sched = {};
+    await Promise.all(SalaryCalc.monthWeeks(pm).map(async ws => {
+      const ds = await Promise.all(stores.map(st => window.db.collection('stores').doc(st).collection('weeks').doc(ws).get()));
+      sched[ws] = ds.flatMap((d, i) => d.exists ? (d.data().records || []).map(r => ({ ...r, _store: stores[i] })) : []);
+    }));
+    if(store !== currentStore || ym !== currentMonth) return;
+    el.textContent = `${now} 天（上月 ${costLeaveDays(prev, sched, pm)} 天）`;
+    elH.textContent = `${nowH} 小時（上月 ${costTotalHours(prev, sched, pm).toLocaleString()}）`;
+  } catch(e) { el.textContent = `${now} 天`; elH.textContent = `${nowH} 小時`; }
+}
 function renderCostModal(supportOut, supportIn, frozen) {
   const pf = v => parseFloat(v||0);
   const comma = v => Math.round(pf(v)).toLocaleString();
@@ -4528,9 +4589,11 @@ function renderCostModal(supportOut, supportIn, frozen) {
   // 薪資合計
   const salRows = empList.map(emp => {
     const rec = getSalaryRecord(emp.name) || buildDefaultRecord(emp);
-    return { emp, gross: calcGross(rec) };
+    return { emp, gross: calcGross(rec), enc: encashOf(rec), rec };
   });
   const totalSalary = salRows.reduce((s, r) => s + r.gross, 0);
+  const totalEnc = salRows.reduce((s, r) => s + r.enc, 0), prevB = prevCostBase();
+  const diff = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}$${comma(Math.abs(v))}`;
 
   // 被支援／支援別人合計：已發布月份用凍結值（frozen），草稿才即時加總
   const liveIn  = supportIn.reduce((s, r) => s + (r.cost||0), 0);
@@ -4567,25 +4630,39 @@ function renderCostModal(supportOut, supportIn, frozen) {
   const arrowEl = id => `<div style="color:var(--text-muted);font-size:16px;transition:transform 0.2s;" id="arrow-${id}">›</div>`;
 
   let html = '';
+  if(prevB) html += costWhyHtml(salRows);
 
   // ── 薪資合計 ──
   html += `<div class="cost-section"><div class="cost-header-row" onclick="toggleCostSection('sal')">
-    <div class="cost-header-title">💼 本月薪資合計</div>
-    <div class="cost-header-amount">$${comma(totalSalary)}</div>${arrowEl('sal')}</div>
+    <div class="cost-header-title">💼 本月薪資合計${totalEnc ? '<span style="font-size:10px;font-weight:600;color:var(--text-muted);margin-left:6px;">不含結算特補休</span>' : ''}</div>
+    <div class="cost-header-amount">$${comma(totalSalary - totalEnc)}</div>${arrowEl('sal')}</div>
     <div id="detail-sal" style="display:none;" class="cost-detail-area">`;
-  salRows.forEach(({ emp, gross }) => {
+  salRows.forEach(({ emp, gross, enc }) => {
     html += `<div class="cost-emp-row" onclick="toggleCostSection('emp-${emp.name}')">
       <div class="cost-emp-name">${getDisplayName(emp.name)}<span class="cost-emp-role-tag">${emp.role||''}</span></div>
-      <div class="cost-emp-amount">$${comma(gross)}</div>${arrowEl('emp-' + emp.name)}</div>
+      <div class="cost-emp-amount">$${comma(gross - enc)}</div>${arrowEl('emp-' + emp.name)}</div>
       <div id="detail-emp-${emp.name}" style="display:none;" class="cost-emp-breakdown">
         ${_renderSalaryBreakdown(emp.name)}
         <div class="cost-br-row" style="border-top:1.5px solid var(--border);margin-top:4px;padding-top:8px;">
           <span class="cost-br-label" style="color:var(--text);font-weight:800;">應發合計</span>
           <span style="font-weight:900;color:var(--primary);">$${comma(gross)}</span>
-        </div>
+        </div>${enc ? `<div style="font-size:11px;color:var(--text-muted);text-align:right;">含結算特補休 $${comma(enc)}（另列在下面）</div>` : ''}
       </div>`;
   });
   html += `</div></div>`;
+
+  // ── 結算特補休 ──
+  if(totalEnc) {
+    html += `<div class="cost-section"><div class="cost-header-row" onclick="toggleCostSection('enc')">
+      <div class="cost-header-title">🧾 結算特補休<span style="font-size:10px;font-weight:600;color:var(--text-muted);margin-left:6px;">沒休完折發，不是每月都有</span></div>
+      <div class="cost-header-amount">$${comma(totalEnc)}</div>${arrowEl('enc')}</div>
+      <div id="detail-enc" style="display:none;" class="cost-detail-area">` + salRows.filter(r => r.enc).map(({ emp, enc, rec }) => {
+        const a = pf(rec.annualLeaveEncash), c = pf(rec.compLeaveEncash);
+        return `<div class="cost-holiday-row"><span style="flex:1;font-weight:700;">${getDisplayName(emp.name)}<span class="cost-emp-role-tag">${emp.role||''}</span></span>
+          <span style="font-size:11px;color:var(--text-muted);margin-right:12px;">${[a ? `特休 $${comma(a)}` : '', c ? `補休 $${comma(c)}` : ''].filter(Boolean).join('＋')}</span>
+          <span style="font-weight:800;">$${comma(enc)}</span></div>`;
+      }).join('') + `</div></div>`;
+  }
 
   // ── 公司負擔 ──
   html += `<div class="cost-section"><div class="cost-header-row" onclick="toggleCostSection('er')">
