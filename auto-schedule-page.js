@@ -260,7 +260,7 @@ function aspRenderDemandTabs() {
   const payEmpty = !aspHasPay(aspCfg);
   el.innerHTML = `<button class="${aspEditingPay ? '' : 'sel'}" onclick="aspSetDemandTab(false)">一般週</button>
     <button class="${aspEditingPay ? 'sel' : ''}" onclick="aspSetDemandTab(true)">發薪週${payEmpty ? '<small>未設定</small>' : ''}</button>` +
-    (aspEditingPay ? `<div class="pay-note">產生草稿時可選用這份（例：聯鑫每月 10 號前後的週末比較忙）。${payEmpty ? `<button class="btn-mini" onclick="aspCopyToPay()">從一般週複製</button>` : ''}</div>` : '');
+    (aspEditingPay ? `<div class="pay-note">自動排班時可選用這份（例：聯鑫每月 10 號前後的週末比較忙）。${payEmpty ? `<button class="btn-mini" onclick="aspCopyToPay()">從一般週複製</button>` : ''}</div>` : '');
 }
 function aspCopyToPay() {
   aspCfg.demandPay = {}; asDayNames().forEach(d => { aspCfg.demandPay[d] = (aspCfg.demand[d] || []).map(b => ({ ...b })); });
@@ -627,8 +627,8 @@ function aspRenderChecks() {
   const pb = document.getElementById('progressBox');
   pb.className = 'progress ' + (todo.length ? 'todo' : 'done');
   pb.innerHTML = todo.length
-    ? `<b>還差 ${todo.length} 項就能產生草稿：</b><br>${todo.map(t => '・' + t).join('<br>')}`
-    : `✅ 設定完成${aspDirty ? '（記得按「儲存設定」）' : ''}，排班頁可以按「🤖 產生草稿」。`;
+    ? `<b>還差 ${todo.length} 項就能自動排班：</b><br>${todo.map(t => '・' + t).join('<br>')}`
+    : `✅ 設定完成${aspDirty ? '（記得按「儲存設定」）' : ''}，排班頁可以按「🤖 自動排班」。`;
   // 供需
   const issues = (emptyDays.length === 7) ? [] : aspSupply();
   document.getElementById('supplyWrap').innerHTML = emptyDays.length === 7

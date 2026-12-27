@@ -4,18 +4,39 @@
 // 薪資紀錄 insuranceGrade 存的是「表的第幾列」→ 換年度一定要用 convert() 對到新表，不能直接沿用數字。
 //   rec.insYear＝這個列號屬於哪一年的表；沒有這個欄位＝最早那一份。
 (function (root) {
-  var BASE = 'insuranceGrades', tables = {}, baseYear = 0, tried = {}, failed = {};
+  var BASE = 'insuranceGrades', tables = {}, baseYear = 0, tried = {}, failed = {}, bad = {};
   var num = function (v) { return +v || 0; };
   function docId(year) { return !baseYear || year === baseYear ? BASE : BASE + '_' + year; }
-  function add(t) { if (t && t.year) tables[t.year] = t; return t; }
+
+  /** 用表之前先驗：分類、級距連續、每一格保費都要等於依費率算出來的。回傳問題清單，空的＝可以用 */
+  function check(t) {
+    var e = [], gs = (t && t.grades) || [];
+    if (!t || !t.year || !t.laborRate || !t.healthRate || !t.pensionRate || !t.healthMinSalary || !t.laborMaxSalary || !t.pensionMaxSalary) return ['缺少年度或費率'];
+    if (gs.length < 60) return ['級距只有 ' + gs.length + ' 列'];
+    gs.forEach(function (g, i) {
+      if (g.type !== 'partTime' && g.type !== 'fullTime') { e.push('第 ' + (i + 1) + ' 列沒有分類'); return; }
+      if (i && !(g.insuredSalary > gs[i - 1].insuredSalary)) e.push('第 ' + (i + 1) + ' 列級距順序不對');
+      if (i && g.wageMin !== gs[i - 1].wageMax + 1) e.push('第 ' + (i + 1) + ' 列薪資範圍沒接上');
+      var r = calcRow(g, t);
+      ['laborEmp', 'laborEr', 'healthEmp', 'healthEr', 'pension'].forEach(function (k) { if (r[k] !== g[k]) e.push(g.insuredSalary + ' 的 ' + k + ' 是 ' + g[k] + '，應為 ' + r[k]); });
+    });
+    return e;
+  }
+  /** 驗過才收；沒過就記下來，那一年當作讀不到（不拿錯的表算薪資） */
+  function take(y, t) {
+    var e = +t.year === y ? check(t) : ['年度不符'];
+    bad[y] = e; failed[y] = e.length > 0;
+    if (e.length) delete tables[y]; else tables[y] = t;
+  }
 
   /** 讀到 ym 那年為止需要的表；讀失敗的年度會記下來（跟「沒有這一年」分開），下次再讀 */
   async function load(db, ym) {
     var col = db.collection('settings');
-    if (!baseYear) { var b = await col.doc(BASE).get(); if (!b.exists) return; baseYear = +b.data().year; add(b.data()); tables[baseYear] = b.data(); }
+    if (!baseYear) { var b = await col.doc(BASE).get(); if (!b.exists) return; baseYear = +b.data().year; take(baseYear, b.data()); }
+    else if (!tables[baseYear]) { var b2 = await col.doc(BASE).get(); if (b2.exists) take(baseYear, b2.data()); }
     for (var y = baseYear + 1, jobs = []; y <= +String(ym).slice(0, 4); y++) if (!tables[y] && !tried[y]) jobs.push(y);
     await Promise.all(jobs.map(async function (y) {
-      try { var d = await col.doc(BASE + '_' + y).get(); tried[y] = d.exists; failed[y] = false; if (d.exists) tables[y] = d.data(); }
+      try { var d = await col.doc(BASE + '_' + y).get(); failed[y] = false; if (d.exists) take(y, d.data()); tried[y] = !failed[y]; }
       catch (e) { failed[y] = true; }
     }));
   }
@@ -67,7 +88,8 @@
     var ei = num(t.empInsRate) || 10, li = num(t.laborRate) - ei, h = num(t.healthRate) / 10000;
     var ls = Math.min(Math.max(g.insuredSalary, num(t.laborMinSalary) || 11100), num(t.laborMaxSalary));
     var hs = Math.max(g.insuredSalary, num(t.healthMinSalary)), ps = Math.min(g.insuredSalary, num(t.pensionMaxSalary));
-    var two = function (p) { return r(ls * li * p / 1000) + r(ls * ei * p / 1000); };
+    var es = Math.min(Math.max(g.insuredSalary, num(t.laborMinSalary) || 11100), num(t.empInsMaxSalary) || num(t.laborMaxSalary));   // 就保上限跟勞保不同時才設 empInsMaxSalary
+    var two = function (p) { return r(ls * li * p / 1000) + r(es * ei * p / 1000); };
     return Object.assign({}, g, {
       laborEmp: two(0.2), laborEr: two(0.7), healthEmp: r(hs * h * 0.3), healthEr: r(hs * h * 0.6 * (num(t.healthDepFactor) || 1.56)),
       pension: r(ps * num(t.pensionRate) / 1000)
@@ -75,5 +97,5 @@
   }
   root.InsGrades = { load: load, forMonth: forMonth, ofRec: ofRec, stamp: stamp, remap: remap, convert: convert, calcRow: calcRow, docId: docId,
     years: function () { return Object.keys(tables).map(Number).sort(); }, byYear: function (y) { return tables[y] || null; },
-    failedFor: function (ym) { return !forMonth(ym); } };
+    check: check, problems: function (y) { return bad[y] || []; } };
 })(window);

@@ -39,7 +39,7 @@ var HOME_FEATURES = [
   { id: 'dailySalesInput', group: 'acct', icon: '🧾', label: '輸入營業額', sub: '早班日結後輸入營業額、來客數', go: 'daily-sales.html', show: function () { return !hnIsLead() && HN_DS_INPUTTER; }, kw: '營業額 來客 日結' },
   { id: 'todo',      group: 'me', icon: '✅', label: '代辦清單',   sub: '待辦事項與公告',           go: 'todo.html', kw: '待辦 公告' },
   // ── 管理（店長以上）──
-  { id: 'adminSchedule', group: 'sched',  icon: '📋', label: '排班',       sub: '排班、發布班表、自動排班草稿', go: 'schedule-V2.html?mode=admin', show: hnIsLead, kw: 'AI 自動排班 草稿 草稿設定 需求 可上班別 寒暑假' },  // 自動排班設定 2026-12-07 併入排班頁「⚙️ 草稿設定」
+  { id: 'adminSchedule', group: 'sched',  icon: '📋', label: '排班',       sub: '排班、發布班表、自動排班', go: 'schedule-V2.html?mode=admin', show: hnIsLead, kw: 'AI 自動排班 排班設定 草稿 草稿設定 產生草稿 需求 可上班別 寒暑假' },  // 自動排班設定 2026-12-07 併入排班頁「⚙️ 草稿設定」
   { id: 'attendance',    group: 'sched',  icon: '🗂️', label: '出勤管理',   sub: '打卡紀錄、補登審核、缺卡',   go: 'attendance.html', show: hnIsLead, kw: '打卡 補登 審核 遲到' },
   { id: 'salary',        group: 'people', icon: '💳', label: '算薪水',     sub: '每月薪資計算與發布、勞檢資料', go: 'salary.html', show: hnIsLead, kw: '薪資 匯出 月結 Excel PDF 簽收 勞檢 出勤紀錄 出勤表 簽名' },  // 勞檢資料 2026-12-07 併入（薪水頁按鈕列「🗃️ 勞檢資料」）  // 薪資匯出 2026-10-10 併入（加盟主看得到「📤 月結與匯出」）
   { id: 'employees',     group: 'people', icon: '👥', label: '員工資料',   sub: '帳號、職位、調店、離職',     go: 'employee-mgmt.html', show: hnIsLead, kw: '員工 帳號 密碼 離職' },

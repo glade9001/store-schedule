@@ -759,7 +759,7 @@ async function openInsuranceModal() {
     const now = new Date(), ym = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
     await InsGrades.load(window.db, `${now.getFullYear()+1}-01`);   // 明年的先放好也看得到
     const cur = InsGrades.forMonth(ym);
-    if(!cur) { showToast('❌ 讀不到級距資料'); hideLoading(); closeModal('insuranceModal'); return; }
+    if(!cur) { showToast('❌ 級距表讀不到或數字不對，請聯絡管理員'); hideLoading(); closeModal('insuranceModal'); return; }
     pickInsuranceYear(cur.year);
   } catch(e) { showToast('❌ 載入失敗：' + e.message); }
   hideLoading();
@@ -775,12 +775,8 @@ function pickInsuranceYear(y) {
 
 function renderInsuranceTable() {
   const d = insuranceData;
-  document.getElementById('insuranceYear').textContent = d.year || '—';
   document.getElementById('insuranceModalSub').textContent =
     `${d.year || ''}年度（${d.effectiveDate || ''}起）　勞保${(d.laborRate||0)/10}%　健保${(d.healthRate||0)/100}%　勞退${(d.pensionRate||0)/10}%`;
-  document.getElementById('inLaborRate').value  = d.laborRate  || 125;
-  document.getElementById('inHealthRate').value = d.healthRate || 517;
-  document.getElementById('inPensionRate').value= d.pensionRate|| 60;
 
   document.getElementById('insuranceMenuTitle').textContent =
     `${d.year || ''}年度投保級距金額表`;
@@ -796,82 +792,14 @@ function renderInsuranceTable() {
     const isPensionMax = g.insuredSalary === PENSION_MAX;
     const bg = isMin ? '#fff9e6' : (i % 2 === 0 ? 'white' : '#f8fafc');
     const badge = isMin ? ' 🔴' : (isLaborMax ? ' 🔵' : (isPensionMax ? ' 🟢' : ''));
-    return `<tr style="background:${bg};" onclick="editInsuranceRow(${i})" title="點擊編輯">
+    return `<tr style="background:${bg};">
       <td style="padding:5px 6px; text-align:right; font-weight:700; white-space:nowrap;">${g.insuredSalary.toLocaleString()}${badge}</td>
       <td style="padding:5px 4px; text-align:right; color:#0d47a1;">${(g.laborEmp||0).toLocaleString()}</td>
       <td style="padding:5px 4px; text-align:right; color:#0d47a1;">${(g.laborEr||0).toLocaleString()}</td>
-      <td style="padding:5px 4px; text-align:right; color:#0d47a1;">${(g.laborGov||0).toLocaleString()}</td>
       <td style="padding:5px 4px; text-align:right; color:#2e7d32;">${(g.healthEmp||0).toLocaleString()}</td>
       <td style="padding:5px 4px; text-align:right; color:#2e7d32;">${(g.healthEr||0).toLocaleString()}</td>
-      <td style="padding:5px 4px; text-align:right; color:#2e7d32;">${(g.healthGov||0).toLocaleString()}</td>
       <td style="padding:5px 4px; text-align:right; color:#e65100;">${(g.pension||0).toLocaleString()}</td>
     </tr>`;
   }).join('');
 }
 
-function editInsuranceRow(idx) {
-  const g = insuranceData.grades[idx];
-  const fields = [
-    ['勞保 勞工', 'laborEmp'], ['勞保 雇主', 'laborEr'], ['勞保 政府', 'laborGov'],
-    ['健保 勞工', 'healthEmp'], ['健保 雇主', 'healthEr'], ['健保 政府', 'healthGov'],
-    ['勞退 雇主', 'pension']
-  ];
-  let html = `<div style="font-weight:800; margin-bottom:10px;">編輯 $${g.insuredSalary.toLocaleString()} 級距</div>`;
-  html += '<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">';
-  fields.forEach(([label, key]) => {
-    html += `<div><div style="font-size:11px; color:var(--text-muted); margin-bottom:3px;">${label}</div>
-      <input type="number" id="editIns_${key}" value="${g[key]||0}" style="width:100%; padding:7px; border:1.5px solid var(--border); border-radius:8px; font-size:13px; text-align:right;"></div>`;
-  });
-  html += '</div>';
-  html += `<div style="display:flex; gap:8px; margin-top:12px;">
-    <button onclick="applyInsuranceRowEdit(${idx})" style="flex:1; padding:9px; background:var(--primary); color:white; border:none; border-radius:8px; font-weight:700; cursor:pointer;">確認</button>
-    <button onclick="closeModal('insuranceEditModal')" style="flex:1; padding:9px; background:none; border:1.5px solid var(--border); border-radius:8px; font-weight:700; cursor:pointer;">取消</button>
-  </div>`;
-
-  let modal = document.getElementById('insuranceEditModal');
-  if(!modal) {
-    modal = document.createElement('div');
-    modal.id = 'insuranceEditModal';
-    modal.className = 'modal-overlay';
-    modal.onclick = e => { if(e.target === modal) modal.classList.remove('active'); };
-    modal.innerHTML = `<div class="modal-box"><div class="modal-handle"></div><div id="insuranceEditContent"></div></div>`;
-    document.body.appendChild(modal);
-  }
-  document.getElementById('insuranceEditContent').innerHTML = html;
-  modal.classList.add('active');
-}
-
-function applyInsuranceRowEdit(idx) {
-  const fields = ['laborEmp','laborEr','laborGov','healthEmp','healthEr','healthGov','pension'];
-  fields.forEach(k => {
-    const el = document.getElementById(`editIns_${k}`);
-    if(el) insuranceData.grades[idx][k] = parseInt(el.value) || 0;
-  });
-  renderInsuranceTable();
-  document.getElementById('insuranceEditModal').classList.remove('active');
-}
-
-function recalcInsuranceGrades() {
-  if(!insuranceData) return;
-  insuranceData.laborRate  = parseInt(document.getElementById('inLaborRate').value)  || 125;
-  insuranceData.healthRate = parseInt(document.getElementById('inHealthRate').value) || 517;
-  insuranceData.pensionRate= parseInt(document.getElementById('inPensionRate').value)|| 60;
-  insuranceData.grades = insuranceData.grades.map(g => InsGrades.calcRow(g, insuranceData));
-  renderInsuranceTable();
-  showToast('✅ 已重新計算，請確認後儲存');
-}
-
-async function saveInsuranceGrades() {
-  if(!insuranceData) return;
-  insuranceData.laborRate  = parseInt(document.getElementById('inLaborRate').value)  || 125;
-  insuranceData.healthRate = parseInt(document.getElementById('inHealthRate').value) || 517;
-  insuranceData.pensionRate= parseInt(document.getElementById('inPensionRate').value)|| 60;
-  showLoading('儲存中...');
-  try {
-    await window.db.collection('settings').doc(InsGrades.docId(insuranceData.year)).set(insuranceData);
-    Object.assign(InsGrades.byYear(insuranceData.year), JSON.parse(JSON.stringify(insuranceData)));
-    showToast('✅ 級距設定已儲存');
-    closeModal('insuranceModal');
-  } catch(e) { showToast('❌ 儲存失敗：' + e.message); }
-  hideLoading();
-}

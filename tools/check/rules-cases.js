@@ -8,7 +8,7 @@ const enc=p=>p.split('/').map(encodeURIComponent).join('/');
 async function call(method,path,uid,body,mask){const h={'Content-Type':'application/json'};h.Authorization=uid==='ADMIN'?'Bearer owner':'Bearer '+jwt(uid);
  const u=B+'/'+enc(path)+(mask?'?'+mask.map(m=>'updateMask.fieldPaths='+encodeURIComponent(m)).join('&'):'');const r=await fetch(u,{method,headers:h,body:body?JSON.stringify(body):undefined});return r.status;}
 const seed=async()=>{await call('PATCH','users/pre1','ADMIN',{fields:{permission:{stringValue:'employee'},store:{stringValue:'美德'},preStartUntil:{timestampValue:'2099-01-01T00:00:00Z'}}});await call('PATCH','users/pre2','ADMIN',{fields:{permission:{stringValue:'employee'},store:{stringValue:'美德'},preStartUntil:{timestampValue:'2020-01-01T00:00:00Z'}}});await call('PATCH','storeMemos/m1','ADMIN',F({store:'美德',status:0}));await call('PATCH','cityRecipes/r1','ADMIN',F({x:'1'}));await call('PATCH','gb_orders/o1','ADMIN',F({store:'x'}));await call('PATCH','users/emp1/notifications/n1','ADMIN',F({title:'t',read:false}));for(const [uid,perm,store] of [['emp1','employee','美德'],['mgr1','manager','美德'],['mgr2','manager','錦花'],['own1','owner','美德']])await call('PATCH',`users/${uid}`,'ADMIN',F({permission:perm,store,empName:uid}));await call('PATCH','users/rl1','ADMIN',F({permission:'employee',store:'美德',empName:'rl1',role:'店長'}));await call('PATCH','stores/美德/employees/rl1','ADMIN',F({role:'工讀',wage:183,status:'在職'}));await call('PATCH','stores/美德/employees/e1','ADMIN',F({role:'工讀',wage:183,status:'在職'}));await call('PATCH','stores/美德/employees/newT','ADMIN',F({role:'工讀',status:'調走'}));await call('PATCH','stores/美德/employees/e3','ADMIN',F({role:'工讀',status:'調走'}));await call('PATCH','stores/錦花/employees/e2','ADMIN',F({role:'工讀',wage:190,status:'在職'}));await call('PATCH','stores/錦花/employees/e3','ADMIN',F({role:'工讀',status:'調走'}));await call('PATCH','stores/美德/employeesPriv/e1','ADMIN',F({idNumber:'x'}));await call('PATCH','users/emp2','ADMIN',F({permission:'employee',store:'美德',empName:'emp2'}));await call('PATCH','users/tr1','ADMIN',F({permission:'employee',store:'美德',empName:'tr1',pendingStore:'錦花',transferDate:'2026-01-01'}));
- await call('PATCH','employees/員工甲/leaveLog/2026-10','ADMIN',F({x:'1'}));await call('PATCH','settings/holidays/years/2026','ADMIN',F({x:'1'}));
+ await call('PATCH','employees/員工甲/leaveLog/2026-10','ADMIN',F({x:'1'}));await call('PATCH','settings/holidays/years/2026','ADMIN',F({x:'1'}));await call('PATCH','settings/insuranceGrades','ADMIN',F({year:2026}));
  await call('PATCH','settings/globalConfig','ADMIN',F({stores:'美德',clockIn:{geo:{lat:'1'},tolByStore:{美德:5}}}));
  await call('PATCH','salaryAck/emp1_2026-09','ADMIN',F({m:'1'}));await call('PATCH','salaryAck/mgr1_2026-09','ADMIN',F({m:'1'}));await call('PATCH','todos/t1','ADMIN',F({x:'1'}));await call('PATCH','stores/美德/attRelease/2026-10','ADMIN',F({names:{x:{by:'s'}}}));await call('PATCH','stores/美德/attendance/a1','ADMIN',F({x:'1'}));
  await call('PATCH','salaryEditLog/美德__2026-10','ADMIN',F({store:'美德',month:'2026-10'}));await call('PATCH','salaryEditLog/錦花__2026-10','ADMIN',F({store:'錦花',month:'2026-10'}));};
@@ -82,6 +82,13 @@ const T=[ // [說明, method, path, uid, body, mask, 預期通過?]
  ['員工改國定假日','PATCH','settings/holidays/years/2026','emp1',F({x:'2'}),null,false],
  ['店長改國定假日','PATCH','settings/holidays/years/2026','mgr1',F({x:'2'}),null,false],
  ['加盟主改國定假日','PATCH','settings/holidays/years/2026','own1',F({x:'2'}),null,true],
+ ['加盟主改投保級距表','PATCH','settings/insuranceGrades','own1',F({year:2026}),null,false],
+ ['加盟主改新年度級距表','PATCH','settings/insuranceGrades_2027','own1',F({year:2027}),null,false],
+ ['加盟主新增級距表','PATCH','settings/insuranceGrades_2099','own1',F({year:2099}),null,false],
+ ['加盟主刪投保級距表','DELETE','settings/insuranceGrades','own1',null,null,false],
+ ['店長改投保級距表','PATCH','settings/insuranceGrades','mgr1',F({year:2026}),null,false],
+ ['員工讀投保級距表','GET','settings/insuranceGrades','emp1',null,null,true],
+ ['加盟主改其他設定不受影響','PATCH','settings/globalConfig','own1',F({stores:'美德'}),['stores'],true],
  ['店長改本店打卡容許分鐘','PATCH','settings/globalConfig','mgr1',F({clockIn:{geo:{lat:'1'},tolByStore:{美德:8}}}),['clockIn.tolByStore.`美德`'],true],
  ['店長改打卡座標','PATCH','settings/globalConfig','mgr1',F({clockIn:{geo:{lat:'9'}}}),['clockIn.geo'],false],
  ['店長改門市清單','PATCH','settings/globalConfig','mgr1',F({stores:'X'}),['stores'],false],

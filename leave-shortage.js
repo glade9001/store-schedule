@@ -150,5 +150,5 @@ function lshConfirmMessage(dateStr, shiftKind, who) {
   if (!added.length) return '';
   return '⚠️ ' + (me === currentUser.empName ? '你' : me) + '這天劃休後，下面這些時段能上的人會不夠：\n' +
     added.map(function (g) { return '・' + lshLabel(g) + '：至少要 ' + g.need + ' 人，只剩 ' + (g.who.length ? g.who.join('、') : '0 人'); }).join('\n') +
-    '\n\n（依自動排班設定與大家已送出的劃休計算）\n確定還是要劃休嗎？';
+    '\n\n（依排班設定與大家已送出的劃休計算）\n確定還是要劃休嗎？';
 }

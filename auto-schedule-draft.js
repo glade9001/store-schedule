@@ -32,7 +32,7 @@ function asdOpenSetup() {
 }
 
 function asdGoSetup(store) {
-  if (confirm('「' + store + '」需先完成自動排班設定（每天各時段需要幾人、每個人可上的班別），才能產生草稿。\n\n要現在前往設定嗎？')) {
+  if (confirm('「' + store + '」需先完成排班設定（每天各時段需要幾人、每個人可上的班別），才能自動排班。\n\n要現在前往設定嗎？')) {
     location.href = 'auto-schedule.html?store=' + encodeURIComponent(store) + '&ref=' + encodeURIComponent('schedule-V2.html?mode=admin');
   }
 }
@@ -40,9 +40,9 @@ function asdGoSetup(store) {
 /** 這週能不能產生草稿：回傳 '' ＝可以，否則是原因 */
 function asdBlockReason(store, week) {
   if (!canScheduleStore(store)) return '沒有這家店的排班權限';
-  if (isHistoryWeek(week)) return '已過去的週不能產生草稿';
+  if (isHistoryWeek(week)) return '已過去的週不能自動排班';
   var pd = weekPublishData[week] || {};
-  if (pd.published || isAutoPublished(week)) return '已發布的班表不能產生草稿';
+  if (pd.published || isAutoPublished(week)) return '已發布的班表不能自動排班';
   return '';
 }
 
@@ -58,7 +58,7 @@ function asdRefreshBtn() {
   if (cfgBtn) cfgBtn.style.display = 'inline-flex';
   var why = asdBlockReason(store, week);
   btn.classList.toggle('disabled', !!why);
-  btn.title = why || '依自動排班設定排出這週空白格的草稿，預覽後再決定要不要套用';
+  btn.title = why || '依排班設定排出這週空白格的草稿，預覽後再決定要不要套用';
 }
 
 var asdUsePay = false;      // 產生草稿時選用發薪週範本（有設定 demandPay 的店才出現選單）
@@ -155,7 +155,7 @@ async function asdGenerate(mode) {
   } catch (e) {
     hideLoading();
     console.error('產生草稿失敗:', e);
-    showToast('❌ 產生草稿失敗：' + e.message);
+    showToast('❌ 自動排班失敗：' + e.message);
   }
 }
 
@@ -426,7 +426,7 @@ async function asdApply() {
   if (!L) return;
   var store = document.getElementById('storeSelector').value;
   var week = document.getElementById('weekSelector').value;
-  if (store !== L.store || week !== L.week) { showToast('⚠️ 已切換門市或週次，請重新產生草稿'); asdClose(); return; }
+  if (store !== L.store || week !== L.week) { showToast('⚠️ 已切換門市或週次，請重新按自動排班'); asdClose(); return; }
   var why = asdBlockReason(store, week); // 預覽期間可能被發布了
   if (why) { showToast('⚠️ ' + why); asdClose(); return; }
   var gapN = asdIncludeGaps ? asdActiveGaps(L).length : 0;

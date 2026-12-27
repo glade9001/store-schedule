@@ -403,9 +403,11 @@ service cloud.firestore {
       allow write: if isManagerUp();
     }
     // 系統設定：國定假日、勞健保級距、維護模式、門市清單… 只有加盟主／admin 改（設定頁本來就只開給他們）。
+    // 投保級距表（insuranceGrades、insuranceGrades_2027…）任何人都不能從 App 改（2026-12-27）：設定頁曾有會算錯的「重新計算」，
+    // 拿掉按鈕還不夠，手機開著舊版頁面仍按得到。只能用後台工具核對過官方數字再放（tools/ins-table.js）。
     match /settings/{doc=**} {
       allow read: if request.auth != null;
-      allow write: if isOwnerOrAdmin();
+      allow write: if isOwnerOrAdmin() && !doc[0].matches('insuranceGrades.*');
     }
     // 例外：出勤管理頁（店長）會改 globalConfig.clockIn 底下自己門市的「通知」「容許分鐘」；
     // 只准動 clockIn，而且打卡地點座標（clockIn.geo）不准改（改了等於能把打卡範圍搬到家裡）。

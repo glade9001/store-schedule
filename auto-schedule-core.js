@@ -173,6 +173,12 @@ function asDemandSlots(bands) {
  * @returns { total, kept, changed, swapped, cleared, byName:{名字:{total,kept}} }
  *   kept＝完全相同；changed＝都是上班但班別不同；swapped＝上班↔休假對調；cleared＝格子被清空
  */
+// 23-7 與 23-07 是同一班；排休、指休、特休、補休都是休 → 不算被店長改掉（2026-12-27：大夜一直被誤算成有改）
+function asShiftKey(x) {
+  x = String(x || '').trim();
+  var m = x.match(/^(\d+(?:\.5)?)-(\d+(?:\.5)?)$/);
+  return m ? (+m[1]) + '-' + (+m[2]) : /休|假/.test(x) ? '休' : x;
+}
 function asDraftAdoption(cells, records) {
   var now = {};
   (records || []).forEach(function (r) { if (asIsHomeRecord(r)) now[r.name + '|' + r.day] = String(r.shift || '').trim(); });
@@ -182,7 +188,7 @@ function asDraftAdoption(cells, records) {
     var name = k.split('|')[0];
     var b = out.byName[name] = out.byName[name] || { total: 0, kept: 0 };
     out.total++; b.total++;
-    if (c === d) { out.kept++; b.kept++; }
+    if (asShiftKey(c) === asShiftKey(d)) { out.kept++; b.kept++; }
     else if (!c) out.cleared++;
     else if (asIsWorkShift(c) && asIsWorkShift(d)) out.changed++;
     else out.swapped++;

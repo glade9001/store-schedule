@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#e67e22">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>🤖 自動排班設定</title>
+<title>⚙️ 排班設定</title>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
@@ -21,14 +21,14 @@
 
 <div class="header">
   <button class="header-back" onclick="aspGoBack()">← 返回</button>
-  <div class="header-title">🤖 自動排班設定</div>
+  <div class="header-title">⚙️ 排班設定</div>
   <select class="header-store" id="storeSel" onchange="aspOnStoreChange()" style="display:none;"></select>
 </div>
 
 <div class="content">
   <div class="note">
     這裡設定<b>自動排班</b>要用的規則：每天各時段要幾個人、每個人能上哪些班。<br>
-    第一次會從<b>歷史班表</b>自動帶入（排法太零碎的部分會留空），請店長確認、修改後按<b>儲存</b>。本頁設定完成後，排班頁就會出現「產生草稿」。
+    第一次會從<b>歷史班表</b>自動帶入（排法太零碎的部分會留空），請店長確認、修改後按<b>儲存</b>。設定完成後，到排班頁按「🤖 自動排班」。
   </div>
   <div id="statusBanner" class="banner" style="display:none;"></div>
   <div id="progressBox" class="progress"></div>

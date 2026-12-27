@@ -193,8 +193,8 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
         <div id="itemInsurance" class="menu-item" onclick="openInsuranceModal()">
           <div class="menu-item-icon" style="background:#e6f4ea;">🧾</div>
           <div class="menu-item-text">
-            <div class="menu-item-title">勞健保級距設定<span class="perm-badge perm-owner">加盟主</span></div>
-            <div class="menu-item-sub">投保級距表、公司負擔比例</div>
+            <div class="menu-item-title">勞健保級距表<span class="perm-badge perm-owner">加盟主</span></div>
+            <div class="menu-item-sub">每年的投保級距與保費（只能看）</div>
           </div>
           <div class="menu-item-arrow">›</div>
         </div>
@@ -307,47 +307,24 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
 <div class="modal-overlay" id="insuranceModal" onclick="if(event.target===this)closeModal('insuranceModal')">
   <div class="modal-box" style="max-height:92vh;">
     <div class="modal-handle"></div>
-    <div class="modal-title">🧾 勞健保級距設定</div>
+    <div class="modal-title">🧾 勞健保級距表</div>
     <div class="modal-sub" id="insuranceModalSub">載入中...</div>
 
     <div id="insuranceYears" style="display:flex;gap:8px;margin-bottom:12px;"></div>
-    <!-- 費率區塊 -->
-    <div style="background:#f0f7ff; border-radius:10px; padding:12px; margin-bottom:14px;">
-      <div style="font-size:12px; font-weight:800; color:var(--primary); margin-bottom:10px;">費率設定（生效年度：<span id="insuranceYear">—</span>年）</div>
-      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
-        <div>
-          <div style="font-size:11px; color:var(--text-muted); margin-bottom:3px;">勞保費率 ‰</div>
-          <input id="inLaborRate" type="number" min="0" max="200" style="width:100%; padding:8px; border:1.5px solid var(--border); border-radius:8px; font-size:14px; text-align:center;">
-          <div style="font-size:10px; color:var(--text-muted); margin-top:2px; text-align:center;">130＝13%</div>
-        </div>
-        <div>
-          <div style="font-size:11px; color:var(--text-muted); margin-bottom:3px;">健保費率（萬分之）</div>
-          <input id="inHealthRate" type="number" min="0" max="200" style="width:100%; padding:8px; border:1.5px solid var(--border); border-radius:8px; font-size:14px; text-align:center;">
-          <div style="font-size:10px; color:var(--text-muted); margin-top:2px; text-align:center;">517＝5.17%</div>
-        </div>
-        <div>
-          <div style="font-size:11px; color:var(--text-muted); margin-bottom:3px;">勞退費率 ‰</div>
-          <input id="inPensionRate" type="number" min="0" max="200" style="width:100%; padding:8px; border:1.5px solid var(--border); border-radius:8px; font-size:14px; text-align:center;">
-          <div style="font-size:10px; color:var(--text-muted); margin-top:2px; text-align:center;">60＝6%</div>
-        </div>
-      </div>
-      <button onclick="recalcInsuranceGrades()" style="margin-top:10px; width:100%; padding:9px; background:var(--accent); color:white; border:none; border-radius:8px; font-weight:700; font-size:13px; cursor:pointer;">🔄 依費率重新計算全部級距</button>
-    </div>
-
+    <!-- 只能看：級距表由後台工具核對官方數字後放入（2026-12-27 拿掉「重新計算」與手動編輯） -->
+    <div style="background:#e8f5e9;color:#1b5e20;border-radius:10px;padding:10px 12px;margin-bottom:14px;font-size:13px;font-weight:700;">✅ 每一格都核對過，這裡只能看</div>
 
     <!-- 級距表 -->
     <div style="font-size:12px; font-weight:800; color:var(--text-muted); margin-bottom:6px;">投保薪資級距金額表</div>
     <div style="overflow-x:auto; max-height:340px; overflow-y:auto; border:1px solid var(--border); border-radius:10px; margin-bottom:12px;">
-      <table id="insuranceTable" style="width:100%; border-collapse:collapse; font-size:11px; min-width:620px;">
+      <table id="insuranceTable" style="width:100%; border-collapse:collapse; font-size:11px; min-width:470px;">
         <thead style="position:sticky; top:0; background:#1a73e8; color:white; z-index:1;">
           <tr>
             <th style="padding:7px 6px; text-align:right; white-space:nowrap;">月投保薪資</th>
             <th style="padding:7px 4px; text-align:right; background:#0d47a1;">勞保<br>勞工</th>
             <th style="padding:7px 4px; text-align:right; background:#0d47a1;">勞保<br>雇主</th>
-            <th style="padding:7px 4px; text-align:right; background:#0d47a1;">勞保<br>政府</th>
             <th style="padding:7px 4px; text-align:right; background:#2e7d32;">健保<br>勞工</th>
             <th style="padding:7px 4px; text-align:right; background:#2e7d32;">健保<br>雇主</th>
-            <th style="padding:7px 4px; text-align:right; background:#2e7d32;">健保<br>政府</th>
             <th style="padding:7px 4px; text-align:right; background:#e65100;">勞退<br>雇主</th>
           </tr>
         </thead>
@@ -355,7 +332,6 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
       </table>
     </div>
 
-    <button class="save-btn" onclick="saveInsuranceGrades()">💾 儲存級距設定</button>
     <button class="cancel-btn" onclick="closeModal('insuranceModal')">關閉</button>
   </div>
 </div>

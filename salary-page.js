@@ -1153,7 +1153,7 @@ let empList = []; // 員工資料
 let scheduleData = {}; // 排班記錄（當月）
 let prevSalaryData = {}; // 上月薪資（預設用）
 let insuranceGradesData = null; // 這個月份適用的投保級距表（依薪資月份取當年度，見 ins-grades.js）
-const insTableOf = rec => InsGrades.ofRec(rec) || insuranceGradesData;   // 這筆紀錄的列號屬於哪一份表
+const insTableOf = rec => InsGrades.ofRec(rec);   // 找不到那一年的表就回 null，不可拿別年的頂替（列號會對錯）
 let expandedCards = new Set();
 // 目前 Modal 開啟的 Tab index
 let currentModalTab = 0;
@@ -2407,7 +2407,7 @@ async function loadSalaryData() {
       InsGrades.load(window.db, currentMonth).catch(()=>null)
     ]);
     insuranceGradesData = InsGrades.forMonth(currentMonth);
-    if(!insuranceGradesData) showToast('⚠️ 讀不到投保級距表，請重新整理後再算勞健保');
+    if(!insuranceGradesData) showToast('⚠️ 投保級距表讀不到或數字不對，先不要送審，請聯絡管理員');
 
     // ✅ displayName 對應表
     displayNameMap = {};
@@ -2796,6 +2796,17 @@ function showWageLow() {
     <div style="max-height:46vh;overflow-y:auto;">${list.map(x => `<button type="button" onclick="closeModal('wageLowModal');openEmpModal('${x.emp.name}')" style="display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;padding:12px;margin-bottom:6px;border:1px solid #fed7aa;border-radius:10px;background:#fff7ed;font-family:inherit;font-size:14px;cursor:pointer;text-align:left;color:#1f2937;"><b>${getDisplayName(x.emp.name)}</b><span style="color:#b45309;font-weight:700;">${wageLowText(x.low)}</span></button>`).join('')}</div>
     <button type="button" style="width:100%;margin-top:10px;padding:14px;border:none;border-radius:12px;background:var(--primary,#1a73e8);color:#fff;font-size:16px;font-weight:800;font-family:inherit;cursor:pointer;" onclick="closeModal('wageLowModal')">知道了</button></div>`;
   openModal('wageLowModal');
+}
+// 級距表讀不到／驗不過 → 不能送審發布；年度不對、級距沒對上 → 一樣擋下
+function insTableReady(act) {
+  if(!insuranceGradesData) { alert(`❌ 投保級距表讀不到或數字不對，現在不能${act}。\n\n請重新整理再試；還是一樣請聯絡管理員。`); return false; }
+  const y = String(insuranceGradesData.year), cur = currentMonth.slice(0,4);
+  if(y < cur) { alert(`❌ ${cur} 年的勞健保級距表還沒放進系統（現在是 ${y} 年的），先不能${act}。\n\n請聯絡管理員。`); return false; }
+  // 有扣保費但沒有級距、或級距還停在別年的表 → 金額不可信
+  const wrong = (salaryData.records || []).filter(r => empList.some(e => e.name === r.empName) && (r.insuranceGrade == null
+    ? (+r.laborInsurance || +r.healthInsurance || +r.laborEr) : r.insuranceGrade >= 0 && InsGrades.ofRec(r) !== insuranceGradesData));
+  if(wrong.length) { alert(`❌ 這幾位的投保級距要重選，才能${act}：\n\n${wrong.map(r => '• ' + getDisplayName(r.empName)).join('\n')}\n\n請打開他的薪資 → 代扣項目 → 重選投保級距。`); return false; }
+  return true;
 }
 function confirmWageLow(act) {
   const list = wageLowList();
@@ -4009,7 +4020,7 @@ async function submitSalary() {
     if(!proceed) return;
   }
 
-  if(!confirmWageLow('送審')) return;
+  if(!insTableReady('送審') || !confirmWageLow('送審')) return;
   if(!confirm(`確定送出 ${getMonthLabel(currentMonth)} 薪資？\n\n送出後若發現錯誤，可點「↩️ 收回修改」自行收回重填，\n無需等待加盟主退回。`)) return;
   collectRecords();
   stampPayHashes();
@@ -4032,7 +4043,7 @@ async function submitSalary() {
 }
 
 async function publishSalary() {
-  if(!confirmWageLow('發布')) return;
+  if(!insTableReady('發布') || !confirmWageLow('發布')) return;
   if(!confirm(`確定發布 ${getMonthLabel(currentMonth)} 薪資？\n發布後員工可查看。`)) return;
   
   collectRecords();
