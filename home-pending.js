@@ -374,6 +374,13 @@ async function loadPendingItems() {
     console.warn('門市備忘讀取失敗:', e);
   }
 
+  // ===== 即期品檢查（先限美德）：一行帶過，不算件數（每天都有，算進紅點會麻痺）=====
+  let shelfRow = null;
+  try {
+    const x = await withTimeout(shHome(currentUser.store || ''));
+    if(x) shelfRow = { type:'即期品', desc:`還有 ${x.n} 架沒挑`, link:'shelf-check.html', color: x.late ? '#f97316' : '#0f9d8a' };
+  } catch(e) { console.warn('即期品讀取失敗:', e); }
+
   // 確保無論如何都能順利渲染到畫面，UI不會卡死
   const pendingCountEl = document.getElementById('pendingCount');
   if(pendingCountEl) pendingCountEl.textContent = pending.length + ' 件';
@@ -403,6 +410,7 @@ async function loadPendingItems() {
   pendRows = [...pending].sort((a, b) => (b.color === 'var(--danger)') - (a.color === 'var(--danger)'));
   if(memoRows.length) pendRows.push({ type:'門市備忘', desc:`${memoRows.length} 筆未結案${lateMemo ? `・<span style="color:var(--danger);font-weight:800;">⚠️ ${lateMemo} 筆要處理</span>` : ''}`,
     link:'todo.html', color: lateMemo ? 'var(--danger)' : '#0f9d8a' });
+  if(shelfRow) pendRows.push(shelfRow);
   renderPendingList();
 }
 

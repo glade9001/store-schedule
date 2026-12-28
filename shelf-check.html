@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>🏷️ 即期品檢查</title>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="firebase-init.js"></script>
+<style>
+:root { --primary:#1a73e8; --text:#1f2937; --muted:#64748b; --border:#e2e8f0; --bg:#f4f6fa; --danger:#c5221f; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif; }
+button { font:inherit; cursor:pointer; }
+.sh-head { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:8px; background:#0e2140; color:#fff; padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px; }
+.sh-head h1 { margin:0; flex:1; font-size:17px; font-weight:900; }
+.sh-head button { color:#fff; background:none; border:0; min-height:44px; min-width:44px; font-size:14px; font-weight:800; }
+.sh-main { max-width:640px; margin:0 auto; padding:12px 14px calc(28px + env(safe-area-inset-bottom,0px)); }
+.sh-sum { background:#fff; border:1px solid var(--border); border-radius:14px; padding:13px 14px; margin-bottom:12px; font-size:15px; font-weight:900; }
+.sh-bar { height:8px; border-radius:4px; background:#e2e8f0; overflow:hidden; margin-top:9px; }
+.sh-bar i { display:block; height:100%; background:#1e8e3e; }
+.sh-row { display:flex; align-items:center; gap:10px; background:#fff; border:1px solid var(--border); border-left:5px solid #f9ab00; border-radius:12px; padding:9px 10px 9px 12px; margin-bottom:8px; }
+.sh-row.late { border-left-color:#d93025; }
+.sh-row.ok { border-left-color:#1e8e3e; }
+.sh-t { flex:1; min-width:0; }
+.sh-t b { display:block; font-size:15.5px; line-height:1.4; }
+.sh-t span { display:block; font-size:13.5px; font-weight:800; color:#174ea6; margin-top:1px; }
+.sh-t small { display:block; font-size:12px; color:var(--muted); margin-top:1px; }
+.sh-row.late .sh-t small { color:var(--danger); }
+.sh-tick { flex:none; width:48px; height:48px; border:2.5px solid #94a3b8; border-radius:12px; background:#fff; color:transparent; font-size:24px; font-weight:900; }
+.sh-tick:active, .sh-tick:disabled { background:#e6f4ea; border-color:#1e8e3e; color:#1e8e3e; }
+.sh-btn { border:1.5px solid var(--border); background:#fff; border-radius:10px; min-height:44px; padding:0 12px; font-size:13px; font-weight:800; color:var(--text); }
+.sh-btn.main { background:var(--primary); border-color:var(--primary); color:#fff; }
+details summary { min-height:44px; display:flex; align-items:center; font-size:14px; font-weight:900; color:var(--muted); cursor:pointer; margin-top:8px; }
+.sh-empty { text-align:center; padding:34px 16px; color:var(--muted); font-size:14px; line-height:1.8; }
+.sh-ed { display:flex; align-items:center; gap:6px; margin-bottom:7px; }
+.sh-ed input { flex:1; min-width:0; font:inherit; font-size:16px; padding:10px; border:1.5px solid var(--border); border-radius:10px; }
+.sh-ed.off input { color:#94a3b8; text-decoration:line-through; }
+.sh-ed .sh-btn { padding:0 9px; flex:none; }
+.sh-foot { position:sticky; bottom:0; display:flex; gap:8px; background:var(--bg); padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px)); }
+.sh-foot .sh-btn { flex:1; font-size:15px; }
+#shToast { position:fixed; left:50%; bottom:calc(30px + env(safe-area-inset-bottom,0px)); transform:translateX(-50%); background:#1f2937; color:#fff; border-radius:12px; padding:11px 16px; font-size:14px; font-weight:700; opacity:0; pointer-events:none; transition:opacity .2s; max-width:88vw; }
+#shToast.show { opacity:1; }
+</style>
+</head>
+<body>
+<div class="sh-head">
+  <button type="button" onclick="shBack()" aria-label="返回">‹ 返回</button>
+  <h1>🏷️ 即期品檢查</h1>
+  <button type="button" id="shEditBtn" onclick="shEdit()" hidden>貨架</button>
+</div>
+<div class="sh-main" id="shMain"><div class="sh-empty">讀取中…</div></div>
+<div id="shToast" role="status"></div>
+<script src="shelf-check-core.js"></script>
+<script src="shelf-check-page.js"></script>
+</body>
+</html>

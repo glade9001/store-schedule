@@ -38,6 +38,8 @@ var HOME_FEATURES = [
   // 作帳人員（店長在每日營業頁指派，2026-10-11）：獨立一區「作帳人員限定」；店長以上走「營運」那一項
   { id: 'dailySalesInput', group: 'acct', icon: '🧾', label: '輸入營業額', sub: '早班日結後輸入營業額、來客數', go: 'daily-sales.html', show: function () { return !hnIsLead() && HN_DS_INPUTTER; }, kw: '營業額 來客 日結' },
   { id: 'todo',      group: 'me', icon: '✅', label: '代辦清單',   sub: '待辦事項與公告',           go: 'todo.html', kw: '待辦 公告' },
+  // 即期品檢查（2026-12-28，先限美德）：門市清單在 shelf-check-core.js shStores()
+  { id: 'shelfCheck', group: 'me', icon: '🏷️', label: '即期品檢查', sub: '哪一架最久沒挑、挑完打勾', go: 'shelf-check.html', show: function () { return typeof shStores === 'function' && (hnIsOwner() || shStores().indexOf(currentUser?.store) >= 0); }, kw: '即期 效期 過期 貨架 清潔' },
   // ── 管理（店長以上）──
   { id: 'adminSchedule', group: 'sched',  icon: '📋', label: '排班',       sub: '排班、發布班表、自動排班', go: 'schedule-V2.html?mode=admin', show: hnIsLead, kw: 'AI 自動排班 排班設定 草稿 草稿設定 產生草稿 需求 可上班別 寒暑假' },  // 自動排班設定 2026-12-07 併入排班頁「⚙️ 草稿設定」
   { id: 'attendance',    group: 'sched',  icon: '🗂️', label: '出勤管理',   sub: '打卡紀錄、補登審核、缺卡',   go: 'attendance.html', show: hnIsLead, kw: '打卡 補登 審核 遲到' },
@@ -91,7 +93,7 @@ function hnVisible(f) { return !!f && (!f.show || !!f.show()); }
 function hnFavKind(f) { if (f.id === 'promo') return hnIsLead() ? 'mgmt' : 'me'; var g = HN_GROUPS.find(function (x) { return x.key === f.group; }); return g ? g.fav : ''; }
 
 // 到職前（users.preStartUntil）：這些功能反灰不能點，真正的擋在 firestore.rules 與打卡函式
-var HN_PRESTART_LOCKED = ['myAttend', 'city', 'groupbuy', 'wasteBc', 'barcode', 'itemno', 'wds'];
+var HN_PRESTART_LOCKED = ['myAttend', 'shelfCheck', 'city', 'groupbuy', 'wasteBc', 'barcode', 'itemno', 'wds'];
 var hnPreviewPreStart = 0;   // 角色預覽「到職前新人」（home-preview.js）
 function hnPreStartAt() { return hnPreviewPreStart || (hnUserDoc && hnUserDoc.preStartUntil) || 0; }
 function hnPreStart() { return hnPreStartAt() > Date.now(); }
