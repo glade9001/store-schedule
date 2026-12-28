@@ -25,7 +25,9 @@ t('排序：從沒看過 → 最久沒看 → 其他；停用的不列', R.todo.
   t('打勾：記下誰、哪天、挑到 3 月，並留一筆紀錄', l().by === '甲' && l().thru === '2027-03' && l().date === '2027-01-05' && D[P].shelves.length === 45 && evs() === 1);
   run("shUser.displayName = '乙'"); await c.shTick('s20');
   t('另一人再勾同一架 → 不重複記，還是甲', l().by === '甲' && evs() === 1);
-  t('首頁剩 44 架；別家店不讀不顯示', (await c.shHome('美德')).n === 44 && (await c.shHome('聯鑫')) === null);
+  t('首頁那一行目前關著：不讀也不顯示', (await c.shHome('美德')) === null);
+  c.shHomeOn = () => true;
+  t('首頁（開了之後）剩 44 架；別家店不讀不顯示', (await c.shHome('美德')).n === 44 && (await c.shHome('聯鑫')) === null);
   c.shToday = () => '2027-03-02'; await c.shLoad(); await c.shTick('s20');
   t('3 月再勾 → 挑到 5 月；取消回到甲那筆', l().thru === '2027-05' && (await c.shUndo('s20'), l().by === '甲' && l().thru === '2027-03' && evs() === 1));
   await c.shUndo('s20'); t('取消第一次 → 變回還沒看過', !l() && evs() === 0);

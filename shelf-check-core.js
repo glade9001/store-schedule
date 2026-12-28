@@ -37,9 +37,11 @@ function shRows(cfg, today) {
   };
 }
 function shRef(store) { return window.db.collection('stores').doc(store).collection('config').doc('shelfCheck'); }
+/** 首頁待處理那一行要不要顯示：使用者 2026-12-28「先保留不上線」，要開改成 true */
+function shHomeOn() { return false; }
 /** 首頁一行：只有開放的門市才讀（1 份文件）；沒有要挑的回 null */
 async function shHome(store) {
-  if (shStores().indexOf(store) < 0) return null;
+  if (!shHomeOn() || shStores().indexOf(store) < 0) return null;
   var s = await shRef(store).get(), t = shRows(s.exists ? s.data() : null, shToday()).todo;
   return t.length ? { n: t.length, late: t.filter(function (r) { return r.st === 'late'; }).length } : null;
 }
