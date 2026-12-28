@@ -34,6 +34,25 @@ button { font:inherit; cursor:pointer; }
 .sh-tick:active, .sh-tick:disabled { background:#e6f4ea; border-color:#1e8e3e; color:#1e8e3e; }
 .sh-btn { border:1.5px solid var(--border); background:#fff; border-radius:10px; min-height:44px; padding:0 12px; font-size:13px; font-weight:800; color:var(--text); }
 .sh-btn.main { background:var(--primary); border-color:var(--primary); color:#fff; }
+.sh-tabs { display:flex; gap:6px; margin-bottom:10px; }
+.sh-tabs button { flex:1; min-height:44px; border:2px solid var(--border); background:#fff; border-radius:12px; font-size:15px; font-weight:900; color:var(--text); }
+.sh-tabs button.on { background:#0e2140; border-color:#0e2140; color:#fff; }
+.sh-now { position:sticky; top:calc(60px + env(safe-area-inset-top,0px)); z-index:3; background:var(--bg); padding:2px 0 6px; }
+.sh-now .sh-row { margin-bottom:6px; box-shadow:0 2px 8px rgba(15,23,42,.12); }
+.sh-lab { font-size:13px; font-weight:900; color:var(--muted); margin:2px 2px 5px; }
+.sh-key { display:flex; align-items:center; gap:4px; font-size:12px; color:var(--muted); font-weight:700; }
+.sh-key i { width:13px; height:13px; border-radius:3px; border:1.5px solid; margin-left:7px; }
+.sh-key i:first-child { margin-left:2px; }
+.sh-key .late { background:#fce8e6; border-color:#d93025; } .sh-key .due { background:#fef3c7; border-color:#e29400; } .sh-key .ok { background:#e6f4ea; border-color:#1e8e3e; } .sh-key .no { background:#eef1f5; border-color:#cbd5e1; }
+.sh-zone { background:#fff; border:1px solid var(--border); border-radius:14px; padding:10px; margin-bottom:10px; }
+.sh-zone > b { display:block; font-size:14px; margin-bottom:7px; }
+.sh-zone svg { display:block; width:100%; height:auto; }
+.sh-b { cursor:pointer; } .sh-b.no { cursor:default; }
+.sh-b text { font-size:12.8px; font-weight:800; text-anchor:middle; fill:#1f2937; }
+.sh-b rect { stroke-width:1.6; }
+.sh-b.late rect { fill:#fce8e6; stroke:#d93025; } .sh-b.due rect { fill:#fef3c7; stroke:#e29400; } .sh-b.ok rect { fill:#e6f4ea; stroke:#1e8e3e; }
+.sh-b.no rect { fill:#eef1f5; stroke:#cbd5e1; stroke-dasharray:4 3; } .sh-b.no text { fill:#64748b; font-weight:600; font-size:12px; }
+.sh-b.sh-on rect { stroke:#0b57d0; stroke-width:4; }
 details summary { min-height:44px; display:flex; align-items:center; font-size:14px; font-weight:900; color:var(--muted); cursor:pointer; margin-top:8px; }
 .sh-empty { text-align:center; padding:34px 16px; color:var(--muted); font-size:14px; line-height:1.8; }
 .sh-ed { display:flex; align-items:center; gap:6px; margin-bottom:7px; }
