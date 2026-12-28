@@ -63,7 +63,7 @@
 .asd-learn button.no { background: #e2e8f0; color: #334155; }
 
 /* 我的技能（schedule-skill.js） */
-.sk-mine-card{background:#fff;border-radius:14px;padding:13px 14px;margin-top:12px;box-shadow:0 1px 4px rgba(0,0,0,.06);}
+.sk-mine-card{background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:13px 14px;margin-bottom:14px;}
 .sk-mine-title{font-size:14px;font-weight:900;margin-bottom:8px;}
 .sk-mine-title span{font-size:11px;font-weight:800;color:#6d28d9;background:#f3e8ff;border-radius:8px;padding:1px 7px;margin-left:4px;}
 .sk-mine-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
