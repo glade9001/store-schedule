@@ -209,8 +209,14 @@ function syncUIToMemory() {
 }
 
 // ===== Undo =====
-function pushToUndo(btn) {
-  undoStack.push({ btn, s:btn.dataset.shift, h:btn.dataset.hours, l:btn.dataset.loc, n:btn.dataset.note, ot:btn.dataset.ot, supp:btn.dataset.support, app:btn.dataset.approval, reqOff:btn.dataset.reqoff, lo:btn.dataset.lawoverrides, dr:btn.dataset.draft||'', hs:btn.dataset.holswap||'', sk:btn.dataset.sk||'' });
+// 記「門市、週、人、星期」＋改之前的內容，不記按鈕本身：改完班表格會整個重畫，舊按鈕已經不在畫面上（2026-12-28 修：按上一步班別不會回復）
+const UNDO_FIELDS = ['shift','hours','loc','note','ot','hourly','support','approval','reqoff','lawoverrides','draft','holswap','sk'];
+function undoSnapshot(btn) {
+  const f={}; UNDO_FIELDS.forEach(k=>f[k]=btn.dataset[k]||'');
+  return { store:document.getElementById('storeSelector').value, week:btn.dataset.week, emp:btn.dataset.emp, day:btn.dataset.day, f };
+}
+function pushToUndo(snap) {
+  undoStack.push(snap);
   if(undoStack.length>30) undoStack.shift();
 }
 function undoLastAction() {
@@ -227,12 +233,20 @@ function undoLastAction() {
     invalidateDayViewCache(document.getElementById('storeSelector').value); renderSchedule(); triggerAutoSave();
     return;
   }
-  const fromShift=l.btn.dataset.shift||''; // 回復前的班別
-  l.btn.dataset.shift=l.s; l.btn.dataset.hours=l.h; l.btn.dataset.loc=l.l; l.btn.dataset.note=l.n;
-  l.btn.dataset.ot=l.ot; l.btn.dataset.support=l.supp; l.btn.dataset.approval=l.app; l.btn.dataset.reqoff=l.reqOff; l.btn.dataset.lawoverrides=l.lo||''; l.btn.dataset.draft=l.dr||''; l.btn.dataset.holswap=l.hs||''; l.btn.dataset.sk=l.sk||'';
-  // 🌟 undo 也要同步特休/補休扣還（否則回復班別後假別對不上）
-  if(fromShift!==(l.s||'')) deductLeave(l.btn.dataset.emp, l.btn.dataset.day, document.getElementById('weekSelector').value, fromShift, l.s||'');
-  syncUIToMemory(); renderSchedule(); triggerAutoSave();
+  const week=document.getElementById('weekSelector').value;
+  if(l.store!==document.getElementById('storeSelector').value || l.week!==week) { showToast(`⚠️ 上一步是 ${l.store} ${l.week} 的班表，請切回去再按`); undoStack.push(l); return; }
+  const btn=[...document.querySelectorAll('.cell-btn')].find(b=>b.dataset.emp===l.emp&&b.dataset.day===l.day&&b.dataset.week===l.week);
+  if(!btn || btn.classList.contains('readonly')) { showToast('⚠️ 這一格現在不能改，請切回班表再按上一步'); undoStack.push(l); return; }
+  const fromShift=btn.dataset.shift||'', toShift=l.f.shift; // 回復前／後的班別
+  if((btn.dataset.support||'')!==l.f.support) btn.dataset.supportat=new Date().toISOString(); // 支援人員有變 → 蓋時間，存檔才不會被資料庫舊值蓋回
+  UNDO_FIELDS.forEach(k=>btn.dataset[k]=l.f[k]);
+  // 🌟 undo 也要同步特休/補休扣還、國定假日補休（否則回復班別後假別對不上）
+  if(fromShift!==toShift && !l.emp.startsWith('🆘')) {
+    deductLeave(l.emp, l.day, l.week, fromShift, toShift);
+    checkHolidayCompOnSave(l.emp, dayToFullDate(l.week, l.day), fromShift, toShift, appData.employees.find(e=>e.name===l.emp));
+  }
+  syncUIToMemory(); renderSchedule(); triggerAutoSave(); skAutoFill();
+  showToast(`↩️ 已回復 ${getDisplayName(l.emp)} ${l.day}`);
 }
 
 // ===== 待補欄位 =====

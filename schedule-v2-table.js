@@ -643,7 +643,7 @@ async function applyShift() {
     if(why) { alert('🇹🇼 ' + why); return; }
   }
 
-  pushToUndo(currentCell);
+  const _undoSnap = undoSnapshot(currentCell); // 確定要改才放進上一步（中途取消不算一步）
   currentCell.dataset.draft = ''; // 店長手動改過 → 不再算草稿格（重排時保留）
   const isVirtual = currentCell.dataset.emp.startsWith('🆘');
 
@@ -712,6 +712,7 @@ async function applyShift() {
     }
   }
 
+  pushToUndo(_undoSnap);
   const prevShift = currentCell.dataset.shift;
   currentCell.dataset.shift=document.getElementById('modalShift').value;
   currentCell.dataset.holswap = isVirtual ? '' : _hs;
