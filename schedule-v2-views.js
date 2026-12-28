@@ -25,6 +25,45 @@ function skLoad(store) {
   }
   return skStoreCache[store];
 }
+// 已讀到的職能設定（畫表格時同步取用；還沒讀到回 null，讀到後補畫一次）
+const skCfgReady = {};
+function skCfgOf(store) {
+  if(store in skCfgReady) return skCfgReady[store];
+  skLoad(store).then(c => {
+    if(store in skCfgReady) return;
+    skCfgReady[store] = c;
+    if(skAny(c) && document.getElementById('storeSelector').value === store && scheduleViewMode === 'classic' && document.querySelector('.cell-btn') && !skModalOpen()) { syncUIToMemory(); renderSchedule(); }
+  });
+  return null;
+}
+// 改班視窗開著時不可重畫表格，否則正在改的那格會失聯、改了存不進去
+function skModalOpen() { const m = document.getElementById('shiftModal'); return !!m && m.classList.contains('active'); }
+function skFields(json) {
+  const o = json ? JSON.parse(json) : {};
+  return { ...((o.auto||[]).length ? { skAuto:o.auto } : {}), ...((o.no||[]).length ? { skNo:o.no } : {}) };
+}
+// 排班當下自動寫工作備註：改班、套用自動排班、清空之後呼叫。只動還沒開始、還沒發布的週（發布後改備註會通知員工）。
+async function skAutoFill() {
+  const store = document.getElementById('storeSelector').value, week = document.getElementById('weekSelector').value;
+  if(clearWeekBlockReason(store, week)) return;
+  const cfg = await skLoad(store);
+  if(document.getElementById('storeSelector').value !== store || document.getElementById('weekSelector').value !== week || loadedStore !== store) return;
+  if(!skAny(cfg) || clearWeekBlockReason(store, week) || skModalOpen()) return;
+  syncUIToMemory();
+  const prev = (appData.allStoresRecords || []).filter(r => r._store === store && r.week < week);
+  const mine = appData.records.filter(r => r.week === week);
+  const ch = skAssign(cfg, prev.concat(mine), week);
+  if(!ch.length) return;
+  ch.forEach(x => {
+    const r = mine.find(o => o.name === x.name && o.day === x.day);
+    r.note = x.note;
+    if(x.skAuto.length) r.skAuto = x.skAuto; else delete r.skAuto;
+  });
+  // 班別拿掉、備註也收回後什麼都不剩的格子就移除
+  appData.records = appData.records.filter(r => !(r.week === week && ch.some(x => x.name === r.name && x.day === r.day) && !r.shift && !r.note && !r.supportEmp && !r.requestOff && !r.isOT));
+  renderSchedule();
+  triggerAutoSave();
+}
 // 員工班表頁：自己的四項技能（看哪家店的班表都一樣，用本人所屬門市）
 async function skRenderMine() {
   const el = document.getElementById('mySkillCard');

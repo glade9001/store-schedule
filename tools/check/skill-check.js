@@ -12,4 +12,37 @@ t('員工技能表：不出現別人的名字', !/甲|乙/.test(c.skMineHtml(cfg
 t('整間店 0 人標注 → 不顯示', [null, {}, { can: {} }, { can: { 甲: {} } }].every(g => c.skMineHtml(g, '甲') === '' && !c.skAny(g)));
 const f = c.skFromNotes({ a: [r('甲', '週一', '7-15', { note: '作帳 訂鮮食' }), r('乙', '週一', '7-15', { note: '作帳' })], b: [r('甲', '週二', '7-15', { note: '作帳' })] }, ['甲', '乙'], 2);
 t('備註帶入：同一項 2 次以上才算', JSON.stringify(f) === '{"甲":{"作帳":"ok"}}', JSON.stringify(f));
+
+// ── 自動寫備註 ──
+const W = '2027-W02', P = '2027-W01', D = c.asDayNames();
+const rr = (week, name, day, shift, x) => Object.assign(r(name, day, shift, x), { week });
+const run = (g, recs) => { const o = recs.map(x => ({ ...x })); c.skAssign(g, o, W).forEach(x => { const q = o.find(y => y.week === W && y.name === x.name && y.day === x.day); q.note = x.note; q.skAuto = x.skAuto; }); return o; };
+const note = (o, n, d) => (o.find(x => x.week === W && x.name === n && x.day === d) || {}).note || '';
+const two = { can: { 甲: all, 丁: all, 乙: { [ZH]: 'learn', [XS]: 'learn' } } };
+let o = run(two, [rr(W, '甲', '週一', '7-15'), rr(W, '丁', '週一', '15-23')]);
+t('早班捷盟乳品、晚班鮮食', note(o, '甲', '週一').includes(JM) && note(o, '甲', '週一').includes(RP) && note(o, '丁', '週一').includes(XS), note(o, '甲', '週一') + '/' + note(o, '丁', '週一'));
+o = run(two, [rr(W, '乙', '週一', '7-15'), rr(W, '乙', '週二', '15-23')]);
+t('學習中不寫', D.every(d => note(o, '乙', d) === ''));
+const full = D.flatMap(d => [rr(W, '甲', d, '7-15'), rr(W, '丁', d, '7-15')]);
+o = run(two, full);
+const cnt = (n, s) => D.filter(d => note(o, n, d).includes(s)).length;
+t('每項每天一個人、輪流', cnt('甲', ZH) + cnt('丁', ZH) === 7 && Math.abs(cnt('甲', ZH) - cnt('丁', ZH)) === 1 && D.every(d => !(note(o, '甲', d).includes(ZH) && note(o, '丁', d).includes(ZH))));
+t('週日不寫捷盟、其他天有', cnt('甲', JM) + cnt('丁', JM) === 6 && !(note(o, '甲', '週日') + note(o, '丁', '週日')).includes(JM));
+t('再跑一次不會變', c.skAssign(two, o, W).length === 0);
+o = run(two, [rr(W, '丁', '週一', '15-23'), rr(W, '乙', '週二', '7-15')]);
+t('早班沒人會 → 寫在前一天晚班', note(o, '丁', '週一').includes(JM) && note(o, '乙', '週二') === '');
+o = run(two, [rr(P, '丁', '週日', '15-23', { note: JM }), rr(W, '甲', '週一', '7-15')]);
+t('前一週週日晚班寫過捷盟 → 週一不再寫', !note(o, '甲', '週一').includes(JM) && note(o, '甲', '週一').includes(RP) && note(o, '丁', '週日') === '');
+o = run(two, [rr(W, '甲', '週一', '7-15', { note: '早到 開會' }), rr(W, '乙', '週一', '排休', { note: ZH })]);
+t('手寫的不動、手寫在別人身上就不重複', note(o, '甲', '週一').startsWith('早到 開會 ') && !note(o, '甲', '週一').includes(ZH) && note(o, '乙', '週一') === ZH);
+o = run(two, [rr(W, '甲', '週一', '7-15'), rr(W, '丁', '週一', '7-15')]);
+const who = note(o, '甲', '週一').includes(ZH) ? '甲' : '丁', oth = who === '甲' ? '丁' : '甲';
+let q = o.find(x => x.name === who); q.shift = '排休'; let o2 = run(two, o);
+t('改成休 → 備註收回、換另一個人', note(o2, who, '週一') === '' && [ZH, JM, RP].every(s => note(o2, oth, '週一').includes(s)), note(o2, oth, '週一'));
+q.shift = '7-15'; const left = c.skNoteDrop(q.note, ZH), e = c.skAfterEdit(q.skAuto, [], left, false);
+q.note = left; q.skAuto = e.auto; q.skNo = e.no; o2 = run(two, o);
+t('店長拿掉 → 不寫回同一格、換另一個人', e.no.join() === ZH && !note(o2, who, '週一').includes(ZH) && note(o2, oth, '週一').includes(ZH));
+t('換班別 → 重新算', c.skAfterEdit([ZH], [JM], '', true).no.length === 0);
+t('支援外店、待補列、沒標注的店不寫', c.skAssign(two, [rr(W, '甲', '週一', '7-15', { location: '支援錦花' }), rr(W, '🆘待補1', '週一', '7-15', { supportEmp: '錦花-甲' })], W).length === 0 && c.skAssign({ can: {} }, full, W).length === 0);
+t('名字下面只列會的', c.skCanText(two, '甲') === '作帳・鮮食・捷盟・乳品' && c.skCanText(two, '乙') === '');
 done();

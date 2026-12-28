@@ -76,6 +76,7 @@ function buildCellButton(emp, eIdx, day, store, weekStr, isReadonly) {
   btn.dataset.lawoverrides = (rec.lawOverrides && rec.lawOverrides.length) ? JSON.stringify(rec.lawOverrides) : '';
   btn.dataset.holswap = hsIsSwap(rec) ? rec.holSwap : ''; // 國調：調自哪個國定假日（schedule-v2-holswap.js）
   btn.dataset.draft = rec.draft ? 'true' : ''; // 🤖 草稿排的格子（店長改過就拿掉）→「依最新劃休重排」只重排這些
+  btn.dataset.sk = (rec.skAuto || rec.skNo) ? JSON.stringify({ auto: rec.skAuto || [], no: rec.skNo || [] }) : ''; // 系統寫的工作備註（schedule-skill.js）
   btn.dataset.eidx = eIdx;
 
   // 待審核徽章
@@ -140,6 +141,8 @@ function renderTable() {
     // ✅ transferDate 當週（未發布）：加注（已調職）
     // 離職/已調職且生效的人不會出現在班表，不需要額外標注
     if(emp._transferThisWeek) nameHtml += ` <span style="color:#d97706; font-size:10px; font-weight:700;">(已調職)</span>`;
+    const canTxt = isVirtual || !canScheduleStore(store) ? '' : skCanText(skCfgOf(store), emp.name); // 會做的工作
+    if(canTxt) nameHtml += `<span class="sk-can">${canTxt}</span>`;
     tr.innerHTML = `<td>${nameHtml}</td>`;
 
     dayNames.forEach(day => {
@@ -716,6 +719,11 @@ async function applyShift() {
   currentCell.dataset.ot=document.getElementById('modalOT').checked;
   currentCell.dataset.hourly=document.getElementById('modalHourly').checked;
   currentCell.dataset.note=document.getElementById('modalNote').value;
+  if(currentCell.dataset.sk) {
+    const _sk = JSON.parse(currentCell.dataset.sk);
+    const _n = skAfterEdit(_sk.auto, _sk.no, currentCell.dataset.note, prevShift !== currentCell.dataset.shift);
+    currentCell.dataset.sk = (_n.auto.length || _n.no.length) ? JSON.stringify(_n) : '';
+  }
   if(isVirtual) {
     currentCell.dataset.loc='本店';
     const _newSupport = document.getElementById('modalSupportEmp').value;
@@ -773,6 +781,7 @@ async function applyShift() {
   renderSchedule();
   closeModal('shiftModal');
   triggerAutoSave();
+  skAutoFill();
 }
 
 // ===== 統計 =====

@@ -71,3 +71,5 @@
 .sk-mine b{color:#64748b;white-space:nowrap;}
 .sk-mine.ok{background:#e6f4ea;border-color:#81c995;} .sk-mine.ok b{color:#137333;}
 .sk-mine.learn{background:#fef3c7;border-color:#fcd34d;} .sk-mine.learn b{color:#92400e;}
+/* 排班頁名字下面：這個人會的工作 */
+.sk-can{display:block;font-size:10px;font-weight:700;color:#0088aa;line-height:1.3;}

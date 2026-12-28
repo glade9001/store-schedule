@@ -554,6 +554,7 @@ async function asdApply() {
   asdClose();
   renderSchedule();
   triggerAutoSave();
+  skAutoFill(); // 會作帳、訂貨的人 → 寫進當天備註
   asdLogApply(store, week, L); // 採用率追蹤（不等它、失敗也不影響套用）
 
   // 特休／補休帳本：劃休修正與清掉的草稿格照實扣還；補休要扣帳本；國定假日上班要問補休——跟手動排班走同一套
