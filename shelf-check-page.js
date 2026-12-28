@@ -41,7 +41,7 @@ function shMapHtml(todo, done) {
     const r = by[id]; if (id && !r) return '';
     const txt = (r ? r.name : name).replace(/（.*?）/g, '');
     // 太長就拆兩行；直書一字一行
-    const lines = v ? [...txt] : txt.length * 13 - (/[0-9]$/.test(txt) ? 5 : 0) > w - 6 && txt.length > 3 ? [txt.slice(0, Math.ceil(txt.length / 2)), txt.slice(Math.ceil(txt.length / 2))] : [txt];
+    const lines = v ? [...txt] : /＋/.test(txt) ? [txt.slice(0, txt.indexOf('＋') + 1), txt.slice(txt.indexOf('＋') + 1)] : txt.length * 13 - (/[0-9]$/.test(txt) ? 5 : 0) > w - 6 && txt.length > 3 ? [txt.slice(0, Math.ceil(txt.length / 2)), txt.slice(Math.ceil(txt.length / 2))] : [txt];
     const lh = v ? 13 : 15, y0 = y + h / 2 - (lines.length - 1) * lh / 2 + 4.5;
     const t = lines.map((l, i) => `<text x="${x + w / 2}" y="${y0 + i * lh}">${shEsc(l)}</text>`).join('');
     return r ? `<g class="sh-b ${r.st}${sel && sel.id === id ? ' sh-on' : ''}" role="button" aria-label="${shEsc(r.name)}" onclick="shPick('${id}')"><rect x="${x + 1}" y="${y + 1}" width="${w - 2}" height="${h - 2}" rx="4"/>${t}</g>`
