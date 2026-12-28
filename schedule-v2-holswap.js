@@ -60,7 +60,7 @@ async function hsBlockReason(store, name, date, h) {
   const [sal, log, ca, ...ws] = await Promise.all([
     sref.collection('salary').doc(ym).get(),
     window.db.collection('employees').doc(name).collection('leaveLog').doc(ym).get(),
-    caCompAvailability(name),
+    caCompAvailability(name, h.slice(0, 4)),
     ...weeks.map(w => sref.collection('weeks').doc(w).get())]);
   if(sal.exists && sal.data().status === 'published') return `${+ym.slice(5, 7)} 月薪資已發布，不能再調國定假日`;
   const recs = ws.flatMap((s, i) => weeks[i] === wkNow ? [] : ((s.exists && s.data().records) || []).map(r => ({ ...r, week: weeks[i] })))

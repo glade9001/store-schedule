@@ -12,10 +12,10 @@ function caToday() { return lvLocalYmd(); } // leave-rules.js（載入本檔的�
  * @returns {Promise<{balance:number, effective:number, pending:Array<{date:string, n:number}>}>}
  *   balance＝原本的餘額；effective＝現在可以用的；pending＝還沒生效的國定假日補休（日期、天數）
  */
-async function caCompAvailability(empName) {
+async function caCompAvailability(empName, year) {
   // ⚠️ 取得／使用都從帳本算（方案C：leaveLog 的 comp_earn/comp_cancel、compUsage 逐日文件），不讀 comp/{年}.earned/used——
   //    那兩個統計欄位會漂（某正職（大夜） comp/2026.earned=4，但 leaveLog 有 5 筆發放 → 可用被算成 -1，2026-09-22）
-  var t = caToday(), yr = +t.slice(0, 4);
+  var t = caToday(), yr = +(year || t.slice(0, 4)); // year：不填＝今年。查國定假日補休要用假日那年（2026-12-28：12 月調元旦，拿到 2026 已結算的 0 天，誤說用掉了）
   var emp = window.db.collection('employees').doc(empName);
   var FP = firebase.firestore.FieldPath.documentId();
   var snaps = await Promise.all([

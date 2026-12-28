@@ -27,6 +27,9 @@ echo
 echo "⑥-3b 職能提醒"
 node tools/check/skill-check.js || fail=1
 echo
+echo "⑥-3c 國調看對年度"
+node tools/check/holswap-year-check.js || fail=1
+echo
 echo "⑥-4 例休國標示、應休天數、連續上班"
 node tools/check/rest-check.js || fail=1
 echo
