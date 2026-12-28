@@ -24,7 +24,7 @@ echo
 echo "⑥-3 自動排班學店長的修改"
 node tools/check/sched-learn-check.js || fail=1
 echo
-echo "⑥-3b 職能提醒"
+echo "⑥-3b 技能表"
 node tools/check/skill-check.js || fail=1
 echo
 echo "⑥-3c 國調看對年度"
