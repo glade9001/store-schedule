@@ -7,12 +7,43 @@ let dayViewDayIdx = null;   // 三店人力檢視選中的星期（0=週一..6=�
 function renderSchedule() {
   renderIncomingSupportBanner();
   lbRefreshBar();
+  skRefreshBar(); // 🧩 哪天缺會作帳／訂貨的人
   if(typeof asdRenderConflicts === 'function') asdRenderConflicts(); // 📋 劃休有變動 → 依最新劃休重排
   scheduleDayViewDots();   // 🔴 時段缺人紅點（三店人力按鈕＋每天按鈕）
   switch(scheduleViewMode) {
     case 'day': return renderDayView();
     default:    return renderTable();
   }
+}
+
+// ===== 職能提醒：哪天的作帳／訂貨時段沒有會的人（schedule-skill.js；2026-12-28）=====
+let skStoreCache = {};   // 店 → Promise<config/skills>
+let skCfg = null, skCfgStore = '';
+function skRefreshBar() {
+  const store = document.getElementById('storeSelector').value;
+  if(!store || !canScheduleStore(store)) { document.getElementById('skillBar').style.display = 'none'; return; }
+  if(!skStoreCache[store]) {
+    skStoreCache[store] = window.db.collection('stores').doc(store).collection('config').doc('skills').get()
+      .then(d => d.exists ? d.data() : null)
+      .catch(e => { console.warn('[skills]', e); delete skStoreCache[store]; return null; });
+  }
+  skStoreCache[store].then(c => {
+    if(document.getElementById('storeSelector').value !== store) return; // 讀完已換店
+    skCfg = c; skCfgStore = store; skRenderBar();
+  });
+}
+function skRenderBar() {
+  const bar = document.getElementById('skillBar');
+  const store = document.getElementById('storeSelector').value, week = document.getElementById('weekSelector').value;
+  bar.style.display = 'none';
+  // 還沒設定誰會做什麼的店不顯示；過去的日子不提醒
+  if(!skCfg || !Object.keys(skCfg.can || {}).length || skCfgStore !== store || !week || !canScheduleStore(store)) return;
+  const n = new Date(), today = `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;
+  const gaps = skGaps(skCfg, appData.records || [], week, asDayNames().filter(d => asRecordDate(week, d) >= today));
+  if(!gaps.length) return;
+  const known = k => Object.values(skCfg.can).some(m => m[k]);
+  bar.innerHTML = '🧪 實驗中｜沒有會的人在班：' + gaps.map(g => `<span class="sk-gap"><b>${g.skill}</b>（${g.t}）${known(g.skill) ? g.days.join('、') : '還沒設定誰會'}</span>`).join('');
+  bar.style.display = 'block';
 }
 
 // ===== 本月工時 vs 工時上限（labor-budget.js）=====

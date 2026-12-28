@@ -3,6 +3,9 @@
 // 設定文件：stores/{store}/config/autoSchedule（catch-all 規則：登入者可讀寫，與 config/shifts 相同）
 
 let aspSeason = null; // ③ 目前在設定哪一季：'term' 學期中／'vacation' 寒暑假（一次只顯示一季，兩季並排太難設定）
+const aspSkillMonths = 7; // 職能從備註帶入看最近 7 個月（使用者）；班別推算仍看 aspHistoryWeeks
+let aspNoteWeeks = {};
+let aspSkills = { can: {} }, aspSkillDirty = false; // ③ 職能（config/skills，跟排班設定分開存）
 let aspDayEdit = null; // 正在編輯逐日例外的格子 {idx, season, day}
 let aspOpenDays = new Set(); // 需求區展開中的星期（手機上七天全展開太長）
 let aspUser = null, aspStore = '', aspCfg = null, aspEmps = [], aspStats = {}, aspWeeks = {}, aspDirty = false;
@@ -18,6 +21,7 @@ function aspLoaded() { document.getElementById('loadingOverlay').classList.add('
 let _aspTt;
 function aspToast(m) { const t = document.getElementById('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(_aspTt); _aspTt = setTimeout(() => t.classList.remove('show'), 2400); }
 function aspEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function aspMonthsAgo(n) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-01'; }
 function aspTodayStr() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
 let _aspChk = 0;
@@ -72,23 +76,26 @@ async function aspOnStoreChange() {
 }
 
 async function aspLoadStore() {
-  aspCfg = null; aspSetDirty(false); aspDayEdit = null; aspSplitDays = new Set(); aspOpenDays = new Set(); aspEditingPay = false;
+  aspCfg = null; aspSkills = { can: {} }; aspSkillDirty = false; aspSetDirty(false); aspDayEdit = null; aspSplitDays = new Set(); aspOpenDays = new Set(); aspEditingPay = false;
   const storeRef = window.db.collection('stores').doc(aspStore);
   const thisWeek = shiftWeekStr(aspTodayStr());
   const fromWeek = shiftWeekStr(shiftDateAdd(aspTodayStr(), -7 * aspHistoryWeeks));
-  let cfgSnap, empSnap, shiftSnap, weekSnap;
+  const noteFrom = shiftWeekStr(aspMonthsAgo(aspSkillMonths));
+  let cfgSnap, empSnap, shiftSnap, weekSnap, skillSnap;
   try {
-    [cfgSnap, empSnap, shiftSnap, weekSnap] = await Promise.all([
+    [cfgSnap, empSnap, shiftSnap, weekSnap, skillSnap] = await Promise.all([
       storeRef.collection('config').doc('autoSchedule').get(),
       storeRef.collection('employees').get(),
       storeRef.collection('config').doc('shifts').get().catch(() => null),
-      storeRef.collection('weeks').where(firebase.firestore.FieldPath.documentId(), '>=', fromWeek).get()
+      storeRef.collection('weeks').where(firebase.firestore.FieldPath.documentId(), '>=', noteFrom < fromWeek ? noteFrom : fromWeek).get(),
+      storeRef.collection('config').doc('skills').get()
     ]);
   } catch (e) {
     aspBanner('warn', '讀取失敗：' + e.message);
     return;
   }
 
+  if (skillSnap.exists) { const k = skillSnap.data(); aspSkills = { can: k.can || {} }; }
   aspEmps = [];
   empSnap.forEach(d => {
     const e = d.data();
@@ -98,8 +105,12 @@ async function aspLoadStore() {
   aspEmps.sort((a, b) => (a.sortKey ?? 999) - (b.sortKey ?? 999));
 
   // 只拿「已過完的週」推算：本週和未來週可能只排了一半，會把需求拉低
-  aspWeeks = {};
-  weekSnap.forEach(d => { if (d.id < thisWeek) aspWeeks[d.id] = (d.data().records || []); });
+  aspWeeks = {}; aspNoteWeeks = {};
+  weekSnap.forEach(d => {
+    if (d.id >= thisWeek) return;
+    if (d.id >= noteFrom) aspNoteWeeks[d.id] = d.data().records || [];
+    if (d.id >= fromWeek) aspWeeks[d.id] = d.data().records || [];
+  });
 
   // 班別候選：門市班別設定＋歷史上出現過的
   const opts = new Set();
@@ -135,7 +146,7 @@ async function aspLoadStore() {
   aspLoadAdoption(); // 不等它：採用率是參考資訊，慢了不擋設定
 }
 
-// ───────── ④ 草稿採用情況（2026-09-28）─────────
+// ───────── ⑤ 草稿採用情況（2026-09-28）─────────
 // 套用時排班頁記下草稿填的格子（autoScheduleLog/{週}.cells），這裡跟該週現在的班表比。
 async function aspLoadAdoption() {
   const el = document.getElementById('adoptWrap'); if (!el) return;
@@ -213,7 +224,7 @@ function aspRenderAll() {
   const on = asSeasonsEnabled();
   document.getElementById('seasonSection').style.display = on ? '' : 'none';
   document.getElementById('seasonSwitch').style.display = on ? '' : 'none';
-  aspRenderSeasons(); aspRenderDemandTabs(); aspRenderDemand(); aspRenderSeasonSwitch(); aspRenderStaff(); aspRenderChecks();
+  aspRenderSeasons(); aspRenderDemandTabs(); aspRenderDemand(); aspRenderSeasonSwitch(); aspRenderStaff(); aspRenderSkills(); aspRenderChecks();
 }
 
 // ───────── ① 寒暑假 ─────────
@@ -561,7 +572,40 @@ function aspAddShift(idx, season) {
   aspSetDirty(true); aspRenderStaff();
 }
 
-// ───────── ③ 人力夠不夠（供需檢查）＋ 完成度 ─────────
+// ───────── ③ 誰會做什麼（職能，2026-12-28）─────────
+// 點一下換一格：空白 → 會 → 學習中 → 空白。手動排的人也列（他們一樣會作帳、訂貨）。
+function aspRenderSkills() {
+  const wrap = document.getElementById('skillWrap'), list = skList();
+  if (!aspEmps.length) { wrap.innerHTML = '<div class="card meta">這家店沒有在職人員</div>'; return; }
+  const who = aspEmps.map((e, i) => `<tr><td class="sk-n">${aspEsc(e.name)}</td>${list.map((s, k) => {
+    const v = (aspSkills.can[e.name] || {})[s] || '';
+    return `<td><button class="sk-btn ${v}" aria-label="${aspEsc(e.name + ' ' + s)}" onclick="aspSkillCan(${i},${k})">${v === 'ok' ? '會' : v === 'learn' ? '學習中' : '—'}</button></td>`;
+  }).join('')}</tr>`).join('');
+  const any = aspEmps.some(e => Object.keys(aspSkills.can[e.name] || {}).length);
+  const few = !any ? [] : list.map(s => ({ s, who: aspEmps.filter(e => (aspSkills.can[e.name] || {})[s]).map(e => e.name) })).filter(x => x.who.length < 2);
+  wrap.innerHTML = `<div class="card">
+    <table class="sk-table"><thead><tr><th>人員</th>${skRules().map(r => `<th>${aspEsc(r.k)}<small>${aspEsc(r.t)}</small></th>`).join('')}</tr></thead><tbody>${who}</tbody></table>
+    <div style="margin-top:8px;"><button class="btn-mini" onclick="aspSkillFromNotes()">從最近 7 個月備註帶入</button></div>
+    ${few.map(x => `<div class="sup ${x.who.length ? 'amber' : 'red'}">${x.who.length ? `🟡 ${aspEsc(x.s)}只有${aspEsc(x.who[0])}能做，請假就沒人做` : `🔴 ${aspEsc(x.s)}還沒有人會`}</div>`).join('')}
+  </div>`;
+}
+function aspSkillTouch() { aspSkillDirty = true; aspSetDirty(true); aspRenderSkills(); }
+function aspSkillCan(i, k) {
+  const n = aspEmps[i].name, s = skList()[k], m = aspSkills.can[n] = aspSkills.can[n] || {};
+  const next = { '': 'ok', ok: 'learn', learn: '' }[m[s] || ''];
+  if (next) m[s] = next; else delete m[s];
+  aspSkillTouch();
+}
+/** 只補空白格，已經填的不動 */
+function aspSkillFromNotes() {
+  const f = skFromNotes(aspNoteWeeks, aspEmps.map(e => e.name), 2);
+  let c = 0;
+  Object.keys(f).forEach(n => Object.keys(f[n]).forEach(s => { const m = aspSkills.can[n] = aspSkills.can[n] || {}; if (!m[s]) { m[s] = 'ok'; c++; } }));
+  if (!c) { aspToast('最近 7 個月的備註沒有新的可以帶入，請直接點選'); return; }
+  aspSkillTouch(); aspToast(`帶入 ${c} 格，請確認後儲存`);
+}
+
+// ───────── ④ 人力夠不夠（供需檢查）＋ 完成度 ─────────
 // 每個時段「至少要幾人」vs「有幾個人能上」。能上＝自動排班的人那天可以排的班涵蓋這個時段（手動排的人不算）。
 // 每週：正職一週最多上 5 天、工讀照「每週最多幾天」（沒填＝7），加總後跟需要的天數比 → 看出大夜這種結構性缺口。
 function aspSampleDate(di) {
@@ -668,7 +712,14 @@ async function aspSave() {
   };
   btn.disabled = true;
   try {
-    await window.db.collection('stores').doc(aspStore).collection('config').doc('autoSchedule').set(doc);
+    const col = window.db.collection('stores').doc(aspStore).collection('config'), batch = window.db.batch();
+    batch.set(col.doc('autoSchedule'), doc);
+    if (aspSkillDirty) { // 有改才寫；離職／調走的人不留
+      const can = {};
+      aspEmps.forEach(e => { const m = aspSkills.can[e.name]; if (m && Object.keys(m).length) can[e.name] = m; });
+      batch.set(col.doc('skills'), { can, updatedAt: doc.updatedAt, updatedBy: doc.updatedBy });
+    }
+    await batch.commit(); aspSkillDirty = false;
     aspCfg = { ...aspCfg, ...doc };
     aspSetDirty(false); aspBanner('', '');
     document.getElementById('metaInfo').textContent = aspSavedLabel(doc);

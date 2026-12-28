@@ -40,6 +40,7 @@ async function saveWeekRecordsMerged(store, weekStr, localRecords, extra) {
 
 async function saveScheduleData(isManual) {
   syncUIToMemory();
+  skRenderBar();
   lbRenderBar(); // 改了班 → 本月工時燈號跟著更新（用剛同步的記憶體資料，不重讀）
   const store = document.getElementById('storeSelector').value;
   const weekStr = document.getElementById('weekSelector').value;

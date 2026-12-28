@@ -160,3 +160,15 @@ details.emp-ref summary{cursor:pointer;color:var(--text-muted);font-size:11.5px;
 .adopt-pct.ok{background:#e6f4ea;color:#137333;}
 .adopt-pct.mid{background:#fef3c7;color:#92400e;}
 .adopt-pct.low{background:#fce8e6;color:#b3261e;}
+
+/* ③ 誰會做什麼 */
+.sk-table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:12.5px;}
+.sk-table th{font-weight:800;color:var(--text-muted);padding:4px 2px;border-bottom:1px solid var(--border);line-height:1.3;}
+.sk-table th:first-child{width:74px;text-align:left;}
+.sk-table td{padding:3px 2px;}
+.sk-table .sk-n{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.sk-btn{width:100%;min-height:36px;border:1.5px solid var(--border);background:#fff;border-radius:8px;font-size:12.5px;font-weight:800;color:#64748b;cursor:pointer;padding:0;}
+.sk-btn.ok{background:#e6f4ea;border-color:#81c995;color:#137333;}
+.sk-btn.learn{background:#fef3c7;border-color:#fcd34d;color:#92400e;}
+.sk-table th small{display:block;font-size:10px;font-weight:600;}
+.exp-tag{font-size:11px;font-weight:800;color:#6d28d9;background:#f3e8ff;border-radius:8px;padding:1px 7px;margin-left:4px;}

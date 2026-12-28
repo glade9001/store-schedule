@@ -56,10 +56,13 @@
   <div class="card" id="weekGrid"></div>
   <div id="staffWrap"></div>
 
-  <div class="sec-title" id="supplySec">③ 人力夠不夠 <span class="sec-sub">每個時段「至少要幾人」跟「有幾個人能上」的比較</span></div>
+  <div class="sec-title" id="skillSec">③ 誰會做什麼 <span class="exp-tag">🧪 實驗中</span><span class="sec-sub">點一下換：會 → 學習中 → 不會。排班頁會提醒哪天沒有會的人</span></div>
+  <div id="skillWrap"></div>
+
+  <div class="sec-title" id="supplySec">④ 人力夠不夠 <span class="sec-sub">每個時段「至少要幾人」跟「有幾個人能上」的比較</span></div>
   <div id="supplyWrap"></div>
 
-  <div class="sec-title" id="adoptSec">④ 草稿採用情況 <span class="sec-sub">套用草稿後，最後班表保留了幾成（最近 8 週；劃休帶入的休假、待補不算）</span></div>
+  <div class="sec-title" id="adoptSec">⑤ 草稿採用情況 <span class="sec-sub">套用草稿後，最後班表保留了幾成（最近 8 週；劃休帶入的休假、待補不算）</span></div>
   <div id="adoptWrap"></div>
   <datalist id="shiftList"></datalist>
 </div>
@@ -73,6 +76,7 @@
 
 <script src="shift-utils.js"></script>
 <script src="auto-schedule-core.js"></script>
+<script src="schedule-skill.js"></script>
 <script src="auto-schedule-page.js"></script>
 </body>
 </html>

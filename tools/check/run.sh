@@ -24,6 +24,9 @@ echo
 echo "⑥-3 自動排班學店長的修改"
 node tools/check/sched-learn-check.js || fail=1
 echo
+echo "⑥-3b 職能提醒"
+node tools/check/skill-check.js || fail=1
+echo
 echo "⑥-4 例休國標示、應休天數、連續上班"
 node tools/check/rest-check.js || fail=1
 echo

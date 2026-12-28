@@ -61,3 +61,7 @@
 .asd-learn small { display: block; font-size: 12px; opacity: .8; }
 .asd-learn button { flex: none; border: none; border-radius: 9px; padding: 10px 12px; font: inherit; font-size: 13px; font-weight: 800; background: #1a73e8; color: #fff; cursor: pointer; }
 .asd-learn button.no { background: #e2e8f0; color: #334155; }
+
+/* 職能提醒列（schedule-skill.js） */
+.sk-bar{background:#fffbeb;border-bottom:2px solid #fde68a;padding:7px 14px;font-size:13px;line-height:1.7;color:#92400e;flex-shrink:0;}
+.sk-gap{display:inline-block;margin-right:12px;}
