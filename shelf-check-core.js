@@ -47,9 +47,12 @@ function shUse(data) {
 function shToday() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function shAdd(ym, k) { var t = +ym.slice(0, 4) * 12 + (+ym.slice(5, 7)) - 1 + k; return Math.floor(t / 12) + '-' + String(t % 12 + 1).padStart(2, '0'); }
 
+/** 第一輪從這個月算（使用者 2026-12-28：第一次啟用就是挑 1、2、3 月）：12 月底先開始勾，也當成 1 月 */
+function shStart() { return '2027-01'; }
 /** 這架今天的狀態：late＝從沒看過或已過期限、due＝這個月該挑、ok＝還沒輪到；from～to＝這次要挑哪幾個月到期的 */
 function shState(last, today) {
-  var m = today.slice(0, 7), to = shAdd(m, 2);
+  var m = today.slice(0, 7); if (m < shStart()) m = shStart();
+  var to = shAdd(m, 2);
   if (!last || !last.thru) return { st: 'late', from: m, to: to };
   return { st: m > last.thru ? 'late' : m === last.thru ? 'due' : 'ok', from: shAdd(last.thru, 1), to: to };
 }
