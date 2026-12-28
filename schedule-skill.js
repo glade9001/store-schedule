@@ -60,6 +60,21 @@ function skGaps(cfg, records, week, days) {
   }).filter(function (g) { return g.days.length; });
 }
 
+/** 這家店有沒有標過任何一個人；一個都沒有＝店長、員工兩邊都不顯示（使用者 2026-12-28） */
+function skAny(cfg) {
+  var can = (cfg && cfg.can) || {};
+  return Object.keys(can).some(function (n) { return skList().some(function (s) { return can[n][s]; }); });
+}
+/** 員工自己的技能表：四項都列，會／學習中／不會。只列本人，不列別人；整間沒標過回空字串 */
+function skMineHtml(cfg, name) {
+  if (!name || !skAny(cfg)) return '';
+  var my = cfg.can[name] || {};
+  return '<div class="sk-mine-title">我的技能 <span>🧪 實驗中</span></div><div class="sk-mine-grid">' + skList().map(function (s) {
+    var v = my[s] === 'ok' ? 'ok' : my[s] === 'learn' ? 'learn' : '';
+    return '<div class="sk-mine ' + v + '">' + s + '<b>' + (v === 'ok' ? '會' : v === 'learn' ? '學習中' : '不會') + '</b></div>';
+  }).join('') + '</div>';
+}
+
 /** 從歷史備註找誰做過：同一項寫過 min 次以上才算（只寫一次可能是臨時代做） */
 function skFromNotes(weeks, names, min) {
   var cnt = {}, out = {};

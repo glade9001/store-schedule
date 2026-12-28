@@ -22,6 +22,10 @@ const sup = x => miss([r('🆘待補1', '週二', '7-15', x), r('丙', '週二',
 t('來支援的人：備註有寫才算；待補沒派人不算', !sup({ supportEmp: '聯鑫-丁', note: '作帳' }) && sup({ supportEmp: '聯鑫-丁' }) && sup({ note: '作帳' }));
 t('當天早班備註寫了訂鮮食 → 算有人做', !miss([r('丙', '週二', '7-15', { note: '訂鮮食' })], '週二', XS));
 t('整天還沒排班不提醒', !c.skGaps(cfg, [], W).length && !c.skGaps(cfg, [r('甲', '週二', '排休')], W).length);
+const mine = (n, g = cfg) => (c.skMineHtml(g, n).match(/<b>[^<]+/g) || []).map(x => x.slice(3)).join();
+t('員工技能表：四項都列，會／學習中／不會', mine('甲') === '會,會,會,會' && mine('乙') === '學習中,不會,不會,不會' && mine('丙') === '不會,不會,不會,不會', mine('乙'));
+t('員工技能表：不出現別人的名字', !/甲|乙/.test(c.skMineHtml(cfg, '丙')));
+t('整間店 0 人標注 → 不顯示', [null, {}, { can: {} }, { can: { 甲: {} } }].every(g => c.skMineHtml(g, '甲') === '' && !c.skAny(g)));
 const f = c.skFromNotes({ a: [r('甲', '週一', '7-15', { note: '作帳 訂鮮食' }), r('乙', '週一', '7-15', { note: '作帳' })], b: [r('甲', '週二', '7-15', { note: '作帳' })] }, ['甲', '乙'], 2);
 t('備註帶入：同一項 2 次以上才算', JSON.stringify(f) === '{"甲":{"作帳":"ok"}}', JSON.stringify(f));
 done();

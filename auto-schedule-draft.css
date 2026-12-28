@@ -65,3 +65,11 @@
 /* 職能提醒列（schedule-skill.js） */
 .sk-bar{background:#fffbeb;border-bottom:2px solid #fde68a;padding:7px 14px;font-size:13px;line-height:1.7;color:#92400e;flex-shrink:0;}
 .sk-gap{display:inline-block;margin-right:12px;}
+.sk-mine-card{background:#fff;border-radius:14px;padding:13px 14px;margin-top:12px;box-shadow:0 1px 4px rgba(0,0,0,.06);}
+.sk-mine-title{font-size:14px;font-weight:900;margin-bottom:8px;}
+.sk-mine-title span{font-size:11px;font-weight:800;color:#6d28d9;background:#f3e8ff;border-radius:8px;padding:1px 7px;margin-left:4px;}
+.sk-mine-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.sk-mine{display:flex;justify-content:space-between;align-items:center;gap:6px;border:1.5px solid #e2e8f0;border-radius:10px;padding:9px 11px;font-size:13px;font-weight:700;color:#334155;}
+.sk-mine b{color:#64748b;white-space:nowrap;}
+.sk-mine.ok{background:#e6f4ea;border-color:#81c995;} .sk-mine.ok b{color:#137333;}
+.sk-mine.learn{background:#fef3c7;border-color:#fcd34d;} .sk-mine.learn b{color:#92400e;}

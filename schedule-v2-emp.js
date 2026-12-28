@@ -65,6 +65,7 @@ async function loadEmpView() {
   if(!store) return;
 
   showLoading('載入班表...');
+  skRenderMine(); // 不等它：讀不到就不顯示，不擋班表
 
   const infoCard = document.getElementById('publishInfoCard');
   const notPubCard = document.getElementById('notPublishedCard');

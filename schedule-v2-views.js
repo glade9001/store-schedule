@@ -19,15 +19,24 @@ function renderSchedule() {
 // ===== 職能提醒：哪天的作帳／訂貨時段沒有會的人（schedule-skill.js；2026-12-28）=====
 let skStoreCache = {};   // 店 → Promise<config/skills>
 let skCfg = null, skCfgStore = '';
-function skRefreshBar() {
-  const store = document.getElementById('storeSelector').value;
-  if(!store || !canScheduleStore(store)) { document.getElementById('skillBar').style.display = 'none'; return; }
+function skLoad(store) {
   if(!skStoreCache[store]) {
     skStoreCache[store] = window.db.collection('stores').doc(store).collection('config').doc('skills').get()
       .then(d => d.exists ? d.data() : null)
       .catch(e => { console.warn('[skills]', e); delete skStoreCache[store]; return null; });
   }
-  skStoreCache[store].then(c => {
+  return skStoreCache[store];
+}
+// 員工班表頁：自己的四項技能（看哪家店的班表都一樣，用本人所屬門市）
+async function skRenderMine() {
+  const el = document.getElementById('mySkillCard');
+  const html = currentUser?.store && currentUser.empName ? skMineHtml(await skLoad(currentUser.store), currentUser.empName) : '';
+  el.innerHTML = html; el.style.display = html ? 'block' : 'none';
+}
+function skRefreshBar() {
+  const store = document.getElementById('storeSelector').value;
+  if(!store || !canScheduleStore(store)) { document.getElementById('skillBar').style.display = 'none'; return; }
+  skLoad(store).then(c => {
     if(document.getElementById('storeSelector').value !== store) return; // 讀完已換店
     skCfg = c; skCfgStore = store; skRenderBar();
   });
@@ -37,7 +46,7 @@ function skRenderBar() {
   const store = document.getElementById('storeSelector').value, week = document.getElementById('weekSelector').value;
   bar.style.display = 'none';
   // 還沒設定誰會做什麼的店不顯示；過去的日子不提醒
-  if(!skCfg || !Object.keys(skCfg.can || {}).length || skCfgStore !== store || !week || !canScheduleStore(store)) return;
+  if(!skAny(skCfg) || skCfgStore !== store || !week || !canScheduleStore(store)) return;
   const n = new Date(), today = `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;
   const gaps = skGaps(skCfg, appData.records || [], week, asDayNames().filter(d => asRecordDate(week, d) >= today));
   if(!gaps.length) return;
