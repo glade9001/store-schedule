@@ -33,6 +33,9 @@ echo
 echo "⑥-3d 即期品檢查表"
 node tools/check/shelf-check.js || fail=1
 echo
+echo "⑥-3e 補休年底遞延與結算"
+node tools/check/comp-settle-check.js || fail=1
+echo
 echo "⑥-4 例休國標示、應休天數、連續上班"
 node tools/check/rest-check.js || fail=1
 echo

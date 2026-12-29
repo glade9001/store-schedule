@@ -600,7 +600,10 @@ async function loadLeaveEstimate(){
       if(window.caCompAvailability){
         const ca=await caCompAvailability(e.name);
         const rem=Math.max(0,ca.balance||0);
-        if(rem>0) items.push(Object.assign({kind:'補休', label:`${yr} 年度`, days:rem, due:`${yr}-12`, canCarry:true, mustSettle:false, overdue:false, amt:Math.round(rem*dw)},base));
+        // 已按「遞延」的補休：到期改算明年 12 月，而且不能再延（2026-12-30）
+        const cs=rem>0?await window.db.collection('employees').doc(e.name).collection('comp').doc(String(yr)).get():null;
+        const cy=cs&&cs.exists?cs.data():{}, out=cy.carried===true&&!cy.settled;
+        if(rem>0) items.push(Object.assign({kind:'補休', label:`${yr} 年度${out?'（已遞延）':''}`, days:rem, due:`${out?yr+1:yr}-12`, canCarry:!out, mustSettle:out, overdue:false, amt:Math.round(rem*dw)},base));
       }
     }catch(err){}
   }));

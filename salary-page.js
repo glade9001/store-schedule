@@ -79,7 +79,8 @@ async function loadLeaveData() {
       const cpd = compPrevSnap?.exists ? compPrevSnap.data() : {};
       const carriedRem = cpd.carried && !cpd.settled ? Math.max(0,(cpd.earned||0)-(cpd.used||0)-(cpd.carriedUsed||0)) : 0;
       compDataMap[emp.name] = {
-        current: { earned: cd.earned||0, used: cd.used||0, remaining: Math.max(0,(cd.earned||0)-(cd.used||0)), settled: cd.settled||false },
+        current: { earned: cd.earned||0, used: cd.used||0, remaining: Math.max(0,(cd.earned||0)-(cd.used||0)), settled: cd.settled||false,
+          carriedOut: cd.carried===true && !cd.settled },   // 已遞延到明年底 → 不列入到期結算（2026-12-30）
         carried: carriedRem > 0 ? { remaining: carriedRem, year: prevYear, settled: cpd.settled||false } : null,
         totalRemaining: Math.max(0,(cd.earned||0)-(cd.used||0)) + carriedRem
       };
@@ -117,6 +118,7 @@ async function loadLeaveData() {
         const canUse = Math.min(b.days - b.used, toConsume);
         if(canUse > 0) { b.used += canUse; toConsume -= canUse; }
       }
+      compSettleSeq[emp.name] = compSettleCount(leaveLogSnap, year);
       compLogMap[emp.name] = earnBatches.filter(b => b.days > 0);
     }));
   } catch(e) { console.warn('特補休讀取失敗:', e); }
@@ -567,6 +569,18 @@ function payslipAnnual(empName) {
   if(typeof pbPayslipAnnual !== 'function') return null;
   return pbPayslipAnnual(batchDataMap[empName] || [], annualUseMap[empName] || [], expiryMonthEnd());
 }
+// 同一年的補休可以結算不只一次：結算後才發的國定假日補休（例：12/9 結算、12/18 發布班表又發 12/25 那天）。
+// 原本整年只有一把 key「comp:年」，結算過就再也不列 → 剩的天數換不了錢（2026-12-30 店長回報）。
+// 第 2 次起 key 加序號；序號看帳本已結算幾次，兩個視窗同時辦會拿到同一把 key，仍然擋得住重複付款。
+let compSettleSeq = {};
+function compSettleCount(leaveLogSnap, year) {
+  const keys = new Set();
+  if(leaveLogSnap) leaveLogSnap.forEach(d => (d.data().records || []).forEach(r => {
+    if(r && r.type === 'comp_cancel' && r.expiryKey && String(r.expiryKey).split('#')[0] === `comp:${year}`) keys.add(r.expiryKey);
+  }));
+  return keys.size;
+}
+function compSettleKey(year, seq) { return seq > 0 ? `comp:${year}#${seq + 1}` : `comp:${year}`; }
 function expiryItemsOf(empName) {
   const emp = empList.find(e => e.name === empName);
   if(!emp || settleCaseOf(emp) || emp.leaveSettledAt) return [];
@@ -587,8 +601,8 @@ function expiryItemsOf(empName) {
     const cd = compDataMap[empName];
     if(cd && cd.carried && cd.carried.remaining > 0)
       items.push({ key: `compCarried:${cd.carried.year}`, kind: 'compCarried', year: cd.carried.year, days: cd.carried.remaining, label: `去年遞延補休 12/31 到期（不能再遞延）` });
-    if(cd && cd.current && !cd.current.settled && cd.current.remaining > 0)
-      items.push({ key: `comp:${year}`, kind: 'comp', year, days: cd.current.remaining, label: `${year} 年補休 12/31 到期` });
+    if(cd && cd.current && !cd.current.settled && !cd.current.carriedOut && cd.current.remaining > 0)
+      items.push({ key: compSettleKey(year, compSettleSeq[empName] || 0), kind: 'comp', year, days: cd.current.remaining, label: `${year} 年補休 12/31 到期` });
   }
   const rec = getSalaryRecord(empName), done = (rec && rec.expirySettled) || [];
   return items.filter(it => !done.includes(it.key));
@@ -668,6 +682,14 @@ async function _confirmExpirySettle() {
         const b = await empRef.collection('leaveBatches').doc(it.batchId).get();
         if(!b.exists || b.data().settled) { alert(`不能重複結算：${it.label} 已經結算過（或已刪除），請重新整理。`); return; }
       }
+    }
+    // 補休：依帳本重算後天數要跟視窗上的一樣、而且沒有被遞延（統計欄慢一步或別的視窗改過，會多付）
+    for(const it of items) {
+      if(it.kind !== 'comp') continue;
+      await recalcComp(empName, it.year);
+      const c = await empRef.collection('comp').doc(String(it.year)).get(), cd = c.exists ? c.data() : {};
+      if(cd.carried === true && !cd.settled) { alert(`${it.year} 年補休已經遞延到明年，不能結算。\n\n要改成折發工資，請先到特補休頁「取消遞延」。`); return; }
+      if((cd.earned || 0) - (cd.used || 0) !== it.days) { alert('補休天數剛剛有變動，請關掉這個視窗再按一次「結算」。'); return; }
     }
     const logs = await empRef.collection('leaveLog').get();
     let dup = null;
@@ -1149,7 +1171,7 @@ async function recalcComp(empName, year) {
   await Promise.all(_writes);
   if(!compDataMap[empName]) compDataMap[empName] = { current:{}, carried:null, totalRemaining:0 };
   {
-    compDataMap[empName].current = { earned, used: currentUsed, remaining: earned - currentUsed };
+    compDataMap[empName].current = { ...compDataMap[empName].current, earned, used: currentUsed, remaining: earned - currentUsed };
     if(carriedActive && compDataMap[empName].carried) compDataMap[empName].carried.remaining = carriedRem;
     const effCarriedRem = carriedActive ? carriedRem : (compDataMap[empName].carried?.remaining || 0);
     compDataMap[empName].totalRemaining = (earned - currentUsed) + effCarriedRem;

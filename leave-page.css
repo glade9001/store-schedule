@@ -214,6 +214,8 @@ html,body{height:100%;overflow:hidden;background:var(--bg);font-family:"Noto San
 .pb-act.pri{background:var(--danger);border-color:var(--danger);color:#fff;}
 .pb-note{font-size:11px;color:var(--text-muted);}
 .pb-more{display:block;width:100%;margin-top:6px;padding:9px;border:none;background:#f8fafc;border-radius:10px;font-size:13px;font-weight:700;color:var(--primary);cursor:pointer;}
+.pb-carry{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#eef4ff;border-radius:10px;padding:9px 12px;margin:8px 0;font-size:13px;font-weight:700;color:var(--primary-dark);}
+.pb-carry .pb-act{flex-shrink:0;}
 .pb-empty{padding:16px 0;text-align:center;font-size:13px;color:var(--text-muted);}
 .pb-adds{display:flex;gap:8px;margin-top:12px;}
 .pb-add{flex:1;padding:10px 6px;border:none;border-radius:10px;background:#f1f5f9;font-size:13px;font-weight:800;color:var(--text);cursor:pointer;}

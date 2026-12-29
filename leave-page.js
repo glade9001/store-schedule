@@ -246,7 +246,8 @@ async function loadEmpComp(empName) {
       used: thisData.used||0,
       remaining: (thisData.earned||0)-(thisData.used||0), // 允許負數（應休未休撤回時可能為負）
       expireDate: `${thisYear}-12-31`,
-      settled: thisData.settled||false
+      settled: thisData.settled||false,
+      carriedOut: thisData.carried===true && !thisData.settled   // 今年剩的已按「遞延」到明年底 → 不再提醒、不列入結算（2026-12-30）
     },
     carried: carriedRemaining > 0 ? {
       year: prevYear,
@@ -351,7 +352,7 @@ function getExpiringComp(empName) {
   const isDecember = now.getMonth() === 11;
 
   // 本年度補休：12月到期
-  if(isDecember && cd.current && !cd.current.settled && cd.current.remaining > 0) {
+  if(isDecember && cd.current && !cd.current.settled && !cd.current.carriedOut && cd.current.remaining > 0) {
     result.push({ type:'current', year: cd.current.year, remaining: cd.current.remaining, canCarry: true });
   }
   // 遞延補休：本月到期（同樣12/31，但不可再延）
@@ -564,12 +565,15 @@ function renderPassbook(empName, canEdit) {
   const sign = n => n>0 ? `+${n}` : n<0 ? `−${-n}` : '';
   const en = empName.replace(/'/g, "\\'");
 
-  let hint = '';
+  let hint = '', carryNote = '';
   if(isA) {
     if(bk.annual.nextExpire) hint = `${fmtDate(bk.annual.nextExpire.date)} 前要休完 ${bk.annual.nextExpire.days} 天`;
     if(bk.annual.todo>0) hint = `<span style="color:var(--danger);font-weight:800;">⚠️ ${bk.annual.todo} 件待處理</span>` + (hint?`・${hint}`:'');
   } else {
-    hint = `今年 12/31 前要休完` + (bk.comp.pending>0 ? `・其中 ${bk.comp.pending} 天國定假日還沒到` : '');
+    const cc = compDataAll[empName]?.current;
+    const out = !!(cc && cc.carriedOut && cc.remaining>0);
+    if(out) carryNote = `<div class="pb-carry"><span>📌 今年剩的 ${cc.remaining} 天已遞延，${+cc.year+1}/12/31 前要休完</span>${canEdit?`<button class="pb-act" onclick="undoCompCarry('${en}',${cc.year})">取消遞延</button>`:''}</div>`;
+    hint = (out ? '' : `今年 12/31 前要休完`) + (bk.comp.pending>0 ? `${out?'':'・'}其中 ${bk.comp.pending} 天國定假日還沒到` : '');
   }
 
   const rows = book.rows.slice().reverse();   // 新的在上面
@@ -624,6 +628,7 @@ function renderPassbook(empName, canEdit) {
       <div class="pb-big ${book.balance<0?'neg':''}">${book.balance}<span> 天</span></div>
       <div class="pb-hint">${hint || (isA?'目前沒有要到期的特休':'')}</div>
     </div>
+    ${carryNote}
     ${rows.length ? shown.map(rowHtml).join('') : `<div class="pb-empty">還沒有紀錄</div>`}
     ${rows.length>6 ? `<button class="pb-more" onclick="pbShowAll=!pbShowAll;renderEmpDetail('${en}', currentTab==='detail')">${pbShowAll?'收起':`顯示全部（${rows.length} 筆）`}</button>` : ''}
     ${canEdit&&shown.some(r=>r.kind!=='todo'&&r.kind!=='void'&&r.kind!=='info'&&r.kind!=='settle')?`<div class="pb-tip">點一筆可以修改</div>`:''}
@@ -927,11 +932,27 @@ async function doCompCarry() {
   showLoading('遞延中...');
   try{
     const compRef = window.db.collection('employees').doc(empName).collection('comp').doc(String(compYear));
-    await compRef.set({ earned:cd.current.earned||0, used:cd.current.used||0, carried:true, carriedAt:today() },{ merge:true });
+    // 只寫標記：取得／使用由帳本重算，不拿畫面上的數字蓋回去
+    await compRef.set({ carried:true, carriedAt:today() },{ merge:true });
     showToast('✅ 補休已遞延至明年12/31');
     closeModal('compSettleModal');
     await loadEmpComp(empName);
     renderEmpDetail(empName, true);
+  }catch(e){ showToast('❌ 失敗：'+e.message); }
+  hideLoading();
+}
+
+// 取消遞延（按錯、或改要折發工資）：只拿掉標記，天數不動；取消後會回到「本月到期」清單（2026-12-30）
+async function undoCompCarry(empName, compYear) {
+  if(!isManager()) return;
+  if(!confirm(`取消 ${getDN(empName)} ${compYear} 年補休的遞延？\n\n取消後要在 ${compYear}/12/31 前休完、折發工資，或重新遞延。`)) return;
+  showLoading('取消中...');
+  try{
+    await window.db.collection('employees').doc(empName).collection('comp').doc(String(compYear))
+      .set({ carried:false, carryCancelledAt:today(), carryCancelledBy:currentUser.displayName||currentUser.empName||'' },{ merge:true });
+    await loadEmpComp(empName);
+    renderEmpDetail(empName, currentTab==='detail');
+    showToast('✅ 已取消遞延');
   }catch(e){ showToast('❌ 失敗：'+e.message); }
   hideLoading();
 }

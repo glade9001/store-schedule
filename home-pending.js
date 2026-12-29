@@ -206,7 +206,7 @@ async function loadPendingItems() {
               if(item.compAv || compSnap?.exists) {
                 const cd = compSnap?.exists ? compSnap.data() : {};
                 const remaining = item.compAv ? Math.max(0, item.compAv.earned - item.compAv.used) : Math.max(0, (cd.earned||0) - (cd.used||0));
-                if(!cd.settled && remaining > 0) {
+                if(!cd.settled && !cd.carried && remaining > 0) {
                   storePending.push({ type:'補休結算', desc:`${store}｜${empDisplayName} 本年度補休剩 ${remaining} 天，12/31 到期，請結算或遞延`, link:'leave.html', color:'var(--accent)' });
                 }
               }
