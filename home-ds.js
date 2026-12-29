@@ -143,7 +143,8 @@ function hdTip(lt, ev, days, daily, ly, recs, lastD, from) {
   return '近 8 週週' + WD[lo] + '每排 1 小時只接 ' + (by[lo].c / by[lo].h).toFixed(1) + ' 位客人（平均 ' + avg.toFixed(1) + '），排班可優先減這天';
 }
 
-var HD_OPEN_KEY = 'hdOpen', HD_PICK_KEY = 'hdPick';
+var HD_PICK_KEY = 'hdPick';
+var hdOpen = false, hdFold = null;   // 看板每次進首頁一律收合，展開只在當下有效（2026-12-30 使用者）；hdFold＝離開首頁時收回去
 // 月初天數太少：1 號週日×30 天會差很多（2026-11-01 回測 13 個月，第 1 天日均法 美德 17%／聯鑫 32%，累計＋近 3 月日均 3.5%／4.8%）
 // → 不滿 10 天改用後者推估，而且誤差比兩平到達標的距離還大，只顯示金額、不判斷達標或虧錢。
 var HD_JUDGE_DAYS = 10;
@@ -264,7 +265,7 @@ function hdChart(xs, names, W) {
   return s.join('') + '</svg>';
 }
 
-// 折合與單看門市只是這支手機的偏好，存不了就照預設（折合、全部）
+// 單看哪家門市只是這支手機的偏好，存不了就照預設（全部）
 function hdPrefGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
 function hdPrefSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 
@@ -275,7 +276,8 @@ function hdRender(card, u, stores, ym, out) {
   // 加盟主以上可單看一家：只列有資料的店；記住的店這次沒資料就回到全部，不要安靜換成別家
   var pick = hdPrefGet(HD_PICK_KEY); if (allShown.indexOf(pick) < 0) pick = '';
   var shown = pick ? [pick] : allShown;
-  var open = hdPrefGet(HD_OPEN_KEY) === '1';
+  var open = hdOpen;
+  hdFold = function () { hdOpen = false; hdRender(card, u, stores, ym, out); };
   // 店長、加盟主同一種版面，只差在幾家店有資料（使用者 2026-10-11）：一家＝單店版；兩家以上＝每張卡每店一行，只列有資料的店
   var multi = shown.length > 1;
   var xs = shown.map(function (s) { var x = out[s]; x.color = HD_COLORS[stores.indexOf(s) % HD_COLORS.length]; return x; });
@@ -303,7 +305,7 @@ function hdRender(card, u, stores, ym, out) {
     '<div class="hbTrend"><div class="hbTrendH"><h3>營業額＋來客 <small>近 7 日・含稅</small></h3><span class="hbLeg">' + legend + '</span></div><div class="hbSvg"></div>' + foot + '</div>' + tips +
     '<button type="button" class="hbMore">看完整分析<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>';
   card.style.display = '';
-  var toggle = function () { hdPrefSet(HD_OPEN_KEY, open ? '0' : '1'); hdRender(card, u, stores, ym, out); };
+  var toggle = function () { hdOpen = !open; hdRender(card, u, stores, ym, out); };
   card.querySelector('.hbTitle').onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } };
   card.onclick = function (e) {
     if (e.target.closest('.hbTitle')) { toggle(); return; }
@@ -322,6 +324,9 @@ function hdRender(card, u, stores, ym, out) {
   }
   fill();
 }
+
+// 從別頁按返回時瀏覽器可能直接還原原畫面（不重新載入）→ 離開前就先收合
+window.addEventListener('pagehide', function () { if (hdOpen && hdFold) hdFold(); });
 
 (function () {
   var css = document.createElement('style');
