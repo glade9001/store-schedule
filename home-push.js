@@ -309,7 +309,7 @@ function hpCloseModal() {
 
 // ===== LINE 停用全版通知（2026-12-30 使用者）=====
 // 對象：綁過 LINE、還沒開通知的人。LINE 已停發，沒開通知就什麼都收不到。
-// 每天第一次進首頁跳一次，開了通知就不再出現；一般「還沒開通知」只靠首頁固定那條，不再彈視窗。
+// 一週跳一次（使用者定案），開了通知就不再出現；一般「還沒開通知」只靠首頁固定那條，不再彈視窗。
 // 點擊紀錄（使用者要求）：users/{uid}.pushInvite.lineOff＝{ day, shown, go, later, denied, firstAt, lastAt, lastAct }，
 // 設定頁「主畫面與推播」看得到。放在 pushInvite 底下是因為本人可寫的欄位有白名單（firestore.rules selfEditableKeys）。
 function hpLineOffLog(act) {
@@ -321,11 +321,12 @@ function hpLineOffLog(act) {
   window.hnSaveUserField('pushInvite', Object.assign({}, inv, { lineOff: o }));
 }
 function hpTpDay() { return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10); }
+var HP_LINEOFF_DAYS = 7;
 async function maybeShowLineOff(attempt) {
   attempt = attempt || 0;
   if (!currentUser?.empName || !document.getElementById('pushStrip')) return;
   var inv = (window.hnUserDoc && window.hnUserDoc.pushInvite) || {};
-  if (inv.lineOff && inv.lineOff.day === hpTpDay()) return;
+  if (inv.lineOff && inv.lineOff.day && (Date.parse(hpTpDay()) - Date.parse(inv.lineOff.day)) / 86400000 < HP_LINEOFF_DAYS) return;
   if (await hpGetSubscription() || !(await hpShouldAsk())) return;
   if (hpBusy()) {
     if (attempt < 10) setTimeout(function () { maybeShowLineOff(attempt + 1); }, 2000);
