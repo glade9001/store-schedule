@@ -201,7 +201,7 @@ async function loadLeaveData() {
   try {
     await Promise.all(empList.map(async emp => {
       const [leaveSnap, batchSnap, compSnap, compPrevSnap, annUseSnap] = await Promise.all([
-        window.db.collection('employees').doc(emp.name).collection('leaves').doc(year).get().catch(()=>null),
+        lvLeavesSnap(emp.name, year).catch(()=>null),
         window.db.collection('employees').doc(emp.name).collection('leaveBatches').get().catch(()=>null),
         window.db.collection('employees').doc(emp.name).collection('comp').doc(year).get().catch(()=>null),
         window.db.collection('employees').doc(emp.name).collection('comp').doc(prevYear).get().catch(()=>null),

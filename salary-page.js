@@ -58,7 +58,7 @@ async function loadLeaveData() {
   try {
     await Promise.all(empList.map(async emp => {
       const [leaveSnap, batchSnap, compSnap, compPrevSnap, leaveLogSnap, compUseSnap, annUseSnap] = await Promise.all([
-        window.db.collection('employees').doc(emp.name).collection('leaves').doc(year).get().catch(()=>null),
+        lvLeavesSnap(emp.name, year).catch(()=>null),
         window.db.collection('employees').doc(emp.name).collection('leaveBatches').get().catch(()=>null),
         window.db.collection('employees').doc(emp.name).collection('comp').doc(year).get().catch(()=>null),
         window.db.collection('employees').doc(emp.name).collection('comp').doc(prevYear).get().catch(()=>null),
@@ -615,6 +615,25 @@ function expiryItemsOf(empName) {
   return items.filter(it => !done.includes(it.key));
 }
 
+/**
+ * 送出／發布前：本月（含）以前到期的特休、補休一定要先結算或遞延（使用者 2026-12-30 定案，直接擋下）。
+ * 重讀正式資料再判斷；讀不完整也擋，不能當成沒有。回 true＝可以繼續。
+ */
+async function expiryAllHandled(action) {
+  showLoading('檢查特補休到期…');
+  try { await loadLeaveData(); } catch(e) { leaveLoadFail.add('*'); }
+  hideLoading();
+  if(leaveLoadFail.size) { alert(`❌ 特補休資料沒讀完整，薪資先不能${action}，請確認網路後再試一次。`); return false; }
+  renderExpirySettleBanner();
+  const rows = empList.map(e => ({ n: getDisplayName(e.name), its: expiryItemsOf(e.name) })).filter(r => r.its.length);
+  if(!rows.length) return true;
+  alert(`⏰ 有 ${rows.length} 位的特休／補休到期還沒處理，薪資不能${action}：\n\n`
+    + rows.map(r => `• ${r.n}：${r.its.map(i => `${i.label}，剩 ${i.days} 天`).join('；')}`).join('\n')
+    + `\n\n每一筆都要選一種：\n・折發工資 → 這頁上方橘色區塊按「結算」\n・遞延 → 到特補休頁按「遞延」`);
+  document.getElementById('expirySettleBanner')?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+  return false;
+}
+
 function renderExpirySettleBanner() {
   const box = document.getElementById('expirySettleBanner');
   if(!box) return;
@@ -717,7 +736,7 @@ async function _confirmExpirySettle() {
       if(it.kind === 'annual') {
         annualAmt += p;
         await empRef.collection('leaveBatches').doc(it.batchId).update({
-          settled: true, settledAt: now, settledDays: it.days, settlePay: p, settledNote: `${currentMonth} 到期結算（折發工資）` });
+          settled: true, settledAt: now, settledDays: it.days, settlePay: p, settledBy: who, settledNote: `${currentMonth} 到期結算（折發工資）` });
       } else if(it.kind === 'comp') {
         compAmt += p;
         // 補休要真的從餘額扣掉：記 comp_cancel（來源 settle），各頁算餘額都看帳本（同 confirmLeaveSettle 的做法）。
@@ -4090,6 +4109,9 @@ async function submitSalary() {
     return;
   }
 
+  // ✅ 送審前：到期的特休、補休都要結算或遞延（2026-12-30）
+  if(!await expiryAllHandled('送出')) return;
+
   // ✅ 送審前：檢查應休未休補休是否全員處理完畢
   const unhandled = [];
   empList.forEach(emp => {
@@ -4146,6 +4168,8 @@ async function submitSalary() {
   showLoading('送出中...');
   try { await alignHolidayComp(); }
   catch(e) { hideLoading(); alert('❌ 國定假日補休沒有發成功，薪資先不送出，請再試一次。\n\n' + (e.message || e)); return; }
+  // 剛發的國定假日補休也可能今年底到期 → 再查一次
+  if(currentMonth >= HOL_PAY_FROM) { if(!await expiryAllHandled('送出')) return; showLoading('送出中...'); }
   try {
     await window.db.collection('stores').doc(currentStore).collection('salary').doc(currentMonth).set({
       ...salaryData,
@@ -4165,6 +4189,7 @@ async function submitSalary() {
 
 async function publishSalary() {
   if(!insTableReady('發布') || !confirmWageLow('發布')) return;
+  if(!await expiryAllHandled('發布')) return;   // 送出後又發補休、或舊版頁面送出的，在這裡擋
   if(!confirm(`確定發布 ${getMonthLabel(currentMonth)} 薪資？\n發布後員工可查看。`)) return;
   
   collectRecords();

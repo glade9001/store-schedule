@@ -75,7 +75,7 @@ async function checkHireDateGate(){
     // 缺 startDate 但有可用日期且非待確認 → 靜默同步(調店員工用調入日、否則用到職日)；其餘(待確認/完全無)→ 列給店長核對
     const need = [];
     await Promise.all(candidates.map(async c=>{
-      const lv = await window.db.collection('employees').doc(c.name).collection('leaves').doc(cy).get().catch(()=>null);
+      const lv = await lvLeavesSnap(c.name, cy).catch(()=>null);
       const hire = (lv && lv.exists && lv.data().hireDate) ? lv.data().hireDate : '';
       const autoDate = c.transferDate || hire; // 調店進來的以調入日為本店薪資起算，不用到職日
       if(!c.startDate && autoDate && c.confirmed !== false){

@@ -63,6 +63,7 @@ function pbAnnualBook(o) {
   // 結清算的是「到生效日前一天」為止（leave-settle.js 的量測點），生效日前已排的特休也算在裡面
   // → 放在生效日前一天、當天使用之後，不是放在辦理那天（否則 10/26 辦理、10/28～30 已排的特休會變成歸零後再扣成負數）
   (o.logs || []).forEach(function (r) { if (pbIsWholeSettle(r)) ev.push([pbSettleAt(r), 2, { k: 'wsettle', r: r }]); });
+  (o.logs || []).forEach(function (r) { if (r && r.type === 'batch_delete' && r.date) ev.push([r.date, 6, { k: 'delete', r: r }]); });
   // 系統上線前的年資（例：2017 到職、批次從 2026 才開始建）不算漏建：
   // 只看「還沒過期」或「不早於最早一個已建批次」的週年
   var firstGrant = bs.length ? bs[0].grantDate : '';
@@ -80,7 +81,7 @@ function pbAnnualBook(o) {
     if (x.k === 'grant') {
       rem[x.b.id] = parseFloat(x.b.days) || 0; bal += rem[x.b.id];
       row = { date: d, kind: 'grant', title: (x.b.label || x.b.note || '特休') + ' 取得', delta: rem[x.b.id],
-        sub: '到期 ' + (pbExpireOf(x.b) || '—') + (x.b.carried ? '（已遞延）' : ''), batchId: x.b.id };
+        sub: '到期 ' + (pbExpireOf(x.b) || '—') + (x.b.carried ? '（已遞延）' : '') + (x.b.createdBy ? '・' + x.b.createdBy + ' 建立' : ''), batchId: x.b.id };
     } else if (x.k === 'use') {
       var hit = null;
       for (var i = 0; i < bs.length; i++) if (bs[i].grantDate <= d && rem[bs[i].id] > 0 && !settledIds[bs[i].id]) { hit = bs[i]; break; }
@@ -91,7 +92,9 @@ function pbAnnualBook(o) {
     } else if (x.k === 'bsettle') {
       var n = Math.min(rem[x.b.id] || 0, parseFloat(x.b.settledDays) || 0);
       rem[x.b.id] = (rem[x.b.id] || 0) - n; settledIds[x.b.id] = true; bal -= n;
-      row = { date: d, kind: 'settle', title: (x.b.label || '特休') + ' 到期結算（折發工資）', delta: -n };
+      row = { date: d, kind: 'settle', title: (x.b.label || '特休') + ' 到期結算（折發工資）', delta: -n, sub: x.b.settledBy ? x.b.settledBy + ' 辦理' : '' };
+    } else if (x.k === 'delete') {
+      row = { date: d, kind: 'info', title: '刪除特休批次', delta: 0, sub: (x.r.note || '') + (x.r.savedBy ? '・' + x.r.savedBy : '') };
     } else if (x.k === 'wsettle') {
       var all = Math.max(0, bal);
       Object.keys(rem).forEach(function (id) { rem[id] = 0; settledIds[id] = true; });
@@ -99,7 +102,7 @@ function pbAnnualBook(o) {
       row = { date: d, kind: 'settle', title: String(x.r.note || '').indexOf('離職') >= 0 ? '離職結清（折發工資）' : '轉工讀結清（折發工資）',
         delta: -all, amount: x.r.actualAmount != null ? x.r.actualAmount : null, sub: x.r.date && x.r.date !== d ? x.r.date + ' 辦理' : '' };
     } else if (x.k === 'carry') {
-      row = { date: d, kind: 'info', title: (x.b.label || '特休') + ' 遞延', delta: 0, sub: '到期延到 ' + x.to };
+      row = { date: d, kind: 'info', title: (x.b.label || '特休') + ' 遞延', delta: 0, sub: '到期延到 ' + x.to + (x.b.carriedBy ? '・' + x.b.carriedBy + ' 辦理' : '') };
     } else if (x.k === 'expire') {
       atExp[x.b.id] = settledIds[x.b.id] ? 0 : (rem[x.b.id] || 0);
       if (d < today && !x.b.settled && (rem[x.b.id] || 0) > 0) {

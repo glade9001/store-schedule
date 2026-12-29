@@ -31,14 +31,6 @@ function dateAdd(s,months){const d=new Date(s);d.setMonth(d.getMonth()+months);r
 function dateAddExpire(s,months){const d=new Date(s);d.setMonth(d.getMonth()+months);d.setDate(d.getDate()-1);return d.toISOString().split('T')[0];}
 function monthsDiff(from,to){const f=new Date(from),t=new Date(to);return(t.getFullYear()-f.getFullYear())*12+(t.getMonth()-f.getMonth());}
 
-// 判斷是否為「本月到期」
-function isExpiringThisMonth(dateStr) {
-  if(!dateStr) return false;
-  const now = new Date();
-  const exp = new Date(dateStr);
-  return exp.getFullYear() === now.getFullYear() && exp.getMonth() === now.getMonth();
-}
-
 // ===== 勞基法週年制 =====
 function annualLeaveRule(totalMonths) { // 天數規則在 leave-rules.js lvAnnualDays；這裡只加顯示文字
   const y = Math.floor(totalMonths / 12);
@@ -204,7 +196,7 @@ async function retryLoad(empName) {
 async function _loadEmpBatches(empName) {
   const [batchSnap, leaveSnap, logSnap, annUseSnap, compUseSnap] = await Promise.all([
     window.db.collection('employees').doc(empName).collection('leaveBatches').get(),
-    window.db.collection('employees').doc(empName).collection('leaves').doc(new Date().getFullYear().toString()).get(),
+    lvLeavesSnap(empName, new Date().getFullYear()),
     window.db.collection('employees').doc(empName).collection('leaveLog').get(),
     window.db.collection('employees').doc(empName).collection('annualUsage').get(),
     window.db.collection('employees').doc(empName).collection('compUsage').get()
@@ -355,14 +347,15 @@ function batchRemain(empName, b) {
   return r == null ? Math.max(0,(b.days||0)-(b.used||0)) : r;
 }
 
-// ===== 取得需要提醒的到期批次（本月到期）=====
+// ===== 取得需要提醒的到期批次（30 天內到期，或已過期沒處理）=====
+// 原本只看「本月到期」：1/1 到期的到當天才提醒，來不及談遞延（2026-12-30）
 function getExpiringBatches(empName) {
   const batches = batchesAll[empName] || [];
   return batches.filter(b=>{
     if(b._legacy||b.settled) return false;
     if(batchRemain(empName, b)<=0) return false;
     const expDate = b.carried ? dateAddExpire(b.expireDate, 12) : b.expireDate;
-    return isExpiringThisMonth(expDate);
+    return !!expDate && daysUntil(expDate) <= 30;
   });
 }
 
@@ -428,7 +421,7 @@ function renderOverview() {
 
   if(expiring.length>0) html+=`<div class="exp-list">`+expiring.map(emp=>{
     const a = getExpiringBatches(emp.name), c = getExpiringComp(emp.name);
-    const txt = [...a.map(b=>`特休 ${batchRemain(emp.name,b)} 天`), ...c.map(x=>`${x.type==='overdue'?'去年補休':x.type==='carried'?'遞延補休':'補休'} ${x.remaining} 天${x.type==='overdue'?'（逾期）':''}`)].join('、');
+    const txt = [...a.map(b=>{ const x=pbExpireOf(b); return `特休 ${batchRemain(emp.name,b)} 天${x<todayStr?'（逾期）':`（${+x.slice(5,7)}/${+x.slice(8)} 到期）`}`; }), ...c.map(x=>`${x.type==='overdue'?'去年補休':x.type==='carried'?'遞延補休':'補休'} ${x.remaining} 天${x.type==='overdue'?'（逾期）':''}`)].join('、');
     return `<button class="exp-row" onclick="openEmpDetail('${emp.name.replace(/'/g,"\\'")}','${a.length?'annual':'comp'}')"><b>${getDN(emp.name)}</b><span>${txt}</span><i>›</i></button>`;
   }).join('')+`</div>`;
 
@@ -456,7 +449,7 @@ function renderOverview() {
               : `<span class="lchip annual">特休 ${bk.annual.balance} 天</span>
                  <span class="lchip comp">補休 ${bk.comp.balance} 天</span>
                  ${bk.annual.todo>0?`<span class="lchip warn">⚠️ ${bk.annual.todo} 件待處理</span>`:''}
-                 ${bk.annual.nextExpire&&daysUntil(bk.annual.nextExpire.date)<=30?`<span class="lchip expire">⏰ ${daysUntil(bk.annual.nextExpire.date)}天後到期</span>`:''}`
+                 ${bk.annual.nextExpire&&daysUntil(bk.annual.nextExpire.date)<=30?`<span class="lchip expire">⏰ 特休 ${bk.annual.nextExpire.days} 天，${+bk.annual.nextExpire.date.slice(5,7)}/${+bk.annual.nextExpire.date.slice(8)} 到期</span>`:''}`
             }
           </div>
         </div>
@@ -536,7 +529,7 @@ function renderEmpDetail(empName, showBack=true) {
       const expDate = b.carried ? dateAddExpire(b.expireDate,12) : b.expireDate;
       const canCarry = !b.carried; // 遞延批次不可再延
       html+=`<div class="expire-alert" onclick="openSettleCarryModal('${empName}','${b.id}',${canCarry})">
-        <div class="expire-alert-title">⚠️ 特休到期：${b.label||b.note} — 剩 ${remaining} 天（${fmtDate(expDate)} 到期）</div>
+        <div class="expire-alert-title">⚠️ 特休${expDate<todayStr?'逾期待處理':'到期'}：${b.label||b.note} — 剩 ${remaining} 天（${fmtDate(expDate)} ${expDate<todayStr?'已到期':'到期'}）</div>
         <div class="expire-alert-sub">點擊選擇「到薪資頁結算」或「遞延${canCarry?'一年':'（不可再延，請結算）'}」</div>
       </div>`;
     });
@@ -613,6 +606,9 @@ function renderPassbook(empName, canEdit) {
     if(out) carryNote = `<div class="pb-carry"><span>📌 今年剩的 ${cc.remaining} 天已遞延，${+cc.year+1}/12/31 前要休完</span>${canEdit?`<button class="pb-act" onclick="undoCompCarry('${en}',${cc.year})">取消遞延</button>`:''}</div>`;
     hint = (out ? '' : `今年 12/31 前要休完`) + (bk.comp.pending>0 ? `${out?'':'・'}其中 ${bk.comp.pending} 天國定假日還沒到` : '');
   }
+
+  if(isA) carryNote = (batchesAll[empName]||[]).filter(b=>canUndoCarry(b) && (bk.annual.batchRem[b.id]||0)>0).map(b=>
+    `<div class="pb-carry"><span>📌 ${esc(b.label||b.note||'特休')}剩的 ${bk.annual.batchRem[b.id]} 天已遞延，${fmtDate(pbExpireOf(b))} 前要休完</span>${canEdit?`<button class="pb-act" onclick="undoCarry('${en}','${b.id}')">取消遞延</button>`:''}</div>`).join('');
 
   const rows = book.rows.slice().reverse();   // 新的在上面
   const shown = pbShowAll ? rows : rows.slice(0, 6);
@@ -844,7 +840,7 @@ async function saveHireDate() {
     } else if(isPartTime) {
       const manualDays = parseInt(document.getElementById('manualAnnualDays').value)||0;
       if(manualDays>0) {
-        wb.set(batchRef.doc(), { grantDate:hireDate, expireDate:dateAddExpire(hireDate,12), days:manualDays, used:0, label:'手動建檔（工讀生）', carried:false, settled:false, createdAt:today() });
+        wb.set(batchRef.doc(), { grantDate:hireDate, expireDate:dateAddExpire(hireDate,12), days:manualDays, used:0, label:'手動建檔（工讀生）', carried:false, settled:false, createdAt:today(), createdBy:currentUser.displayName||currentUser.empName||'' });
       }
     } else {
       const skipExpired = document.getElementById('skipExpiredCheck')?.checked || false;
@@ -854,7 +850,7 @@ async function saveHireDate() {
         schedule = schedule.filter(b => b.expireDate > todayStr);
       }
       for(const b of schedule) {
-        wb.set(batchRef.doc(), { ...b, used:0, carried:false, settled:false, createdAt:today(), historicalSetup: skipExpired||false });
+        wb.set(batchRef.doc(), { ...b, used:0, carried:false, settled:false, createdAt:today(), createdBy:currentUser.displayName||currentUser.empName||'', historicalSetup: skipExpired||false });
       }
     }
 
@@ -940,12 +936,31 @@ async function doCarry() {
   showLoading('遞延中...');
   try{
     await window.db.collection('employees').doc(empName).collection('leaveBatches').doc(batchId).update({
-      carried:true, carriedAt:today(), carriedNote:'月底遞延'
+      carried:true, carriedAt:today(), carriedBy:currentUser.displayName||currentUser.empName||'', carriedNote:'月底遞延'
     });
     showToast('✅ 已標記遞延');
     closeModal('settleCarryModal');
     await loadEmpBatches(empName);
     renderEmpDetail(empName, true);
+  }catch(e){ showToast('❌ 失敗：'+e.message); }
+  hideLoading();
+}
+
+// 特休取消遞延：原到期日之前（或補辦的當天）按錯可以改；過了就要照遞延走
+function canUndoCarry(b) { return !b._legacy && !!b.carried && !b.settled && (today()<=String(b.expireDate||'') || b.carriedAt===today()); }
+async function undoCarry(empName, batchId) {
+  if(!isManager()) return;
+  const b = (batchesAll[empName]||[]).find(x=>x.id===batchId);
+  if(!b || !canUndoCarry(b)) { showToast('⚠️ 原到期日已過，不能取消遞延'); return; }
+  if(!confirm(`取消 ${getDN(empName)}「${b.label||b.note||'特休'}」的遞延？\n\n取消後到期日回到 ${fmtDate(b.expireDate)}，要在那之前休完、折發工資，或重新遞延。`)) return;
+  showLoading('取消中...');
+  try{
+    await window.db.collection('employees').doc(empName).collection('leaveBatches').doc(batchId).update({
+      carried:false, carryCancelledAt:today(), carryCancelledBy:currentUser.displayName||currentUser.empName||''
+    });
+    await loadEmpBatches(empName);
+    renderEmpDetail(empName, currentTab==='detail');
+    showToast('✅ 已取消遞延');
   }catch(e){ showToast('❌ 失敗：'+e.message); }
   hideLoading();
 }
@@ -1009,7 +1024,7 @@ async function doCompCarry() {
   try{
     const compRef = window.db.collection('employees').doc(empName).collection('comp').doc(String(compYear));
     // 只寫標記：取得／使用由帳本重算，不拿畫面上的數字蓋回去
-    await compRef.set({ carried:true, carriedAt:today() },{ merge:true });
+    await compRef.set({ carried:true, carriedAt:today(), carriedBy:currentUser.displayName||currentUser.empName||'' },{ merge:true });
     // 補辦去年的遞延：今年已休的要改成先扣遞延的
     if(String(compYear) < today().slice(0,4)) await recalcCompCarriedFirst(empName, today().slice(0,4));
     showToast(`✅ 補休已遞延至 ${+compYear+1}/12/31`);
@@ -1037,10 +1052,19 @@ async function undoCompCarry(empName, compYear) {
 
 // ===== 批次操作 =====
 async function deleteBatch(empName, batchId) {
-  if(!confirm('確定刪除此批次？')) return;
+  if(!isManager()) return;
+  const b = (batchesAll[empName]||[]).find(x=>x.id===batchId);
+  if(!b) return;
+  if(!confirm(`確定刪除「${b.label||b.note||'特休'}」${fmtDate(b.grantDate)} 取得的 ${b.days} 天？`)) return;
   showLoading('刪除中...');
   try{
-    await window.db.collection('employees').doc(empName).collection('leaveBatches').doc(batchId).delete();
+    // 刪除跟留紀錄一起寫入，不會只做一半
+    const empRef = window.db.collection('employees').doc(empName), wb = window.db.batch();
+    wb.delete(empRef.collection('leaveBatches').doc(batchId));
+    wb.set(empRef.collection('leaveLog').doc(today().slice(0,7)), { records: firebase.firestore.FieldValue.arrayUnion({
+      ts:Date.now(), date:today(), type:'batch_delete', source:'manual', days:parseFloat(b.days)||0,
+      note:`刪除特休批次「${b.label||b.note||''}」${b.grantDate} 取得 ${b.days} 天`, savedBy:currentUser.displayName||currentUser.empName||'' }) }, { merge:true });
+    await wb.commit();
     await loadEmpBatches(empName);
     renderEmpDetail(empName, true);
     showToast('✅ 已刪除');
@@ -1076,7 +1100,7 @@ async function saveAddBatch() {
   showLoading('新增中...');
   try{
     await window.db.collection('employees').doc(empName).collection('leaveBatches').add({
-      grantDate, expireDate, days, used:0, label:note||'手動新增', note, carried:false, settled:false, createdAt:today()
+      grantDate, expireDate, days, used:0, label:note||'手動新增', note, carried:false, settled:false, createdAt:today(), createdBy:currentUser.displayName||currentUser.empName||''
     });
     closeModal('addBatchModal');
     await loadEmpBatches(empName);

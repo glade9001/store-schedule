@@ -129,6 +129,26 @@ async function lvRecomputeLeaveCounters(empName, yearStr) {
   await Promise.all(writes);
 }
 
+/**
+ * 讀 leaves/{年}，到職日沒有就往前幾年找（最多 5 年）。回傳跟 Firestore snapshot 一樣用 .exists／.data()。
+ * ⚠️ 到職日存在「設定那一年」的文件，跨年後新年度文件沒有 → 直接讀當年度會變成沒到職日，
+ *    頁面改用批次倒推就會算錯週年、叫店長多建特休（2026-12-30：某正職因此多了 7 天）。要到職日一律用這支。
+ */
+async function lvLeavesSnap(empName, year) {
+  var ref = window.db.collection('employees').doc(empName).collection('leaves');
+  var y = parseInt(year), cur = await ref.doc(String(y)).get();
+  var d = cur.exists ? (cur.data() || {}) : {};
+  if (d.hireDate) return cur;
+  for (var i = 1; i <= 5; i++) {
+    var p = await ref.doc(String(y - i)).get();
+    if (p.exists && p.data().hireDate) {
+      var merged = Object.assign({}, d, { hireDate: p.data().hireDate });
+      return { exists: true, data: function () { return merged; } };
+    }
+  }
+  return cur;
+}
+
 // 首頁特補休提醒是每店每天算一次存在手機（home-pending.js hpLeaveCacheKey）。
 // 會改到特休批次、到職日、補休的頁面（特補休頁、薪資頁、員工資料、排班頁）一打開就清掉，回首頁時重算（2026-12-07）。
 function hpClearLeaveCache() {

@@ -1180,7 +1180,7 @@ let _pickPeople = [];
 async function hireDateOf(nick, startDate) {
   const yrs = [...new Set([(sheet.salaryMonth || lvLocalYmd()).slice(0, 4), lvLocalYmd().slice(0, 4)])];
   for (const y of yrs) {
-    try { const d = await window.db.collection('employees').doc(nick).collection('leaves').doc(y).get(); if (d.exists && d.data().hireDate) return d.data().hireDate; } catch (e) { }
+    try { const d = await lvLeavesSnap(nick, y); if (d.exists && d.data().hireDate) return d.data().hireDate; } catch (e) { }
   }
   return startDate || '';
 }

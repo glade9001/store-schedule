@@ -116,15 +116,16 @@ async function loadPendingItems() {
           const prevYear = thisYear - 1;
 
           // 日期工具（home 頁面 inline，避免相依外部函式）
+          const _dateAddDay = (s, n) => { const d=new Date(s); d.setDate(d.getDate()+n); return d.toISOString().split('T')[0]; };
           const _dateAdd = (s, months) => { const d=new Date(s); d.setMonth(d.getMonth()+months); return d.toISOString().split('T')[0]; };
-          const _isExpThisMonth = (ds) => { if(!ds) return false; const e=new Date(ds); return e.getFullYear()===now.getFullYear()&&e.getMonth()===now.getMonth(); };
+          const _soon = _dateAddDay(todayStr, 30);   // 30 天內到期就提醒（原本只看本月，1/1 到期的當天才跳）
 
           const leaveResults = await Promise.race([
             Promise.all(emps.map(async emp => {
               try {
                 const [batchSnap, leaveLegacySnap, compSnap, compPrevSnap] = await Promise.all([
                   window.db.collection('employees').doc(emp.id).collection('leaveBatches').get(),
-                  window.db.collection('employees').doc(emp.id).collection('leaves').doc(String(thisYear)).get(),
+                  lvLeavesSnap(emp.id, thisYear),
                   window.db.collection('employees').doc(emp.id).collection('comp').doc(String(thisYear)).get(),
                   window.db.collection('employees').doc(emp.id).collection('comp').doc(String(prevYear)).get()
                 ]);
@@ -183,17 +184,17 @@ async function loadPendingItems() {
               }
             }
 
-            // === 3. 特休批次本月到期提醒 ===
+            // === 3. 特休批次 30 天內到期／已過期沒處理 ===
             batches.forEach(b => {
               if(b.settled) return;
               const remaining = (b.days||0) - (b.used||0);
               if(remaining <= 0) return;
-              const expDate = b.carried ? _dateAdd(b.expireDate, 12) : b.expireDate;
-              if(_isExpThisMonth(expDate)) {
+              const expDate = b.carried ? _dateAddDay(_dateAdd(b.expireDate, 12), -1) : b.expireDate;
+              if(expDate && expDate <= _soon) {
                 const canCarry = !b.carried;
                 storePending.push({
                   type:'特休到期',
-                  desc:`${store}｜${empDisplayName} 的「${b.label||b.note}」剩 ${remaining} 天本月到期${canCarry?'，可結算或遞延':'，已無法遞延，請結算'}`,
+                  desc:`${store}｜${empDisplayName} 的「${b.label||b.note}」剩 ${remaining} 天${expDate < todayStr ? `，${expDate.replace(/-/g,'/')} 已到期還沒處理` : `，${+expDate.slice(5,7)}/${+expDate.slice(8,10)} 到期`}${canCarry?'，可結算或遞延':'，已無法遞延，請結算'}`,
                   link:'leave.html',
                   color:'var(--danger)'
                 });

@@ -213,7 +213,7 @@ async function startOnboardConfirm(){
     }
     if(!hire && emp){
       const cy = new Date().getFullYear().toString();
-      const lv = await window.db.collection('employees').doc(emp).collection('leaves').doc(cy).get().catch(()=>null);
+      const lv = await lvLeavesSnap(emp, cy).catch(()=>null);
       hire = (lv && lv.exists && lv.data().hireDate) ? lv.data().hireDate : '';
     }
     const row=(k,v)=>`<div style="display:flex; justify-content:space-between; gap:12px;"><span style="color:var(--text-muted);">${k}</span><b>${v||'—'}</b></div>`;

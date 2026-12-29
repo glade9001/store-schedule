@@ -213,8 +213,7 @@ async function loadEmpAdminList(store) {
     const hireDateMap = {};
     await Promise.all(active.map(async emp => {
       try {
-        const snap = await window.db.collection('employees').doc(emp.id)
-          .collection('leaves').doc(year).get();
+        const snap = await lvLeavesSnap(emp.id, year);
         if(snap.exists && snap.data().hireDate) {
           hireDateMap[emp.id] = snap.data().hireDate;
         }
@@ -315,7 +314,7 @@ async function openAccountModal(empName, store) {
       // 待調入員工：store 尚未切換，用 pendingStore 查
       window.db.collection('account').where('empName','==',empName).where('pendingStore','==',store).limit(1).get().catch(()=>null),
       // ✅ 到職日存在 employees/{empName}/leaves/{year}.hireDate
-      window.db.collection('employees').doc(empName).collection('leaves').doc(year).get().catch(()=>null),
+      lvLeavesSnap(empName, year).catch(()=>null),
       window.db.collection('stores').doc(store).collection('employees').get()
     ]);
 
@@ -996,7 +995,7 @@ async function handleRehire(accDoc, form) {
   try {
     const curYear = new Date().getFullYear().toString();
     // 1) 封存舊僱傭段（原到職日/離職日/門市），過往年資有紀錄可查
-    const oldL = await window.db.collection('employees').doc(existName).collection('leaves').doc(curYear).get().catch(()=>null);
+    const oldL = await lvLeavesSnap(existName, curYear).catch(()=>null);
     const oldHire = (oldL && oldL.exists) ? (oldL.data().hireDate || '') : '';
     await window.db.collection('employees').doc(existName).collection('employmentLog').add({
       store: existStore, hireDate: oldHire, retireDate: retireDate || '', role: acc.role || '',

@@ -112,6 +112,43 @@ const earn = (date, days) => merge(`${E}/leaveLog/${date.slice(0, 7)}`, { record
   eq('讀取失敗有標記', run(lv, `isLoadFail('甲')`), true);
   lv.db.collection = good; await load();
   eq('重試成功就清掉', run(lv, `isLoadFail('甲')`), false);
+  // ── 送出／發布前強制檢查 ──
+  Object.keys(store).forEach(k => delete store[k]);
+  store[`${E}/comp/2026`] = { earned: 0, used: 0 };
+  const B = `${E}/leaveBatches/x`, bat = (exp, o) => { store[B] = { label: '滿1年', grantDate: '2026-01-01', expireDate: exp, days: 3, used: 0, settled: false, carried: false, ...o }; };
+  const gate = async (role) => { const x = await openSalary(); if (role) run(x, `empList[0].role='${role}'`); alerts.length = 0; const r = await run(x, `expiryAllHandled('送出')`); return [r, alerts.length]; };
+  bat('2026-12-31'); eq('12/31 到期沒處理：12 月擋下', await gate(), [false, 1]);
+  eq('加盟主本人不擋', await gate('加盟主'), [true, 0]);
+  bat('2026-12-31', { carried: true }); eq('已遞延：不擋', await gate(), [true, 0]);
+  bat('2027-01-01'); eq('1/1 到期：12 月薪資不擋', await gate(), [true, 0]);
+  { const x = await openSalary(); run(x, `currentMonth='2027-01'`); alerts.length = 0; eq('1/1 到期：1 月薪資擋下', [await run(x, `expiryAllHandled('送出')`), alerts.length], [false, 1]); }
+  { // 真的走送出、發布：被擋就不能寫入
+    bat('2026-12-31'); const x = await openSalary(); run(x, `holidayDoubleList=async()=>[];insTableReady=()=>true;confirmWageLow=()=>true;collectRecords=()=>{};stampPayHashes=()=>{}`);
+    await run(x, 'submitSalary()'); await run(x, 'publishSalary()');
+    eq('送出、發布都沒寫入', store['stores/測/salary/2026-12'] === undefined, true);
+  }
+  // ── 跨年後到職日還讀得到 ──
+  store[`${E}/leaves/2026`] = { hireDate: '2025-01-01' }; store[`${E}/leaves/2027`] = { usedAnnual: 0 };
+  at(lv, '2027-01-01T10:00:00+08:00'); run(lv, `today=()=>'2027-01-01'`); store[B] = { label: '滿1年', grantDate: '2026-01-01', expireDate: '2027-01-01', days: 7, used: 0, settled: false, carried: false };
+  await load();
+  eq('1/1：到職日沿用、只叫建滿2年10天', [run(lv, `getHireDate('甲')`), JSON.parse(run(lv, `JSON.stringify(getBooks('甲').annual.rows.filter(r=>r.missing).map(r=>[r.missing.label,r.missing.grantDate,r.missing.expireDate,r.missing.days]))`))], ['2025-01-01', [['滿2年', '2027-01-01', '2027-12-31', 10]]]);
+  // ── 30 天提醒、特休取消遞延、操作人 ──
+  at(lv, '2026-12-30T10:00:00+08:00'); run(lv, `today=()=>'2026-12-30';pbTab='annual'`);
+  const near = () => run(lv, `getExpiringBatches('甲').length`);
+  bat('2027-01-01'); await load(); eq('1/1 到期 12 月就提醒', near(), 1);
+  bat('2027-02-15'); await load(); eq('超過 30 天不提醒', near(), 0);
+  bat('2027-01-01'); await load();
+  lv.document.getElementById('scEmpName').value = '甲'; lv.document.getElementById('scBatchId').value = 'x'; lv.document.getElementById('scCanCarry').value = '1';
+  const bdoc = lv.db.collection; await run(lv, 'doCarry()');
+  eq('特休遞延：提醒消失、記操作人', [near(), store[B].carried, store[B].carriedBy], [0, true, '店長']);
+  eq('存摺有取消遞延', /2027\/12\/31 前要休完.*取消遞延/.test(run(lv, `renderPassbook('甲',true)`)), true);
+  await run(lv, `undoCarry('甲','x')`); eq('取消後恢復提醒', [near(), store[B].carried, store[B].carryCancelledBy], [1, false, '店長']);
+  bat('2026-06-30', { carried: true, carriedAt: '2026-07-01' }); await load(); eq('原到期日已過不能取消', run(lv, `canUndoCarry(batchesAll['甲'][0])`), false);
+  await run(lv, `deleteBatch('甲','x')`);
+  const del = ((store[`${E}/leaveLog/2026-12`] || {}).records || []).filter(r => r.type === 'batch_delete');
+  eq('刪除批次有留紀錄', [store[B] === undefined, del.length, del[0] && del[0].savedBy], [true, 1, '店長']);
+  bat('2027-01-01');
+
   const f = await openSalary(); run(f, `leaveLoadFail.add('甲');alignBeforeSettle=async()=>true;loadLeaveData=async()=>{}`); alerts.length = 0;
   await run(f, `openExpirySettleModal('甲')`); eq('薪資頁沒讀齊不給結算', alerts.length, 1);
   done();
