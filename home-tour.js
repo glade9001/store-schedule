@@ -197,9 +197,9 @@ function maybeAutoStartHomeTour(attempt) {
   if (document.getElementById('htLayer')?.classList.contains('active')) return;
   var cur = (hnUserDoc && hnUserDoc.homeTour) || {};
   var skips = cur.v === HOME_TOUR_VERSION ? (cur.skips || 0) : 0;
-  // 這次不跳教學（看完了或已跳過 2 次）→ 改看要不要邀請開推播；同一次開頁不會兩個都跳
+  // 這次不跳教學（看完了或已跳過 2 次）→ 改看要不要跳「LINE 已停用」全版通知；同一次開頁不會兩個都跳
   if ((cur.v === HOME_TOUR_VERSION && cur.done) || skips >= HOME_TOUR_MAX_SKIPS) {
-    if (typeof maybeShowPushInvite === 'function') maybeShowPushInvite();
+    if (typeof maybeShowLineOff === 'function') maybeShowLineOff();
     return;
   }
   var busy = document.getElementById('sysNoticeOverlay') ||
@@ -209,7 +209,7 @@ function maybeAutoStartHomeTour(attempt) {
     return;
   }
   htIsNewbie().then(function (yes) {
-    if (!yes) { if (typeof maybeShowPushInvite === 'function') maybeShowPushInvite(); return; }
+    if (!yes) { if (typeof maybeShowLineOff === 'function') maybeShowLineOff(); return; }
     hnSaveUserField('homeTour', { v: HOME_TOUR_VERSION, done: false, skips: skips + 1, lastAt: new Date().toISOString() });
     startHomeTour(false);
   });

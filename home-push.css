@@ -17,3 +17,21 @@
 .hp-btn.ghost { background: #f1f5f9; color: #475569; }
 .hp-btn:disabled { opacity: 0.6; }
 .hp-close { display: block; width: 100%; margin-top: 4px; padding: 11px; border: none; border-radius: 12px; background: none; color: var(--text-muted); font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit; }
+
+/* 首頁固定提醒：還沒開通知 */
+.push-strip { display: flex; align-items: center; gap: 10px; background: #fff1e0; border: 1px solid #ffd3a3; border-radius: 14px; padding: 10px 10px 10px 14px; margin-bottom: 12px; color: #8a3f00; }
+.ps-ic { font-size: 20px; flex-shrink: 0; }
+.ps-t { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.45; }
+.ps-t b { display: block; font-size: 14.5px; font-weight: 900; }
+.ps-btn { flex-shrink: 0; min-height: 40px; padding: 0 18px; border: none; border-radius: 11px; background: #c2410c; color: #fff; font-size: 14.5px; font-weight: 800; font-family: inherit; cursor: pointer; }
+/* LINE 停用全版通知 */
+#lineOffScreen { display: none; position: fixed; inset: 0; z-index: 9740; background: #0e2140; color: #fff; overflow-y: auto; }
+#lineOffScreen.active { display: flex; }
+.lo-in { margin: auto; width: 100%; max-width: 400px; padding: calc(28px + env(safe-area-inset-top, 0px)) 24px calc(24px + env(safe-area-inset-bottom, 0px)); text-align: center; }
+.lo-ic { font-size: 56px; line-height: 1; margin-bottom: 16px; }
+.lo-in h2 { margin: 0 0 10px; font-size: 25px; font-weight: 900; }
+.lo-lead { margin: 0 0 16px; font-size: 16.5px; line-height: 1.7; color: #dce6f5; }
+.lo-warn { margin: 0 0 18px; padding: 11px 12px; border-radius: 12px; background: #4a2a12; color: #ffd3a3; font-size: 14.5px; font-weight: 800; }
+.lo-in ol { margin: 0 0 22px; padding: 14px 16px 14px 38px; border-radius: 14px; background: rgba(255,255,255,0.08); text-align: left; font-size: 15.5px; line-height: 2; }
+.lo-btn { display: block; width: 100%; padding: 16px; border: none; border-radius: 14px; background: #fff; color: #1a4fa3; font-size: 17px; font-weight: 900; font-family: inherit; cursor: pointer; }
+.lo-later { display: block; width: 100%; margin-top: 8px; padding: 13px; border: none; background: none; color: #a9bad3; font-size: 14.5px; font-weight: 700; font-family: inherit; cursor: pointer; }

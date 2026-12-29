@@ -207,6 +207,7 @@ async function loadEmpAdminList(store) {
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <span class="emp-name" style="font-size:15px;">${dName}</span>
             <span style="font-size:11px;background:#f1f3f4;padding:2px 7px;border-radius:20px;font-weight:700;color:#555;">${emp.role||''}</span>
+            <span data-push-off="${emp.id}" hidden style="font-size:11px;background:#fff1e0;padding:2px 7px;border-radius:20px;font-weight:700;color:#a14a00;">🔕 未開通知</span>
           </div>
           <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">
             📅 ${hireDateMap[emp.id] ? hireDateMap[emp.id] : '未設到職日'}
@@ -228,10 +229,22 @@ async function loadEmpAdminList(store) {
         </div>`;
       listEl.appendChild(row);
     });
+    markPushOff(store, accounts); // 背景讀，不擋清單
   } catch(e) {
     showToast('❌ 載入失敗：' + e.message);
   }
   hideLoading();
+}
+
+// 還沒開推播的人標「🔕 未開通知」，店長看了直接請本人開；沒有帳號的不標；查不到就不標，不影響清單
+async function markPushOff(store, accounts) {
+  try {
+    const r = await firebase.app().functions('asia-east1').httpsCallable('pushStatus')({ store });
+    const off = new Set((r.data && r.data.off) || []);
+    document.querySelectorAll('#empAdminList [data-push-off]').forEach(el => {
+      const n = el.dataset.pushOff; el.hidden = !(off.has(n) && accounts[n]);
+    });
+  } catch(e) { console.warn('推播狀態讀取失敗', e); }
 }
 
 // ===== 員工排序（▲▼）=====

@@ -84,7 +84,7 @@ function hpUpdateA2hsPill() {
   var pill = document.getElementById('a2hsPill');
   if (!pill) return;
   var p = hpPlatform();
-  var show = !hpStandalone() && (p === 'ios' || p === 'android') && !hpHidden('a2hsHideUntil');
+  var show = !hpStandalone() && (p === 'ios' || p === 'android') && !hpHidden('a2hsHideUntil') && !hpNeedPush;
   pill.style.display = show ? 'flex' : 'none';
 }
 function hideA2hsPill() {
@@ -155,7 +155,7 @@ function hpSubPayload(sub) {
 // 首頁載入：已訂閱的裝置每 3 天回報一次（更新 lastSeenAt；伺服器端被清掉時也會補回）
 async function hpRefreshSubscription() {
   var sub = await hpGetSubscription();
-  hpUpdatePushPill(sub);
+  await hpUpdatePushStrip(sub);
   if (!sub || !currentUser?.uid) return;
   var key = 'pushSubSynced:' + currentUser.uid;
   try { if (Date.now() - Number(localStorage.getItem(key) || 0) < 3 * 86400000) return; } catch (e) {}
@@ -165,18 +165,27 @@ async function hpRefreshSubscription() {
   } catch (e) { console.warn('推播訂閱同步失敗:', e); }
 }
 
-// 白底膠囊「開啟推播通知」：能收推播（iPhone 要從主畫面開）、還沒訂閱、沒被封鎖、沒按 × 才顯示
-function hpUpdatePushPill(sub) {
-  var pill = document.getElementById('pushPill');
-  if (!pill) return;
-  var can = hpPushSupported() && (hpPlatform() !== 'ios' || hpStandalone());
-  var show = can && !sub && Notification.permission !== 'denied' && !hpHidden('pushPillHideUntil');
-  pill.style.display = show ? 'flex' : 'none';
+// 首頁固定提醒「還沒開通知」：開了才消失。電腦不顯示；手機太舊收不了推播的也不顯示（顯示了也開不成，由店長在員工資料看標示）
+var hpNeedPush = false;
+async function hpUpdatePushStrip(sub) {
+  var strip = document.getElementById('pushStrip');
+  if (!strip || !currentUser?.uid) return;
+  hpNeedPush = !sub && await hpShouldAsk();
+  strip.style.display = hpNeedPush ? 'flex' : 'none';
+  hpUpdateA2hsPill();
 }
-function hidePushPill() {
-  hpHide('pushPillHideUntil');
-  var pill = document.getElementById('pushPill'); if (pill) pill.style.display = 'none';
-  showToast('之後想開，可以從左上角 ☰ →「設定」→「通知設定」');
+async function hpShouldAsk() {
+  try { if (sessionStorage.getItem('isPreviewMode') === '1') return false; } catch (e) {}
+  if (hpPlatform() === 'desktop') return false;
+  if (hpStandalone()) return hpPushSupported();
+  // 用瀏覽器開：可能早就在桌面圖示那邊開好了，問一下伺服器；問不到就當還沒開
+  try { var r = await hpCallable('pushStatus')({}); return !(r.data && r.data.mine); } catch (e) { return true; }
+}
+// 「開啟」：能直接開的馬上跳手機的允許視窗；要先加入主畫面、或曾按「不允許」的，改顯示做法
+function hpTurnOn() {
+  if (!hpPushSupported() || (hpPlatform() === 'ios' && !hpStandalone())) { openA2hsGuide(); return; }
+  if (Notification.permission === 'denied') { openPushSettings(); return; }
+  hpEnablePush();   // ⚠️ 前面不可有 await：iPhone 規定要在點擊當下呼叫
 }
 
 async function openPushSettings() {
@@ -217,6 +226,7 @@ async function hpEnablePush() {
   try {
     var perm = await Notification.requestPermission();   // ⚠️ 必須在使用者點擊當下呼叫（iOS 規定）
     if (perm !== 'granted') {
+      if (perm === 'denied' && window.hnUserDoc?.pushInvite?.lineOff) hpLineOffLog('denied');
       showToast(perm === 'denied' ? '已封鎖通知，要到手機設定裡打開' : '沒有允許通知，推播沒有開啟');
       openPushSettings();
       return;
@@ -227,7 +237,7 @@ async function hpEnablePush() {
     await hpCallable('pushSubscribe')(hpSubPayload(sub));
     try { localStorage.setItem('pushSubSynced:' + currentUser.uid, String(Date.now())); } catch (e) {}
     showToast('✅ 已開啟推播');
-    hpUpdatePushPill(sub);
+    hpUpdatePushStrip(sub); hpCloseLineOff();
     hpSetBadge(Number(document.getElementById('pendingBadgeCount')?.textContent || 0));
     openPushSettings();
   } catch (e) {
@@ -259,7 +269,7 @@ async function hpDisablePush() {
     }
     try { localStorage.removeItem('pushSubSynced:' + currentUser.uid); } catch (e) {}
     showToast('已關閉這台手機的推播');
-    hpUpdatePushPill(null);
+    hpUpdatePushStrip(null);
     openPushSettings();
   } catch (e) { showToast('❌ 關閉失敗：' + (e.message || e)); }
 }
@@ -297,65 +307,63 @@ function hpCloseModal() {
   var el = document.getElementById('hpModal'); if (el) el.classList.remove('active');
 }
 
-// ===== 推播邀請（每 3 天彈一次卡片，直到開啟為止，使用者 2026-11-01）=====
-// 對象：能收推播（Android／從主畫面開的 iPhone）、還沒訂閱、沒封鎖通知的人。
-// 時機：新版教學看完或不再自動跳之後（由 home-tour.js 呼叫），同一次開頁不會跟教學一起出現。
-// 頻率：users/{uid}.pushInvite.lastAt 距今滿 3 天才再彈（彈出當下就記，直接關 App 也算提醒過）；
-//       沒有次數上限，開了推播就不再出現。skips 只做統計用。
-var HP_INVITE_EVERY_DAYS = 3;
-async function maybeShowPushInvite(attempt) {
+// ===== LINE 停用全版通知（2026-12-30 使用者）=====
+// 對象：綁過 LINE、還沒開通知的人。LINE 已停發，沒開通知就什麼都收不到。
+// 每天第一次進首頁跳一次，開了通知就不再出現；一般「還沒開通知」只靠首頁固定那條，不再彈視窗。
+// 點擊紀錄（使用者要求）：users/{uid}.pushInvite.lineOff＝{ day, shown, go, later, denied, firstAt, lastAt, lastAct }，
+// 設定頁「主畫面與推播」看得到。放在 pushInvite 底下是因為本人可寫的欄位有白名單（firestore.rules selfEditableKeys）。
+function hpLineOffLog(act) {
+  if (!window.hnSaveUserField) return;
+  var inv = (window.hnUserDoc && window.hnUserDoc.pushInvite) || {}, now = new Date().toISOString();
+  var o = Object.assign({ shown: 0, go: 0, later: 0, firstAt: now }, inv.lineOff || {});
+  o[act] = (o[act] || 0) + 1; o.lastAct = act; o.lastAt = now;
+  if (act === 'shown') o.day = hpTpDay();
+  window.hnSaveUserField('pushInvite', Object.assign({}, inv, { lineOff: o }));
+}
+function hpTpDay() { return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10); }
+async function maybeShowLineOff(attempt) {
   attempt = attempt || 0;
-  try { if (sessionStorage.getItem('isPreviewMode') === '1') return; } catch (e) {}
-  // iPhone 用瀏覽器開：還不能開推播 → 改邀請先加入主畫面（同樣每 3 天一次）
-  if (hpPlatform() === 'ios' && !hpStandalone()) { maybeShowA2hsInvite(attempt); return; }
-  if (!hpPushSupported()) return;
-  if (Notification.permission === 'denied') return;
+  if (!currentUser?.empName || !document.getElementById('pushStrip')) return;
   var inv = (window.hnUserDoc && window.hnUserDoc.pushInvite) || {};
-  var last = Date.parse(inv.lastAt || '') || 0;
-  if (Date.now() - last < HP_INVITE_EVERY_DAYS * 86400000) return;
-  if (await hpGetSubscription()) return;
+  if (inv.lineOff && inv.lineOff.day === hpTpDay()) return;
+  if (await hpGetSubscription() || !(await hpShouldAsk())) return;
   if (hpBusy()) {
-    if (attempt < 10) setTimeout(function () { maybeShowPushInvite(attempt + 1); }, 2000);
+    if (attempt < 10) setTimeout(function () { maybeShowLineOff(attempt + 1); }, 2000);
     return;
   }
-  if (window.hnSaveUserField) window.hnSaveUserField('pushInvite', { skips: (inv.skips || 0) + 1, lastAt: new Date().toISOString() });
-  hpOpenModal('🔔 開啟推播通知',
-    '開啟後，系統通知會直接跳在這台手機上。',
-    '<ul class="hp-steps" style="list-style:none;padding-left:0;">' +
-      '<li>📅 班表、薪資、待處理等通知都會用推播發送</li>' +
-      '<li>🔴 App 圖示會顯示待處理件數，一眼就知道有沒有事</li>' +
-      '<li>🔕 隨時可以從左上角 ☰ →「設定」→「通知設定」關閉</li></ul>' +
-    '<button class="hp-btn" id="hpEnableBtn" onclick="hpEnablePush()">開啟推播通知</button>' +
-    '<p class="hp-note">按下後手機會詢問是否允許通知，請選「<b>允許</b>」。沒開的話，3 天後會再提醒一次。</p>');
-  var close = document.querySelector('#hpModal .hp-close');
-  if (close) close.textContent = '以後再說';
+  try {
+    var b = await window.db.collection('lineBindings').where('empName', '==', currentUser.empName).get();
+    if (b.empty) return;
+  } catch (e) { return; }
+  hpLineOffLog('shown');
+  hpOpenLineOff();
 }
+function hpOpenLineOff() {
+  var el = document.getElementById('lineOffScreen');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'lineOffScreen';
+    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'lineOffTitle');
+    document.body.appendChild(el);
+  }
+  var needHome = !hpPushSupported() || (hpPlatform() === 'ios' && !hpStandalone());
+  el.innerHTML = '<div class="lo-in"><div class="lo-ic">🔔</div>' +
+    '<h2 id="lineOffTitle">LINE 通知已經停止</h2>' +
+    '<p class="lo-lead">薪資、班表、缺卡提醒<br>改由 App 直接通知你</p>' +
+    '<p class="lo-warn">你還沒開啟，現在收不到任何通知</p>' +
+    '<ol>' + (needHome ? '<li>把莉學加到手機桌面</li><li>從桌面圖示打開</li><li>按「開啟」，再選「<b>允許</b>」</li>'
+      : '<li>按下面的「開啟通知」</li><li>手機詢問時選「<b>允許</b>」</li>') + '</ol>' +
+    '<button class="lo-btn" onclick="hpLineOffGo()">' + (needHome ? '教我加到手機桌面' : '開啟通知') + '</button>' +
+    '<button class="lo-later" onclick="hpLineOffLater()">稍後再說</button></div>';
+  el.classList.add('active');
+}
+function hpLineOffGo() { hpTurnOn(); hpLineOffLog('go'); hpCloseLineOff(); }   // ⚠️ hpTurnOn 要排第一（iPhone 規定在點擊當下詢問）
+function hpLineOffLater() { hpLineOffLog('later'); hpCloseLineOff(); }
+function hpCloseLineOff() { var el = document.getElementById('lineOffScreen'); if (el) el.classList.remove('active'); }
 
 function hpBusy() {
   return !!(document.getElementById('sysNoticeOverlay') ||
-    document.querySelector('.modal-overlay.active, .bottom-sheet.active, #resignedScreen, #htLayer.active, #hpModal.active'));
-}
-
-// ===== 加入主畫面邀請（iPhone 用瀏覽器開的人，每 3 天彈一次）=====
-// iPhone 要從主畫面打開才能收推播，所以這群人的「推播邀請」其實是先邀請加入主畫面。
-// 紀錄：users/{uid}.a2hsInvite.lastAt，滿 3 天才再彈；從主畫面打開後就改走推播邀請，不會再看到這張。
-async function maybeShowA2hsInvite(attempt) {
-  attempt = attempt || 0;
-  var inv = (window.hnUserDoc && window.hnUserDoc.a2hsInvite) || {};
-  var last = Date.parse(inv.lastAt || '') || 0;
-  if (Date.now() - last < HP_INVITE_EVERY_DAYS * 86400000) return;
-  if (hpBusy()) {
-    if (attempt < 10) setTimeout(function () { maybeShowA2hsInvite(attempt + 1); }, 2000);
-    return;
-  }
-  if (window.hnSaveUserField) window.hnSaveUserField('a2hsInvite', { skips: (inv.skips || 0) + 1, lastAt: new Date().toISOString() });
-  openA2hsGuide();
-  document.getElementById('hpModalTitle').textContent = '📲 把莉學加到手機桌面';
-  document.getElementById('hpModalLead').textContent = '加入後像 App 一樣從桌面打開，還能開啟推播通知、在圖示上看到待處理件數。已經加過的話，之後請改從桌面的圖示打開。';
-  var body = document.getElementById('hpModalBody');
-  if (body) body.insertAdjacentHTML('beforeend', '<p class="hp-note">還沒加的話，3 天後會再提醒一次。</p>');
-  var close = document.querySelector('#hpModal .hp-close');
-  if (close) close.textContent = '以後再說';
+    document.querySelector('.modal-overlay.active, .bottom-sheet.active, #resignedScreen, #htLayer.active, #hpModal.active, #navDrawer.active'));
 }
 
 // 首頁 initApp 呼叫

@@ -19,7 +19,7 @@
 <script src="auth.js"></script>
 <script src="shift-utils.js"></script>
 <link rel="stylesheet" href="home-page.css?v=20261230a">
-<link rel="stylesheet" href="home-push.css">
+<link rel="stylesheet" href="home-push.css?v=20261230a">
 </head>
 <body>
 
@@ -207,6 +207,13 @@
       <!-- 員工本人缺卡未補登：近 7 天，由 updateHomeAttnAlert() 填入（沒事就整塊隱藏）；店長的門市缺卡／遲到早退在下方膠囊 -->
       <div id="homeAttnAlert" style="display:none; margin-bottom:12px;"></div>
 
+      <!-- 還沒開通知（home-push.js hpUpdatePushStrip）：開了才消失，沒有 ×（2026-12-30 使用者；原本每 3 天彈一次視窗，有人被提醒 24 次仍沒開） -->
+      <div id="pushStrip" class="push-strip" style="display:none;">
+        <span class="ps-ic">🔕</span>
+        <span class="ps-t"><b>還沒開通知</b>薪資、班表不會通知你</span>
+        <button class="ps-btn" onclick="hpTurnOn()">開啟</button>
+      </div>
+
       <!-- 提醒膠囊：原本 6 條橫幅合成一排，依嚴重度排序＋底色（紅＝影響薪資／要處理、橘＝待你完成、黃＝期限提醒、藍＝通知、灰＝知悉、白＝邀請）。
            各自的顯示邏輯不變（JS 仍以 style.display='flex' 開關同一批 id）。店長的門市缺卡／遲到早退由 updateHomeAttnAlert() 開關；
            下週班表已發布取代 2026-09-02 砍掉的 LINE 推播，由 subscribeNextWeekPublish() 即時開關，關掉後記在 localStorage。 -->
@@ -239,14 +246,10 @@
           <span class="dot d-gray"></span><span class="hpill-t" id="attnAnomText"></span><span class="hpill-n" id="attnAnomUnread"></span>
           <button class="hpill-x" id="attnAnomX" aria-label="標為已讀">×</button>
         </div>
-        <!-- 手機＋從瀏覽器開才顯示（home-push.js）；推播膠囊只在這台裝置能收、還沒開啟時顯示 -->
+        <!-- 手機＋從瀏覽器開才顯示（home-push.js）；有「還沒開通知」那條時先不顯示 -->
         <div id="a2hsPill" class="hpill" style="display:none;" onclick="openA2hsGuide()">
           <span class="hpill-ic">📲</span><span class="hpill-t">加入主畫面</span>
           <button class="hpill-x" onclick="event.stopPropagation(); hideA2hsPill();" aria-label="隱藏 7 天">×</button>
-        </div>
-        <div id="pushPill" class="hpill" style="display:none;" onclick="openPushSettings()">
-          <span class="hpill-ic">🔔</span><span class="hpill-t">開啟推播通知</span>
-          <button class="hpill-x" onclick="event.stopPropagation(); hidePushPill();" aria-label="隱藏 7 天">×</button>
         </div>
       </div>
 
@@ -508,7 +511,7 @@
 <!-- ⚠️ home-nav.js 與 home-page.css 版本號要一起改：GitHub Pages 每個檔各自快取 10 分鐘，「新程式＋舊樣式」選單會變一欄（2026-12-30） -->
 <script src="home-nav.js?v=20261230a"></script>
 <script src="home-tour.js"></script>
-<script src="home-push.js"></script>
+<script src="home-push.js?v=20261230a"></script>
 <script src="birthday.js?v=20261228e"></script>
 </body>
 </html>

@@ -162,11 +162,12 @@ async function loadAppUsageStats() {
     const [us, ps, sd] = await Promise.all([window.db.collection('users').get(), window.db.collection('pushSubs').get(), window.db.collection('settings').doc('usageStats').get().catch(() => null)]);
     // 重新統計（2026-11-08 使用者）：按下後只算 since 之後有開過 App／推播裝置還在用的（舊紀錄不刪）
     const since = sd && sd.exists && sd.data().since && sd.data().since.toMillis ? sd.data().since.toMillis() : 0;
-    const usageBy = new Map(); const uidBy = new Map();
-    us.forEach(d => { const u = d.data() || {}; if(u.empName) { usageBy.set(u.empName, u.appUsage || null); uidBy.set(u.empName, d.id); } });
+    const usageBy = new Map(); const uidBy = new Map(); const lineOff = [];
+    us.forEach(d => { const u = d.data() || {}; if(u.empName) { usageBy.set(u.empName, u.appUsage || null); uidBy.set(u.empName, d.id); if(u.pushInvite && u.pushInvite.lineOff) lineOff.push({ uid: d.id, disp: u.displayName || u.empName, store: u.store || '', ...u.pushInvite.lineOff }); } });
     const pushCount = {}; const origins = {};
     let devN = 0;
-    ps.forEach(d => { const p = d.data() || {};
+    const everOn = new Set();   // 全版通知的結果看「現在有沒有開」，不受重新統計影響
+    ps.forEach(d => { const p = d.data() || {}; everOn.add(p.uid);
       const seen = Math.max(p.lastSeenAt && p.lastSeenAt.toMillis ? p.lastSeenAt.toMillis() : 0, p.createdAt && p.createdAt.toMillis ? p.createdAt.toMillis() : 0);
       if(since && seen < since) return;   // 重新統計後沒再開過的裝置不算
       devN++; pushCount[p.uid] = (pushCount[p.uid] || 0) + 1; origins[p.origin || '?'] = (origins[p.origin || '?'] || 0) + 1; });
@@ -194,10 +195,22 @@ async function loadAppUsageStats() {
       ${g.browser.length ? `<div style="font-size:12px;color:var(--text-muted);margin-top:4px;">只用瀏覽器：${byStore(g.browser)}</div>` : ''}
       ${g.none.length ? `<div style="font-size:12px;color:var(--text-muted);margin-top:4px;">還沒有紀錄：${byStore(g.none)}</div>` : ''}
       <div style="font-size:11.5px;color:var(--text-muted);margin-top:4px;">🔔＝已開推播。${since ? `從 ${new Date(since).getMonth()+1}/${new Date(since).getDate()} 重新統計：之後有打開 App 的人才會算進來（推播也是）。` : '紀錄從 2026-09-15 起，員工打開新版首頁後才會出現。'}</div>
-    </div>`;
+    </div>${lineOffStatsHtml(lineOff, everOn)}`;
   } catch(e) {
     box.textContent = '讀取失敗：' + e.message;
   }
+}
+
+// 「LINE 通知已經停止」全版通知的點擊紀錄（home-push.js hpLineOffLog 寫入）
+function lineOffStatsHtml(list, onUids) {
+  if(!list.length) return '';
+  const t = iso => { const d = new Date(iso || 0); return isNaN(d) || !iso ? '--' : `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; };
+  const on = list.filter(x => onUids.has(x.uid)).length;
+  const rows = list.slice().sort((a, b) => onUids.has(a.uid) - onUids.has(b.uid) || a.store.localeCompare(b.store, 'zh-Hant')).map(x =>
+    `<div style="padding:7px 0;border-top:1px solid var(--border);"><b>${_esc(x.disp)}</b>・${_esc(x.store)}　${onUids.has(x.uid) ? '<span style="color:#137333;font-weight:800;">✅ 已開通知</span>' : x.denied ? '<span style="color:#b3261e;font-weight:800;">⛔ 按了不允許</span>' : '<span style="color:#a14a00;font-weight:800;">🔕 還沒開</span>'}
+      <div style="font-size:12px;color:var(--text-muted);">看過 ${+x.shown || 0} 次・按開啟 ${+x.go || 0} 次・按稍後 ${+x.later || 0} 次・最後 ${t(x.lastAt)}</div></div>`).join('');
+  return `<div style="border:1.5px solid var(--border);border-radius:12px;padding:10px 12px;margin-top:10px;line-height:1.7;">
+    <div><b>LINE 停用全版通知</b>　看過 <b>${list.length}</b> 人，已開通知 <b>${on}</b> 人</div>${rows}</div>`;
 }
 
 // 重新統計（2026-11-08 使用者）：只記一個起算時間，不刪任何人的紀錄
