@@ -17,7 +17,7 @@ var htAutoTried = false;   // 一次開頁只自動跳一次（角色預覽／�
 function htPoint(id) {
   var fav = function () { return document.querySelector('.fav-btn[data-fid="' + id + '"]'); };
   return {
-    before: function () { if (fav()) closeNavDrawer(); else openNavDrawer(); },
+    before: function () { if (fav()) closeNavDrawer(); else { hnForceOpen = (hnFeature(id) || {}).group || ''; openNavDrawer(); } },
     target: function () { return fav() || document.querySelector('#ndBody .nd-item[data-fid="' + id + '"]'); },
   };
 }

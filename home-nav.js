@@ -24,6 +24,16 @@ var HN_GROUPS = [
   { key: 'sys',    title: '系統',       fav: '', fold: true, hint: '設定、教學、登出' },
 ];
 
+// 店長以上的選單排法（2026-12-30）：管理功能攤平成兩欄放最上面，其餘各收成一行。
+// 原本「我的」7 列排最前、管理功能藏在 3 個收合組後面，光收合就有 13 列。一般員工照 HN_GROUPS。
+var HN_LEAD_GRID = ['sched', 'people', 'ops'];
+var HN_LEAD_FOLDS = [
+  { key: 'me',    title: '我的',       from: ['me'], fold: true },
+  { key: 'store', title: '門市工具',   from: ['store', 'goods'], fold: true },
+  { key: 'tools', title: '管理者工具', from: ['tools'], fold: true },
+  { key: 'sys',   title: '系統',       from: ['sys'], fold: true, hint: '設定、教學、登出' },
+];
+
 function hnIsLead() { return ['manager', 'owner', 'admin'].includes(currentUser?.permission); }
 function hnIsOwner() { return ['owner', 'admin'].includes(currentUser?.permission); }
 function hnIsAdmin() { return currentUser?.permission === 'admin'; }
@@ -75,9 +85,12 @@ var HOME_FEATURES = [
 
 // ===== 可折疊群組（目前只有門市工具）=====
 // 首頁已固定顯示的功能在抽屜裡是重複資訊，預設收起來；展開與否記在 localStorage，換人登入不影響。
+var hnForceOpen = '';   // 教學要指收合組裡的某一列時暫時展開（home-tour.js htPoint），關抽屜就還原
 function hnFoldKey(key) { return 'navFold_' + key; }
-function hnFoldOpen(key) { try { return localStorage.getItem(hnFoldKey(key)) === '1'; } catch (e) { return false; } }
+var hnLeadOpen = {};   // 店長以上：展開狀態只留在這次打開，關掉再開一律收合（2026-12-30 使用者）
+function hnFoldOpen(key) { if (hnIsLead()) return !!hnLeadOpen[key]; try { return localStorage.getItem(hnFoldKey(key)) === '1'; } catch (e) { return false; } }
 function hnToggleGroup(key) {
+  if (hnIsLead()) { hnLeadOpen[key] = !(hnLeadOpen[key] || hnForceOpen === key); hnForceOpen = ''; renderNavDrawer(); return; }
   try { localStorage.setItem(hnFoldKey(key), hnFoldOpen(key) ? '0' : '1'); } catch (e) { /* 無痕模式：這次展開，下次回到預設 */ }
   renderNavDrawer();
 }
@@ -360,6 +373,7 @@ function openNavDrawer() {
   document.getElementById('ndBody').scrollTop = 0;
 }
 function closeNavDrawer() {
+  hnForceOpen = ''; hnLeadOpen = {};
   var o = document.getElementById('navDrawerOverlay');
   var d = document.getElementById('navDrawer');
   if (o) o.classList.remove('active');
@@ -380,6 +394,15 @@ function hnItemHtml(f, favs, showGroup) {
     '<span class="nd-ic">' + f.icon + '</span>' +
     '<span class="nd-text"><span class="nd-label">' + f.label + tierTag + '</span><span class="nd-sub">' + (g ? g.title + '・' : '') + f.sub + '</span></span>' +
     (f.href ? '<span class="nd-ext" aria-hidden="true">↗</span>' : '') + star + '</div>';
+}
+
+// 管理功能方格（店長以上）：只放圖示、名稱、☆；加盟主專用的沿用底色區分
+function hnTileHtml(f, favs) {
+  var on = favs.mgmt.indexOf(f.id) >= 0;
+  return '<div class="nd-item nd-tile' + (f.tier ? ' tier-' + f.tier : '') + '" role="button" tabindex="0" data-fid="' + f.id + '" title="' + f.sub + '" onclick="hnGo(\'' + f.id + '\')" onkeydown="if(event.key===\'Enter\')hnGo(\'' + f.id + '\')">' +
+    '<span class="nd-ic">' + f.icon + (hnGroupHasPending([f]) ? '<i class="nd-pdot" aria-label="有待處理"></i>' : '') + '</span>' +
+    '<span class="nd-label">' + f.label + '</span>' +
+    '<button class="nd-star' + (on ? ' on' : '') + '" onclick="event.stopPropagation();hnToggleFav(\'' + f.id + '\')" aria-label="' + (on ? '從首頁移除' : '加到首頁') + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + (on ? '★' : '☆') + '</button></div>';
 }
 
 function renderNavDrawer() {
@@ -406,8 +429,13 @@ function renderNavDrawer() {
     ? '<div class="nd-pending" role="button" tabindex="0" onclick="closeNavDrawer();document.getElementById(\'pendingCard\').scrollIntoView({behavior:\'smooth\'})"><span class="dot d-red"></span>待處理事項 ' + pendN + ' 件<span class="nd-go">›</span></div>'
     : '';
   var mgmtHeaderDone = false, mgmtEnded = false;
-  HN_GROUPS.forEach(function (g) {
-    var items = visible.filter(function (f) { return f.group === g.key; });
+  var lead = hnIsLead();
+  if (lead) {
+    html += '<div class="nd-group nd-gridhead">管理功能' + countTag('mgmt') + '</div><div class="nd-grid">' +
+      visible.filter(function (f) { return HN_LEAD_GRID.indexOf(f.group) >= 0; }).map(function (f) { return hnTileHtml(f, favs); }).join('') + '</div>';
+  }
+  (lead ? HN_LEAD_FOLDS : HN_GROUPS).forEach(function (g) {
+    var items = visible.filter(function (f) { return g.from ? g.from.indexOf(f.group) >= 0 : f.group === g.key; });
     if (!items.length) return;
     if (g.fav === 'mgmt' && !mgmtHeaderDone) {
       html += '<div class="nd-divider">管理功能' + countTag('mgmt') + '</div>';
@@ -417,7 +445,7 @@ function renderNavDrawer() {
       mgmtEnded = true;
     }
     if (g.fold && items.length > 1) {   // 只剩一項就不用折了（例：店長的「營運」只有經營績效）
-      var open = hnFoldOpen(g.key);
+      var open = hnFoldOpen(g.key) || hnForceOpen === g.key;
       html += '<div class="nd-group nd-fold' + (open ? ' open' : '') + '" role="button" tabindex="0" aria-expanded="' + (open ? 'true' : 'false') + '"' +
         ' onclick="hnToggleGroup(\'' + g.key + '\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();hnToggleGroup(\'' + g.key + '\');}">' +
         '<span>' + g.title + '<em>' + (g.hint || items.length + ' 項') + '</em>' + (!open && hnGroupHasPending(items) ? '<i class="nd-pdot" aria-label="有待處理"></i>' : '') + '</span><span class="nd-chev">▸</span></div>';
