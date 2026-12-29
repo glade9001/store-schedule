@@ -15,8 +15,9 @@ var HN_TIER_LABEL = { owner: '加盟主', admin: '管理者' };   // 選單上�
 var HN_GROUPS = [
   { key: 'me',     title: '我的',       fav: 'me' },
   { key: 'acct',   title: '作帳人員限定', fav: 'me' },   // 店長在每日營業頁指派的人才看得到（2026-10-11）
-  { key: 'store',  title: '門市工具',   fav: '', fold: true },   // 首頁已固定顯示這幾個，抽屜裡預設收起來（狀態記在 localStorage）
-  { key: 'goods',  title: '商品查詢',   fav: '', fold: true },   // 2026-11-08 使用者：商品相關三個工具（報廢條碼、條碼查詢、品號查詢）收成一組
+  // 門市工具、商品查詢（2026-12-30 使用者）：首頁已固定顯示，選單不再列，只留給搜尋用
+  { key: 'store',  title: '門市工具',   fav: '', hidden: true },
+  { key: 'goods',  title: '商品查詢',   fav: '', hidden: true },
   { key: 'sched',  title: '排班・出勤', fav: 'mgmt', fold: true },
   { key: 'people', title: '人事・薪資', fav: 'mgmt', fold: true },
   { key: 'ops',    title: '門市經營',   fav: 'mgmt', fold: true },   // 2026-12-07 選單整併：拿掉「文件報表」組，盤點資料移到這裡
@@ -29,7 +30,6 @@ var HN_GROUPS = [
 var HN_LEAD_GRID = ['sched', 'people', 'ops'];
 var HN_LEAD_FOLDS = [
   { key: 'me',    title: '我的',       from: ['me'], fold: true },
-  { key: 'store', title: '門市工具',   from: ['store', 'goods'], fold: true },
   { key: 'tools', title: '管理者工具', from: ['tools'], fold: true },
   { key: 'sys',   title: '系統',       from: ['sys'], fold: true, hint: '設定、教學、登出' },
 ];
@@ -396,14 +396,17 @@ function hnItemHtml(f, favs, showGroup) {
     (f.href ? '<span class="nd-ext" aria-hidden="true">↗</span>' : '') + star + '</div>';
 }
 
-// 管理功能方格（店長以上）：只放圖示、名稱、☆；加盟主專用的沿用底色區分
+// 線下活動首頁沒有固定按鈕，選單裡一定要留：店長以上放管理功能，員工放「我的」
+function hnMenuGroup(f) { return f.id === 'promo' ? (hnIsLead() ? 'ops' : 'me') : f.group; }
+// 兩欄方格（管理功能、我的）：只放圖示、名稱、☆；加盟主專用的沿用底色區分
 function hnTileHtml(f, favs) {
-  var on = favs.mgmt.indexOf(f.id) >= 0;
-  return '<div class="nd-item nd-tile' + (f.tier ? ' tier-' + f.tier : '') + '" role="button" tabindex="0" data-fid="' + f.id + '" title="' + f.sub + '" onclick="hnGo(\'' + f.id + '\')" onkeydown="if(event.key===\'Enter\')hnGo(\'' + f.id + '\')">' +
+  var on = favs[hnFavKind(f)].indexOf(f.id) >= 0;
+  return '<div class="nd-item nd-tile' + (f.tier ? ' tier-' + f.tier : '') + (hnLocked(f.id) ? ' nd-lock' : '') + '" role="button" tabindex="0"' + (hnLocked(f.id) ? ' aria-disabled="true"' : '') + ' data-fid="' + f.id + '" title="' + f.sub + '" onclick="hnGo(\'' + f.id + '\')" onkeydown="if(event.key===\'Enter\')hnGo(\'' + f.id + '\')">' +
     '<span class="nd-ic">' + f.icon + (hnGroupHasPending([f]) ? '<i class="nd-pdot" aria-label="有待處理"></i>' : '') + '</span>' +
     '<span class="nd-label">' + f.label + '</span>' +
     '<button class="nd-star' + (on ? ' on' : '') + '" onclick="event.stopPropagation();hnToggleFav(\'' + f.id + '\')" aria-label="' + (on ? '從首頁移除' : '加到首頁') + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + (on ? '★' : '☆') + '</button></div>';
 }
+function hnGridHtml(items, favs) { return '<div class="nd-grid">' + items.map(function (f) { return hnTileHtml(f, favs); }).join('') + '</div>'; }
 
 function renderNavDrawer() {
   var body = document.getElementById('ndBody');
@@ -431,11 +434,13 @@ function renderNavDrawer() {
   var mgmtHeaderDone = false, mgmtEnded = false;
   var lead = hnIsLead();
   if (lead) {
-    html += '<div class="nd-group nd-gridhead">管理功能' + countTag('mgmt') + '</div><div class="nd-grid">' +
-      visible.filter(function (f) { return HN_LEAD_GRID.indexOf(f.group) >= 0; }).map(function (f) { return hnTileHtml(f, favs); }).join('') + '</div>';
+    html += '<div class="nd-group nd-gridhead">管理功能' + countTag('mgmt') + '</div>' +
+      hnGridHtml(visible.filter(function (f) { return HN_LEAD_GRID.indexOf(hnMenuGroup(f)) >= 0; }), favs);
   }
   (lead ? HN_LEAD_FOLDS : HN_GROUPS).forEach(function (g) {
-    var items = visible.filter(function (f) { return g.from ? g.from.indexOf(f.group) >= 0 : f.group === g.key; });
+    if (g.hidden) return;
+    var items = visible.filter(function (f) { return g.from ? g.from.indexOf(hnMenuGroup(f)) >= 0 : hnMenuGroup(f) === g.key; });
+    var rows = function () { return g.key === 'me' ? hnGridHtml(items, favs) : items.map(function (f) { return hnItemHtml(f, favs, false); }).join(''); };
     if (!items.length) return;
     if (g.fav === 'mgmt' && !mgmtHeaderDone) {
       html += '<div class="nd-divider">管理功能' + countTag('mgmt') + '</div>';
@@ -449,11 +454,11 @@ function renderNavDrawer() {
       html += '<div class="nd-group nd-fold' + (open ? ' open' : '') + '" role="button" tabindex="0" aria-expanded="' + (open ? 'true' : 'false') + '"' +
         ' onclick="hnToggleGroup(\'' + g.key + '\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();hnToggleGroup(\'' + g.key + '\');}">' +
         '<span>' + g.title + '<em>' + (g.hint || items.length + ' 項') + '</em>' + (!open && hnGroupHasPending(items) ? '<i class="nd-pdot" aria-label="有待處理"></i>' : '') + '</span><span class="nd-chev">▸</span></div>';
-      if (open) html += items.map(function (f) { return hnItemHtml(f, favs, false); }).join('');
+      if (open) html += rows();
       return;
     }
     html += '<div class="nd-group">' + g.title + (g.key === 'me' ? countTag('me') : '') + '</div>';   // 首頁 n／3 只標在「我的」，作帳區共用同一組常用
-    html += items.map(function (f) { return hnItemHtml(f, favs, false); }).join('');
+    html += rows();
   });
   body.innerHTML = html;
 }

@@ -64,7 +64,7 @@ function homeTourSteps() {
       before: function () { openNavDrawer(); },
       target: function () { return document.querySelector('#ndBody .nd-star'); },
       title: '把常用的放到首頁',
-      text: '☰ 裡點一下分類就能展開，任何功能按 ☆ 就會出現在首頁，最多 3 個。最上面有搜尋，找不到東西就直接搜。',
+      text: '☰ 裡的功能按 ☆ 就會出現在首頁，最多 3 個。最上面有搜尋，找不到東西就直接搜。',
     },
   ];
   return steps;

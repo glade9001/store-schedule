@@ -567,11 +567,12 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); font-family:
 .nd-item.tier-admin:active, .nd-item.tier-admin:focus-visible { background: #ede9fe; }
 .nd-item.tier-owner .nd-ic { background: #fef3c7; }
 .nd-item.tier-admin .nd-ic { background: #ede9fe; }
-/* 店長以上：管理功能兩欄方格（2026-12-30） */
+/* 兩欄方格：管理功能、我的（2026-12-30） */
 .nd-gridhead { font-size: 12.5px; font-weight: 900; color: var(--navy); letter-spacing: 0; padding-top: 12px; padding-bottom: 8px; }
 .nd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 12px 12px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
 .nd-tile { gap: 7px; padding: 6px 0 6px 8px; min-width: 0; border: 1px solid var(--border); border-radius: 12px; }
 .nd-tile.tier-owner { box-shadow: none; border-color: #fcd34d; }
+.nd-item.nd-tile[data-fid="promo"] { box-shadow: none; border-color: #fda4af; }
 .nd-tile .nd-ic { width: 28px; height: 28px; font-size: 16px; position: relative; }
 .nd-tile .nd-pdot { position: absolute; top: -3px; right: -3px; margin: 0; border: 1.5px solid #fff; box-sizing: content-box; }
 .nd-tile .nd-label { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.25; }
