@@ -64,8 +64,8 @@ function visibleNormal(todo){
   // 未到顯示日：僅「建立者本人」看得到，以便先編輯/確認（標「排程中」）；其他人一律隱藏到顯示日
   if(todo.startDate&&td<todo.startDate&&todo.createdBy!==myName())return false;
   if(todo.deleted)return false;
-  // 截止日判斷（非週期公告）
-  if(!todo.isRecurring&&todo.type==='announcement'&&todo.endDate&&td>todo.endDate)return false;
+  // 過了截止日就收掉（代辦與公告共用，todo-recur.js）
+  if(trExpired(todo,td))return false;
   // 週期型：先判斷是否有下一次，再判斷 targetType
   if(todo.isRecurring&&calcNext(todo)===null)return false;
   // 週期「公告」只在發生日「當天」顯示（如每月最後一天提醒）— 對所有人(含建立者)一致，避免混淆；週期「代辦」則持續顯示到完成
@@ -362,13 +362,17 @@ function setType(t){
   curType=t;
   document.getElementById('pillTask').classList.toggle('on',t==='task');
   document.getElementById('pillAnn').classList.toggle('on',t==='announcement');
-  document.getElementById('fEndGroup').style.display=t==='announcement'?'block':'none';
+  showEndField();
 }
+// 截止日：公告、一次性代辦才填；週期代辦用「週期結束日」
+function hasEndField(){return curType==='announcement'||!curRec;}
+function showEndField(){document.getElementById('fEndGroup').style.display=hasEndField()?'block':'none';}
 function setRec(r){
   curRec=r;
   document.getElementById('pillOnce').classList.toggle('on',!r);
   document.getElementById('pillRec').classList.toggle('on',r);
   document.getElementById('recSub').classList.toggle('show',r);
+  showEndField();
 }
 function onRecTypeChange(){
   const t=document.getElementById('fRecType').value;
@@ -457,6 +461,8 @@ async function saveTodo(){
   const title=document.getElementById('fTitle').value.trim();
   if(!title){showToast('⚠️ 請輸入標題');return;}
   if(ANNOUNCE_PAUSED&&!editingId&&curType==='announcement'){showToast('公告功能暫停中，請改用代辦');return;}
+  const fStartV=document.getElementById('fStart').value||toDay(),fEndV=document.getElementById('fEnd').value||'';
+  if(hasEndField()&&fEndV&&fEndV<fStartV){showToast('⚠️ 截止日不能早於開始顯示日');return;}
   const recDayEl=document.getElementById('fRecDay');
   let tStore='',tStores=[],tEmps=[];
   if(['store','stores_manager'].includes(selTarget)){
@@ -468,7 +474,7 @@ async function saveTodo(){
     type:curType,isRecurring:curRec,title,
     note:document.getElementById('fNote').value.trim(),
     startDate:document.getElementById('fStart').value||toDay(),
-    endDate:curType==='announcement'?(document.getElementById('fEnd').value||''):'',
+    endDate:hasEndField()?fEndV:((editingId&&(allTodos.find(t=>t.id===editingId)||{}).isRecurring&&(allTodos.find(t=>t.id===editingId)||{}).endDate)||''), // 週期代辦沿用原本的每月截止日，編輯時不可清掉
     targetType:isManager()?selTarget:'self',
     targetStore:tStore,targetStores:tStores,targetEmps:tEmps,
     createdBy:myName(),createdByDisplay:myDisplay(),createdByStore:myStore(),
@@ -549,7 +555,7 @@ function renderCal(){
       }
     } else {
       const mo=`${calY}-${String(calM+1).padStart(2,'0')}`;
-      if(t.type==='announcement'&&t.endDate&&t.endDate.startsWith(mo))add(t.endDate,'announce');
+      if(t.endDate&&t.endDate.startsWith(mo))add(t.endDate,t.type==='announcement'?'announce':'task');
       if(t.startDate&&t.startDate.startsWith(mo))add(t.startDate,t.type==='announcement'?'announce':'task');
     }
   });

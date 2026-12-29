@@ -270,7 +270,7 @@ async function loadPendingItems() {
         if(t.deleted) return false;
         if(t.startDate && today < t.startDate) return false;
         if(t.isRecurring && t.recurringEnd && today > t.recurringEnd) return false;
-        if(t.type==='announcement' && !t.isRecurring && t.endDate && today > t.endDate) return false;
+        if(trExpired(t, today)) return false; // 代辦與公告共用（todo-recur.js）
         // 循環「公告」只在發生日當天顯示（如每月最後一天提醒），與 todo 頁一致，避免每天都出現
         if(t.isRecurring && t.type==='announcement' && trNextStr(t) !== today) return false;
         const tt = t.targetType;

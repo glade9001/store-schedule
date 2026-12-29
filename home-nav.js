@@ -93,7 +93,7 @@ function hnVisible(f) { return !!f && (!f.show || !!f.show()); }
 function hnFavKind(f) { if (f.id === 'promo') return hnIsLead() ? 'mgmt' : 'me'; var g = HN_GROUPS.find(function (x) { return x.key === f.group; }); return g ? g.fav : ''; }
 
 // 到職前（users.preStartUntil）：這些功能反灰不能點，真正的擋在 firestore.rules 與打卡函式
-var HN_PRESTART_LOCKED = ['myAttend', 'shelfCheck', 'city', 'groupbuy', 'wasteBc', 'barcode', 'itemno', 'wds'];
+var HN_PRESTART_LOCKED = ['myAttend', 'shelfCheck', 'city', 'groupbuy', 'wasteBc', 'barcode', 'itemno', 'wds', 'promo'];
 var hnPreviewPreStart = 0;   // 角色預覽「到職前新人」（home-preview.js）
 function hnPreStartAt() { return hnPreviewPreStart || (hnUserDoc && hnUserDoc.preStartUntil) || 0; }
 function hnPreStart() { return hnPreStartAt() > Date.now(); }

@@ -168,6 +168,8 @@ async function bagStaff(request, camp, level) {
   if (!request.auth) throw new HttpsError("unauthenticated", "請先登入");
   const u = (await db().collection("users").doc(request.auth.uid).get()).data() || {};
   if (u.disabled) throw new HttpsError("permission-denied", "此帳號已停用");
+  // 到職前（users.preStartUntil，到職日 00:00 自動失效）：這裡有客人名字與結帳，不可用。首頁選單也反灰（home-nav.js HN_PRESTART_LOCKED）
+  if (u.preStartUntil && u.preStartUntil.toMillis && u.preStartUntil.toMillis() > Date.now()) throw new HttpsError("failed-precondition", "到職後才能使用");
   const p = u.permission || "", me = { uid: request.auth.uid, name: u.empName || "", perm: p };
   if (["owner", "admin"].includes(p)) return me;
   const same = camp && u.store && u.store === camp.storeName;

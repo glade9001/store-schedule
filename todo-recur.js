@@ -41,6 +41,10 @@ function trCalcNext(todo, from) {
   if (!next || (end && next > end)) return null;
   return next;
 }
+/** 一次性代辦／公告過了截止日 → 不再顯示（截止日當天還看得到）。循環的看 recurringEnd，不看 endDate */
+function trExpired(todo, todayStr) {
+  return !todo.isRecurring && !!todo.endDate && (todayStr || trFmt(new Date())) > todo.endDate;
+}
 function trNextStr(todo, from) {
   var d = trCalcNext(todo, from);
   return d ? trFmt(d) : null;

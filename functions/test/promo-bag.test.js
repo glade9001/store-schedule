@@ -27,6 +27,9 @@ async function check(m) {
   const camp = { campaignId: "bag1", name: "福袋", storeId: "meide", saleDate: "2099-01-06", bookUntil: "2099-01-06T23:59:59+08:00", current: true, promos: [{ threshold: 1111, title: "x" }] };
   await bad(A("saveCamp", camp, "mgr"), /加盟主/); await A("saveCamp", camp, "own");
   await A("importItems", { items: [{ sku: "a", name: "A", price: 799, stock: 2 }, { sku: "b", name: "B", price: 499 }, { sku: "c", name: "C", price: 999 }] }, "own");
+  // 到職前不能用；到職日過了自動開放
+  const ts = (uid, ms) => fetch(FS + "/users/" + uid, { method: "PATCH", headers: { Authorization: "Bearer owner", "Content-Type": "application/json" }, body: JSON.stringify({ fields: { permission: { stringValue: "employee" }, store: { stringValue: "美德" }, empName: { stringValue: "新" }, preStartUntil: { timestampValue: new Date(ms).toISOString() } } }) });
+  await ts("pre", Date.now() + 86400000); await bad(A("data", {}, "pre"), /到職後/); await ts("pre", Date.now() - 1000); await A("data", {}, "pre");
   await bad(A("data", {}, "oth"), /活動門市/); await bad(A("data", {}, "off"), /停用/); await bad(call("promoBagAdmin", { action: "data" }), /登入/);
   await bad(C(1, "book", { sku: "a" }), /加入群組/); await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map((u) => C(u, "join")));
   await bad(C(1, "book", { sku: "a" }), /截止/); await bad(A("setStatus", { status: "open" }), /店長/); await A("setStatus", { status: "open" }, "mgr");
