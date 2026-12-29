@@ -54,6 +54,23 @@ window.onload = async () => {
   hideLoading();
 };
 
+// 本人到職日：特休帳本優先（調店會改掉門市那筆的 startDate），沒有才用門市員工資料；跟查看薪水、首登確認同一套
+async function loadSelfHireDate() {
+  const emp = currentUser.empName, store = currentUser.store;
+  if(!emp || !store) return; // 沒綁門市的帳號沒有到職日，整列不顯示
+  const el = document.getElementById('selfHireInfo');
+  document.getElementById('selfHireRow').style.display = '';
+  try {
+    const lv = await lvLeavesSnap(emp, new Date().getFullYear());
+    let d = (lv.exists && lv.data().hireDate) || '';
+    if(!d) {
+      const es = await window.db.collection('stores').doc(store).collection('employees').doc(emp).get();
+      d = (es.exists && es.data().startDate) || '';
+    }
+    el.textContent = d ? d.replace(/-/g, '/') : '尚未登記，請洽店長';
+  } catch(e) { console.warn('到職日讀取失敗', e); el.textContent = '讀取失敗，請重新整理'; }
+}
+
 // ===== 個人資料視圖 =====
 function loadSelfView() {
   const dName = currentUser.displayName || currentUser.empName || '使用者';
@@ -65,6 +82,7 @@ function loadSelfView() {
   document.getElementById('selfNameInfo').textContent = dName;
   document.getElementById('selfRoleInfo').textContent = ROLE_LABELS[currentUser.role] || currentUser.role || '管理者';
   document.getElementById('selfStoreInfo').textContent = currentUser.store || '全門市（無綁定）';
+  loadSelfHireDate();
   const linkStatus = currentUser.linked
     ? `🔗 已連動排班系統（${currentUser.empName}）`
     : `⚠️ 未連動排班系統`;
