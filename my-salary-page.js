@@ -454,8 +454,8 @@ function renderEmpList() {
       <button class="ms-tab${myTab === 'salary' ? ' on' : ''}" onclick="setMyTab('salary')">薪資單</button>
       <button class="ms-tab${myTab === 'att' ? ' on' : ''}" onclick="setMyTab('att')">出勤記錄表</button></div>` : '';
   if(myTab === 'att' && myAtt && myAtt.x) {
-    const st = getAckState(getSalaryRecord(emps[0].name) || buildDefaultRecord(emps[0]));
-    const signBlock = renderSignBlock(st);
+    const myRec = getSalaryRecord(emps[0].name);
+    const signBlock = myRec ? renderSignBlock(getAckState(myRec)) : '';   // 沒有薪資紀錄就沒有東西可簽
     if(!myAtt.visible) {
       el.innerHTML = tabs + `<div class="emp-salary-card"><div class="empty-state" style="padding:28px 16px;">
         <div class="empty-icon">🕑</div><div style="font-weight:800;">本月出勤記錄表店長確認中</div>
@@ -471,6 +471,12 @@ function renderEmpList() {
       <div class="emp-salary-card" style="margin-top:10px;">${signBlock}</div>`;
     fitAttPaper();
     if(!preSign && myAck && myAck.signedAttHash === myAtt.hash) fillAttSignature();
+    return;
+  }
+
+  // 這個月的薪資沒有本人（例如還沒到職）：不可拿預設值畫成「$0、請簽收」（2026-12-30）
+  if(!getSalaryRecord(emps[0].name)) {
+    el.innerHTML = tabs + `<div class="empty-state"><div class="empty-icon">🧾</div><div style="font-weight:700;">${currentMonth.replace('-','年')}月沒有你的薪資紀錄</div></div>`;
     return;
   }
 

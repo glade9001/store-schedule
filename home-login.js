@@ -191,8 +191,9 @@ async function doFirstTimePwdChange() {
   } catch(e) {
     hideLoading();
     const codeMap = {
-      'auth/wrong-password': '舊密碼錯誤',
-      'auth/invalid-credential': '舊密碼錯誤',
+      'auth/wrong-password': '「現有密碼」不對，請輸入剛剛登入用的那組密碼',
+      'auth/invalid-credential': '「現有密碼」不對，請輸入剛剛登入用的那組密碼',
+      'auth/too-many-requests': '嘗試次數過多，請稍後再試',
       'auth/requires-recent-login': '請重新登入後再設定密碼',
     };
     errEl.textContent = '❌ ' + (codeMap[e.code] || e.message);

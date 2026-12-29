@@ -1,7 +1,7 @@
 // ===== 莉學商行 Service Worker =====
 // 策略：HTML 永遠走網路，靜態資源才快取
 
-const CACHE_NAME = 'lixue-static-v19';   // v19（2026-11-19）：夜班津貼（shift-utils／salary-calc 新函式）
+const CACHE_NAME = 'lixue-static-v20';   // v20（2026-12-30）：auth.js 密碼錯誤訊息
 
 // 快取靜態資源（相對於 sw.js 位置，故 web.app 與 github.io 皆適用）
 const STATIC_ASSETS = [

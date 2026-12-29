@@ -98,9 +98,21 @@ async function _loadProfile(fbUser) {
   return { uid: fbUser.uid, docId: fbUser.uid, ...data };
 }
 
+// Firebase 後端現在對「密碼錯」回 INVALID_LOGIN_CREDENTIALS，SDK 8.10.1 不認得，會變成 auth/internal-error
+// 加一整串 JSON 原文直接印在畫面上（2026-12-30 某新人首次改密碼時遇到）→ 統一轉回各頁認得的代碼
+function _normAuthErr(e) {
+  if (/INVALID_LOGIN_CREDENTIALS/.test(String(e && e.message || ''))) {
+    const err = new Error('密碼錯誤，請再次確認');
+    err.code = 'auth/invalid-credential';
+    return err;
+  }
+  return e;
+}
+
 // ===== 工號 + 密碼登入 =====
 async function authLogin(empId, password) {
-  const cred = await firebase.auth().signInWithEmailAndPassword(_toEmail(empId), _padPwd(password));
+  const cred = await firebase.auth().signInWithEmailAndPassword(_toEmail(empId), _padPwd(password))
+    .catch(e => { throw _normAuthErr(e); });
   return await _loadProfile(cred.user);
 }
 
@@ -286,7 +298,7 @@ function authIsGoogleLinked() {
 async function authChangePassword(currentPassword, newPassword) {
   const user = firebase.auth().currentUser;
   const cred = firebase.auth.EmailAuthProvider.credential(user.email, currentPassword);
-  await user.reauthenticateWithCredential(cred);
+  await user.reauthenticateWithCredential(cred).catch(e => { throw _normAuthErr(e); });
   await user.updatePassword(newPassword);
 }
 
@@ -298,7 +310,7 @@ async function authReauthenticate(password) {
   const hasPassword = user.providerData.some(p => p.providerId === 'password');
   if(hasPassword) {
     const cred = firebase.auth.EmailAuthProvider.credential(user.email, String(password).padEnd(6, '0'));
-    await user.reauthenticateWithCredential(cred);
+    await user.reauthenticateWithCredential(cred).catch(e => { throw _normAuthErr(e); });
   } else {
     const provider = new firebase.auth.GoogleAuthProvider();
     await user.reauthenticateWithPopup(provider);
