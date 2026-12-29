@@ -320,7 +320,7 @@ async function maybeShowPushInvite(attempt) {
   }
   if (window.hnSaveUserField) window.hnSaveUserField('pushInvite', { skips: (inv.skips || 0) + 1, lastAt: new Date().toISOString() });
   hpOpenModal('🔔 開啟推播通知',
-    '開啟後，系統通知會直接跳在這台手機上，不用再等 LINE。',
+    '開啟後，系統通知會直接跳在這台手機上。',
     '<ul class="hp-steps" style="list-style:none;padding-left:0;">' +
       '<li>📅 班表、薪資、待處理等通知都會用推播發送</li>' +
       '<li>🔴 App 圖示會顯示待處理件數，一眼就知道有沒有事</li>' +

@@ -273,18 +273,16 @@ async function renderMaintenanceNotifyState() {
   const uid = currentUser.uid;
   const nameEl = document.getElementById('mtName');
   if(nameEl) nameEl.textContent = '👤 ' + (currentUser.displayName || currentUser.empName || '');
-  let opted = false, bound = false, pushOn = false;
-  try { const b = await window.db.collection('lineBindings').doc(uid).get(); bound = !!(b.exists && b.data().lineUserId); } catch(e) {}
+  let opted = false, pushOn = false;
   try { const n = await window.db.collection('maintenanceNotify').doc(uid).get(); opted = n.exists; } catch(e) {}
   try { pushOn = typeof hpGetSubscription === 'function' && !!(await hpGetSubscription()); } catch(e) {}
-  // 通知走推播優先、LINE 補位（onMaintenanceEnded → deliverToPeople）；2026-09-15 起不再引導綁 LINE
-  const reachable = pushOn || bound;
+  const reachable = pushOn; // 只發 App 推播（2026-12-30 起取消 LINE）
   const bindBtn = document.getElementById('mtBindBtn');
   const btn = document.getElementById('mtNotifyBtn'), hint = document.getElementById('mtNotifyHint');
   if(bindBtn) bindBtn.style.display = reachable ? 'none' : 'block';
   if(opted) {
     btn.textContent = '✅ 已登記，完成後通知你'; btn.disabled = true; btn.style.opacity = '.75';
-    hint.textContent = pushOn ? '維護完成會推播通知你' : bound ? '維護完成會用 LINE 通知你' : '⚠️ 這台手機還沒開推播，完成時收不到通知，請點上方「開啟推播通知」';
+    hint.textContent = pushOn ? '維護完成會推播通知你' : '⚠️ 這台手機還沒開推播，完成時收不到通知，請點上方「開啟推播通知」';
   } else {
     btn.textContent = '🔔 維護完成後請通知我'; btn.disabled = false; btn.style.opacity = '1';
     hint.textContent = reachable ? '' : '（要收到通知，請先點上方「開啟推播通知」）';

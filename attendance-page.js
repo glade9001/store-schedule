@@ -42,13 +42,14 @@ window.onload=async()=>{
 
 function renderBar(){
   const storeSel = isAdminOwner()
-    ? `<select id="storeSel" onchange="curStore=this.value;storeEmps=[];curEmp='';load();">${STORES.map(s=>`<option value="${s}"${s===curStore?' selected':''}>${s}</option>`).join('')}</select>`
+    ? `<select id="storeSel" onchange="curStore=this.value;storeEmps=[];curEmp='';viewMode==='emp'?setMode('emp'):load();">${STORES.map(s=>`<option value="${s}"${s===curStore?' selected':''}>${s}</option>`).join('')}</select>`
     : `<span style="padding:9px 10px;font-weight:800;">${curStore}</span>`;
   const dateCtrl = viewMode==='day'
     ? `<input type="date" id="dateSel" value="${curDate}" onchange="curDate=this.value;load();">`
-    : `<input type="month" id="monthSel" value="${curDate.slice(0,7)}" onchange="curDate=this.value+'-01';load();">`;
-  const empOpts = storeEmps.length
-    ? storeEmps.map(e=>`<option value="${e.name}"${e.name===curEmp?' selected':''}>${e.dn}</option>`).join('')
+    : `<input type="month" id="monthSel" value="${curDate.slice(0,7)}" onchange="if(!this.value)return;curDate=this.value+'-01';viewMode==='emp'?setMode('emp'):load();">`;
+  const monthEmps = empsOfMonth();
+  const empOpts = monthEmps.length
+    ? monthEmps.map(e=>`<option value="${e.name}"${e.name===curEmp?' selected':''}>${e.dn}</option>`).join('')
     : `<option>${curEmp||'（載入中）'}</option>`;
   const empCtrl = viewMode==='emp' ? `<select id="empSel" onchange="curEmp=this.value;load();">${empOpts}</select>` : '';
   const mbtn=(m,l)=>`<button onclick="setMode('${m}')" style="flex:1;padding:8px 4px;border:1.5px solid ${viewMode===m?'var(--primary)':'var(--border)'};background:${viewMode===m?'var(--primary)':'#fff'};color:${viewMode===m?'#fff':'var(--text)'};border-radius:9px;font-size:12.5px;font-weight:800;cursor:pointer;">${l}</button>`;
@@ -75,12 +76,18 @@ function renderBar(){
 }
 async function setMode(m){
   viewMode=m;
-  if(m==='emp'){ if(!storeEmps.length) await loadStoreEmps(); if(!curEmp) curEmp=(storeEmps[0]&&storeEmps[0].name)||''; }
+  if(m==='emp'){ if(!storeEmps.length) await loadStoreEmps(); if(!empsOfMonth().some(e=>e.name===curEmp)) curEmp=(empsOfMonth()[0]||{}).name||''; }
   renderBar(); load();
+}
+// 員工月表的名單：離職／調走要看生效日，不能只看狀態——預先登記下個月離職的人，這個月還在上班
+// （2026-12-30 實例：登記 1/1 離職，12 月的月表就找不到人）。做到月中才走的，那個月也要查得到。
+function empsOfMonth(){
+  const first=curDate.slice(0,7)+'-01';
+  return storeEmps.filter(e=>!e.left || (e.eff && e.eff>first));
 }
 async function loadStoreEmps(){
   try{ const s=await window.db.collection('stores').doc(curStore).collection('employees').get();
-    storeEmps=[]; s.forEach(d=>{ const e=d.data()||{}; if(e.status!=='離職'&&e.status!=='調走') storeEmps.push({name:d.id, dn:dispMap[d.id]||e.displayName||d.id}); });
+    storeEmps=[]; s.forEach(d=>{ const e=d.data()||{}; storeEmps.push({name:d.id, dn:dispMap[d.id]||e.displayName||d.id, left:['離職','調走'].includes(e.status), eff:e.retireDate||e.transferDate||''}); });
     storeEmps.sort((a,b)=>a.dn.localeCompare(b.dn,'zh-Hant'));
   }catch(e){ storeEmps=[]; }
 }

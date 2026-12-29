@@ -91,7 +91,7 @@ async function linePush(lineUserId, text, token) {
     { to: lineUserId, messages: [{ type: "text", text }] }, token, { to: lineUserId });
 }
 
-// ===== 通知通道：推播優先、LINE 補位（2026-09-15 使用者定案）=====
+// ===== 通知通道：只發 App 推播（2026-12-30 起；原本是推播優先、LINE 補位）=====
 // ・原本就走 LINE 的通知：收件人有開推播 → 只發推播；沒開 → 照舊發 LINE（開推播的人越多，LINE 額度越省）
 // ・當初為了省 LINE 額度砍掉、這次恢復的通知（班表已發布、下班打卡提醒、補登結果）：pushOnly，沒開推播就不發
 // ・22:00–08:00 的一般推播先進 pushQueue，08:00 後由 scheduledScheduleNotifyFlush 送出；跟班別綁定的打卡提醒 urgent 不受限
@@ -143,8 +143,9 @@ async function sendOrQueuePush(db, uids, payload, vapid, urgent) {
   }
   return sendPushToUids(db, list, payload, vapid);
 }
-// keys 相容舊呼叫：字串＝只有 LINE token；物件＝{ line, vapid }
-function notifyKeys(token) { return typeof token === "string" ? { line: token } : (token || {}); }
+// ⚠️ 2026-12-30 使用者：員工通知全面取消 LINE，只發 App 推播。呼叫端傳進來的 line 在這裡一律丟掉（所有通知都經過這一支）；
+//    沒開推播的人收不到。團購機器人是另一組官方帳號（groupbuy.js），不受影響。
+function notifyKeys(token) { return { line: null, vapid: (token && token.vapid) || null }; }
 
 // 第二批（2026-09-15）共用：對一群人發同一則通知，每個人各自決定走推播或 LINE
 // people：[{ uid?, empName?, store? }]（有 uid 用 uid 對；只有 empName 就用 pushSubs／lineBindings 的 empName 對，偏好同店）
@@ -199,6 +200,10 @@ async function notifyEmployees(db, empNames, store, buildText, token, opts) {
   if (!names.length) return out;
   const idx = keys.vapid ? await loadPushIndex(db) : null;
   const byEmp = {};
+  // 推播文字要稱呼全名：empName 是系統短名，全名在 account（以前是從 LINE 綁定資料順便拿）
+  const fullName = {};
+  const acc = await db.collection("account").where("store", "==", store).get().catch(() => null);
+  if (acc) acc.forEach((d) => { const x = d.data(); if (x.empName && x.displayName) fullName[x.empName] = x.displayName; });
   if (!o.pushOnly && keys.line) {
     const snap = await db.collection("lineBindings").get();
     snap.forEach((d) => {
@@ -211,7 +216,7 @@ async function notifyEmployees(db, empNames, store, buildText, token, opts) {
   for (const emp of names) {
     const list = byEmp[emp] || [];
     const b = list.find((x) => x.store === store) || list[0];
-    const name = (b && b.displayName) || emp;
+    const name = fullName[emp] || (b && b.displayName) || emp;
     const uid = idx ? pushUidOf(idx, emp, store) : null;
     if (uid) {
       const payload = o.push ? o.push(name, emp) : pushFromText(buildText(name, emp));

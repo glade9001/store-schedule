@@ -109,47 +109,6 @@ function loadSelfView() {
     bindBtn.style.display = 'block';
   }
 
-  renderLineCard();
-}
-
-// ===== LINE 通知（帳號管理自己頁）=====
-async function renderLineCard() {
-  const body = document.getElementById('lineCardBody');
-  if(!body) return;
-  body.innerHTML = '讀取中…';
-  try {
-    const bs = await window.db.collection('lineBindings').doc(currentUser.uid).get().catch(()=>null);
-    const canTest = ['manager','owner','admin'].includes(currentUser.permission);
-    if(bs && bs.exists) {
-      body.innerHTML = `<div style="color:#2e7d32; font-weight:800;">✅ 已綁定 LINE 通知</div>
-        <div style="margin-top:6px; font-size:13px;">綁定時間：${String(bs.data().boundAt||'').slice(0,16).replace('T',' ')}</div>
-        ${canTest ? `<button id="lineTestBtn" onclick="lineSendTest(this)" style="width:100%; padding:11px; background:#e7f7ed; color:#06c755; border:none; border-radius:10px; font-weight:800; cursor:pointer; margin-top:14px;">🔔 發送測試通知（僅管理者）</button>` : ''}
-        <button onclick="lineUnbind()" style="width:100%; padding:11px; background:#fce8e6; color:var(--danger); border:none; border-radius:10px; font-weight:700; cursor:pointer; margin-top:8px;">解除綁定</button>`;
-      return;
-    }
-    // 2026-09-15 起不再請人綁 LINE：沒綁的人改引導開推播
-    body.innerHTML = `<div>系統通知已改用<b>推播通知</b>，不需要綁定 LINE。</div>
-      <div style="margin-top:6px; font-size:13px; color:var(--text-muted);">到首頁左上角 ☰ →「設定」→「通知設定」開啟（iPhone 要先加入主畫面）。</div>
-      <button onclick="window.location.href='home.html'" style="width:100%; padding:11px; background:var(--primary); color:#fff; border:none; border-radius:10px; font-weight:800; cursor:pointer; margin-top:14px;">回首頁開啟推播</button>`;
-  } catch(e) { body.innerHTML = '載入失敗：' + e.message; }
-}
-async function lineUnbind() {
-  if(!confirm('確定解除 LINE 通知綁定？')) return;
-  await window.db.collection('lineBindings').doc(currentUser.uid).delete().catch(()=>{});
-  showToast('已解除綁定');
-  renderLineCard();
-}
-async function lineSendTest(btn) {
-  if(btn){ btn.disabled = true; btn.textContent = '傳送中…'; }
-  try {
-    const fn = firebase.app().functions('asia-east1').httpsCallable('sendTestNotify');
-    await fn({});
-    showToast('✅ 已送出，請到 LINE 查看');
-    if(btn){ btn.textContent = '🔔 已送出，請看 LINE'; }
-  } catch(e) {
-    showToast('❌ ' + (e.message||'發送失敗'));
-    if(btn){ btn.disabled = false; btn.textContent = '🔔 發送測試通知（僅管理者）'; }
-  }
 }
 
 async function doSelfGoogleBind() {
@@ -193,15 +152,13 @@ async function loadEmpAdminList(store) {
       tabsEl.innerHTML = `<div class="store-tab active">${store}</div>`;
     }
 
-    const [empSnap, accSnap, pendingAccSnap, lineSnap] = await Promise.all([
+    const [empSnap, accSnap, pendingAccSnap] = await Promise.all([
       window.db.collection('stores').doc(store).collection('employees').orderBy('sortKey').get().catch(() =>
         window.db.collection('stores').doc(store).collection('employees').get()
       ),
       window.db.collection('account').where('store','==',store).get().catch(()=>null),
       // 同時撈待調入此門市的帳號（store 尚未更新但 pendingStore 已指向此店）
-      window.db.collection('account').where('pendingStore','==',store).get().catch(()=>null),
-      // LINE 綁定狀態（顯示每人是否已綁定通知）
-      window.db.collection('lineBindings').where('store','==',store).get().catch(()=>null)
+      window.db.collection('account').where('pendingStore','==',store).get().catch(()=>null)
     ]);
 
     const accounts = {};
@@ -210,10 +167,6 @@ async function loadEmpAdminList(store) {
       const data = d.data();
       if(!accounts[data.empName]) accounts[data.empName] = data;
     });
-
-    // 已綁定 LINE 的 empName 集合
-    const lineBound = new Set();
-    if(lineSnap) lineSnap.forEach(d => { const b = d.data(); if(b.empName) lineBound.add(b.empName); });
 
     const listEl = document.getElementById('empAdminList');
     listEl.innerHTML = '';
@@ -254,9 +207,6 @@ async function loadEmpAdminList(store) {
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <span class="emp-name" style="font-size:15px;">${dName}</span>
             <span style="font-size:11px;background:#f1f3f4;padding:2px 7px;border-radius:20px;font-weight:700;color:#555;">${emp.role||''}</span>
-            ${lineBound.has(emp.id)
-              ? '<span title="已綁定 LINE 通知" style="font-size:11px;background:#e7f7ed;padding:2px 7px;border-radius:20px;font-weight:700;color:#06c755;">🟢 LINE</span>'
-              : ''}
           </div>
           <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">
             📅 ${hireDateMap[emp.id] ? hireDateMap[emp.id] : '未設到職日'}
