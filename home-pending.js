@@ -189,7 +189,7 @@ async function loadPendingItems() {
               if(b.settled) return;
               const remaining = (b.days||0) - (b.used||0);
               if(remaining <= 0) return;
-              const expDate = b.carried ? _dateAddDay(_dateAdd(b.expireDate, 12), -1) : b.expireDate;
+              const expDate = b.carried ? lvCarryExpire(b.expireDate) : b.expireDate;
               if(expDate && expDate <= _soon) {
                 const canCarry = !b.carried;
                 storePending.push({

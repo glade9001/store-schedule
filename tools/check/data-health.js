@@ -104,7 +104,11 @@ async function holidayComp() {
 // 提醒類：正職週年後還沒建特休批次（首頁會持續提醒店長）
 async function annualBatches() {
   const batches = {}; (await group('leaveBatches')).forEach(d => { const p = d.path.split('/'); (batches[p[1]] = batches[p[1]] || []).push(d.data.grantDate); });
-  const hire = {}; (await group('leaves')).forEach(d => { const p = d.path.split('/'); if (d.data.hireDate && !hire[p[1]]) hire[p[1]] = d.data.hireDate; });
+  // 到期日要是「隔年（滿6個月那批是半年後）同日的前一天」；剛好同日＝多寫 1 天，會晚一個月才結算（2026-12-30）
+  const over = (await group('leaveBatches')).filter(d => { const g = d.data.grantDate, x = d.data.expireDate; if (!g || !x || d.data.settled) return false;
+    return [6, 12].some(m => { const t = new Date(g); t.setMonth(t.getMonth() + m); return t.toISOString().slice(0, 10) === x; }); });
+  over.length ? bad('特休批次到期日', `多寫 1 天：${over.map(d => tag(d.path.split('/')[1]) + ' ' + d.data.expireDate).join('、')}`) : ok('特休批次到期日');
+  const hire = {}; (await group('leaves')).sort((a, b) => a.id.localeCompare(b.id)).forEach(d => { if (d.data.hireDate) hire[d.path.split('/')[1]] = d.data.hireDate; });   // 最新年度的為準
   const add = (ds, m) => { const d = new Date(ds + 'T00:00:00'); d.setMonth(d.getMonth() + m); return d; };
   const today = new Date(), late = [];
   for (const s of STORES) for (const e of await list(`stores/${s}/employees`)) {

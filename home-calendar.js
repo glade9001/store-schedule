@@ -410,9 +410,9 @@ async function loadStats() {
               if(b.settled) return;
               const rem = (b.days||0) - (b.used||0);
               if(rem <= 0) return;
-              // 遞延批次到期＝原到期日＋12 個月−1 天（同劃休頁 addMonths、假勤頁 dateAddExpire）
+              // 遞延批次到期＝原到期日加一年（leave-rules.js lvCarryExpire）
               const expDate = b.carried
-                ? (() => { const d2=new Date(b.expireDate); d2.setMonth(d2.getMonth()+12); d2.setDate(d2.getDate()-1); return d2.toISOString().split('T')[0]; })()
+                ? lvCarryExpire(b.expireDate)
                 : b.expireDate;
               if(todayStr <= expDate) totalAvail += rem;
             });

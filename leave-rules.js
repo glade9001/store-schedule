@@ -130,6 +130,18 @@ async function lvRecomputeLeaveCounters(empName, yearStr) {
 }
 
 /**
+ * 特休遞延後的到期日＝原到期日加一年、同月同日（2026/12/31 → 2027/12/31）。
+ * 原本各頁都多減 1 天，是在抵消舊批次到期日多寫的 1 天；到期日正確的人反而少 1 天（2026-12-30 修，舊批次日期同時改正）。
+ * leave-passbook.js pbExpireOf 有一份同算法（匯出頁沒掛這支），改要一起改。
+ */
+function lvCarryExpire(expireDate) {
+  if (!expireDate) return '';
+  var d = new Date(expireDate);
+  d.setMonth(d.getMonth() + 12);
+  return d.toISOString().split('T')[0];
+}
+
+/**
  * 讀 leaves/{年}，到職日沒有就往前幾年找（最多 5 年）。回傳跟 Firestore snapshot 一樣用 .exists／.data()。
  * ⚠️ 到職日存在「設定那一年」的文件，跨年後新年度文件沒有 → 直接讀當年度會變成沒到職日，
  *    頁面改用批次倒推就會算錯週年、叫店長多建特休（2026-12-30：某正職因此多了 7 天）。要到職日一律用這支。

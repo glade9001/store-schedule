@@ -127,6 +127,7 @@ const earn = (date, days) => merge(`${E}/leaveLog/${date.slice(0, 7)}`, { record
     await run(x, 'submitSalary()'); await run(x, 'publishSalary()');
     eq('送出、發布都沒寫入', store['stores/測/salary/2026-12'] === undefined, true);
   }
+  eq('遞延＝隔年同月同日，兩份算法一致', ['2026-12-31', '2026-06-30'].map(d => [run(lv, `lvCarryExpire('${d}')`), run(lv, `pbExpireOf({expireDate:'${d}',carried:true})`)]), [['2027-12-31', '2027-12-31'], ['2027-06-30', '2027-06-30']]);
   // ── 跨年後到職日還讀得到 ──
   store[`${E}/leaves/2026`] = { hireDate: '2025-01-01' }; store[`${E}/leaves/2027`] = { usedAnnual: 0 };
   at(lv, '2027-01-01T10:00:00+08:00'); run(lv, `today=()=>'2027-01-01'`); store[B] = { label: '滿1年', grantDate: '2026-01-01', expireDate: '2027-01-01', days: 7, used: 0, settled: false, carried: false };
@@ -137,7 +138,7 @@ const earn = (date, days) => merge(`${E}/leaveLog/${date.slice(0, 7)}`, { record
   const near = () => run(lv, `getExpiringBatches('甲').length`);
   bat('2027-01-01'); await load(); eq('1/1 到期 12 月就提醒', near(), 1);
   bat('2027-02-15'); await load(); eq('超過 30 天不提醒', near(), 0);
-  bat('2027-01-01'); await load();
+  bat('2026-12-31'); await load();
   lv.document.getElementById('scEmpName').value = '甲'; lv.document.getElementById('scBatchId').value = 'x'; lv.document.getElementById('scCanCarry').value = '1';
   const bdoc = lv.db.collection; await run(lv, 'doCarry()');
   eq('特休遞延：提醒消失、記操作人', [near(), store[B].carried, store[B].carriedBy], [0, true, '店長']);

@@ -596,7 +596,7 @@ async function loadBalance(){
       const b = d.data();
       if(b.settled) return;
       const rem = (b.days||0) - (b.used||0);
-      const exp = b.carried ? addMonths(b.expireDate, 12) : b.expireDate;
+      const exp = b.carried ? lvCarryExpire(b.expireDate) : b.expireDate;
       if(rem > 0 && exp >= todayStr) annualBalance += rem;
     });
   }

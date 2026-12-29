@@ -28,12 +28,12 @@ function pbSettleAt(r) {
   return d.toISOString().slice(0, 10);
 }
 
-/** 實際到期日：遞延過的往後一年（算法與特休頁 dateAddExpire(expireDate,12) 一字不差，兩邊才對得上） */
+/** 實際到期日：遞延過的往後一年、同月同日（與 leave-rules.js lvCarryExpire 同算法） */
 function pbExpireOf(b) {
   if (!b.expireDate) return '';
   if (!b.carried) return b.expireDate;
   var d = new Date(b.expireDate);
-  d.setMonth(d.getMonth() + 12); d.setDate(d.getDate() - 1);
+  d.setMonth(d.getMonth() + 12);
   return d.toISOString().split('T')[0];
 }
 

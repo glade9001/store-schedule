@@ -62,7 +62,7 @@ function fetchLeaveSum(empName) {
       const rem = (bd.days||0)-(bd.used||0);
       if(rem<=0) return;
       let expDate = bd.expireDate;
-      if(bd.carried) { const e=new Date(bd.expireDate); e.setFullYear(e.getFullYear()+1); e.setDate(e.getDate()-1); expDate=e.toISOString().split('T')[0]; }
+      if(bd.carried) expDate = lvCarryExpire(bd.expireDate);
       if(todayStr2 <= expDate) annual += rem;
     });
     const pending = ca.pending || [];

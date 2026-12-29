@@ -303,7 +303,7 @@ function calcEmpSummary(empName) {
   batches.filter(b=>!b._legacy).forEach(b=>{
     const remaining = (b.days||0)-(b.used||0);
     if(remaining<=0||b.settled) return;
-    const settleDate = b.carried ? dateAddExpire(b.expireDate, 12) : b.expireDate;
+    const settleDate = b.carried ? lvCarryExpire(b.expireDate) : b.expireDate;
     if(b.carried) {
       if(todayStr<=settleDate) carriedDays+=remaining;
     } else {
@@ -354,7 +354,7 @@ function getExpiringBatches(empName) {
   return batches.filter(b=>{
     if(b._legacy||b.settled) return false;
     if(batchRemain(empName, b)<=0) return false;
-    const expDate = b.carried ? dateAddExpire(b.expireDate, 12) : b.expireDate;
+    const expDate = b.carried ? lvCarryExpire(b.expireDate) : b.expireDate;
     return !!expDate && daysUntil(expDate) <= 30;
   });
 }
@@ -526,7 +526,7 @@ function renderEmpDetail(empName, showBack=true) {
   if(canEdit && hasUrgent) {
     expiringBatches.forEach(b=>{
       const remaining = batchRemain(empName, b);
-      const expDate = b.carried ? dateAddExpire(b.expireDate,12) : b.expireDate;
+      const expDate = b.carried ? lvCarryExpire(b.expireDate) : b.expireDate;
       const canCarry = !b.carried; // 遞延批次不可再延
       html+=`<div class="expire-alert" onclick="openSettleCarryModal('${empName}','${b.id}',${canCarry})">
         <div class="expire-alert-title">⚠️ 特休${expDate<todayStr?'逾期待處理':'到期'}：${b.label||b.note} — 剩 ${remaining} 天（${fmtDate(expDate)} ${expDate<todayStr?'已到期':'到期'}）</div>
@@ -883,7 +883,7 @@ function openSettleCarryModal(empName, batchId, canCarry) {
   const b = batchesAll[empName]?.find(x=>x.id===batchId);
   if(!b) return;
   const remaining = batchRemain(empName, b);
-  const expDate = b.carried ? dateAddExpire(b.expireDate,12) : b.expireDate;
+  const expDate = b.carried ? lvCarryExpire(b.expireDate) : b.expireDate;
 
   document.getElementById('scEmpName').value = empName;
   document.getElementById('scBatchId').value = batchId;
@@ -901,7 +901,7 @@ function openSettleCarryModal(empName, batchId, canCarry) {
     document.getElementById('scHint').textContent='⚠️ 此批次已遞延過，不能再延，到期要折發工資。';
   } else {
     carryBtn.style.display='block';
-    carryBtn.textContent='📌 遞延一年（到 '+fmtDate(dateAddExpire(expDate,12))+'）';
+    carryBtn.textContent='📌 遞延一年（到 '+fmtDate(lvCarryExpire(expDate))+'）';
     document.getElementById('scHint').textContent='⚠️ 此批次特休到期，請選擇折發工資或遞延一年。';
   }
   openModal('settleCarryModal');
