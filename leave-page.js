@@ -157,17 +157,18 @@ async function switchMgmtStore(store) {
   document.querySelectorAll('.store-tab').forEach(b=>b.classList.toggle('active',b.textContent===store));
   const accSnap = await window.db.collection('users').where('store','==',store).get().catch(()=>null);
   if(accSnap) accSnap.forEach(d=>{ const a=d.data(); if(a.empName&&a.displayName) displayNameMap[a.empName]=a.displayName; });
-  await loadAllEmps();
-  renderOverview();
+  currentViewEmp = '';   // 換店後不能還停在上一家店的人
+  try { await loadAllEmps(); } catch(e) { hideLoading(); empList = []; document.getElementById('mainContent').innerHTML = `<div class="empty-state"><div class="empty-icon">📡</div><div>讀取失敗，請再點一次門市</div></div>`; return; }
+  currentTab = 'overview'; switchTab('overview');
 }
 
 // ===== 讀取所有員工 =====
 async function loadAllEmps() {
   showLoading('讀取員工資料...');
   const todayStr = today();
-  const empSnap = await window.db.collection('stores').doc(currentStore).collection('employees').get().catch(()=>null);
+  const empSnap = await withTimeout(window.db.collection('stores').doc(currentStore).collection('employees').get());
   empList = [];
-  if(empSnap) empSnap.forEach(d=>{
+  empSnap.forEach(d=>{
     const data = d.data();
     const effectDate = data.retireDate || data.transferDate;
     const isEffective = ['離職','調走'].includes(data.status) && (!effectDate || todayStr >= effectDate);
@@ -182,13 +183,31 @@ async function loadAllEmps() {
 }
 
 // ===== 讀取特休批次 =====
-async function loadEmpBatches(empName) {
+// 讀不到就記下來、畫面寫「讀取失敗」——原本吞掉錯誤當成沒資料，天數會顯示成 0（2026-12-30）
+// Firestore 沒有逾時機制，連不上會一直等 → 15 秒算失敗
+let loadFail = new Set();
+function withTimeout(p) {
+  let t; return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new Error('連線逾時')), 15000); })]).finally(() => clearTimeout(t));
+}
+async function _tryLoad(key, fn) {
+  try { await withTimeout(fn()); loadFail.delete(key); } catch(e) { console.warn('讀取失敗', e); loadFail.add(key); }
+}
+function loadEmpBatches(empName) { return _tryLoad(`${empName}|b`, () => _loadEmpBatches(empName)); }
+function loadEmpComp(empName)    { return _tryLoad(`${empName}|c`, () => _loadEmpComp(empName)); }
+function isLoadFail(empName) { return loadFail.has(`${empName}|b`) || loadFail.has(`${empName}|c`); }
+async function retryLoad(empName) {
+  showLoading('重新讀取...');
+  await Promise.all([loadEmpBatches(empName), loadEmpComp(empName)]);
+  renderEmpDetail(empName, currentTab==='detail');
+  hideLoading();
+}
+async function _loadEmpBatches(empName) {
   const [batchSnap, leaveSnap, logSnap, annUseSnap, compUseSnap] = await Promise.all([
-    window.db.collection('employees').doc(empName).collection('leaveBatches').get().catch(()=>null),
-    window.db.collection('employees').doc(empName).collection('leaves').doc(new Date().getFullYear().toString()).get().catch(()=>null),
-    window.db.collection('employees').doc(empName).collection('leaveLog').get().catch(()=>null),
-    window.db.collection('employees').doc(empName).collection('annualUsage').get().catch(()=>null),
-    window.db.collection('employees').doc(empName).collection('compUsage').get().catch(()=>null)
+    window.db.collection('employees').doc(empName).collection('leaveBatches').get(),
+    window.db.collection('employees').doc(empName).collection('leaves').doc(new Date().getFullYear().toString()).get(),
+    window.db.collection('employees').doc(empName).collection('leaveLog').get(),
+    window.db.collection('employees').doc(empName).collection('annualUsage').get(),
+    window.db.collection('employees').doc(empName).collection('compUsage').get()
   ]);
 
   // 方案C 日期化使用帳本（唯一真相）
@@ -221,13 +240,13 @@ async function loadEmpBatches(empName) {
 // ===== 讀取補休資料 =====
 // 補休結構：employees/{empName}/comp/{year} -> { earned, used, carried(bool), carriedFrom, settledAt, settledDays }
 // 「本年度」和「遞延」各一份
-async function loadEmpComp(empName) {
+async function _loadEmpComp(empName) {
   const thisYear = new Date().getFullYear();
   const prevYear = thisYear - 1;
 
   const [thisSnap, prevSnap] = await Promise.all([
-    window.db.collection('employees').doc(empName).collection('comp').doc(String(thisYear)).get().catch(()=>null),
-    window.db.collection('employees').doc(empName).collection('comp').doc(String(prevYear)).get().catch(()=>null)
+    window.db.collection('employees').doc(empName).collection('comp').doc(String(thisYear)).get(),
+    window.db.collection('employees').doc(empName).collection('comp').doc(String(prevYear)).get()
   ]);
 
   const thisData = thisSnap?.exists ? thisSnap.data() : { earned:0, used:0 };
@@ -239,7 +258,11 @@ async function loadEmpComp(empName) {
     ? Math.max(0, (prevData.earned||0) - (prevData.used||0) - (prevData.carriedUsed||0))
     : 0;
 
+  // 去年沒結算也沒遞延的：跨年後照樣列出來，直到結算或遞延（2026-12-30）
+  const overdueRemaining = !prevData.carried && !prevData.settled ? Math.max(0, (prevData.earned||0) - (prevData.used||0)) : 0;
+
   compDataAll[empName] = {
+    overdue: overdueRemaining > 0 ? { year: prevYear, remaining: overdueRemaining } : null,
     current: {
       year: thisYear,
       earned: thisData.earned||0,
@@ -351,6 +374,7 @@ function getExpiringComp(empName) {
   const now = new Date();
   const isDecember = now.getMonth() === 11;
 
+  if(cd.overdue) result.push({ type:'overdue', year: cd.overdue.year, remaining: cd.overdue.remaining, canCarry: true });
   // 本年度補休：12月到期
   if(isDecember && cd.current && !cd.current.settled && !cd.current.carriedOut && cd.current.remaining > 0) {
     result.push({ type:'current', year: cd.current.year, remaining: cd.current.remaining, canCarry: true });
@@ -399,8 +423,14 @@ function renderOverview() {
   // 本月到期警示
   const expiring = empList.filter(emp=>getExpiringBatches(emp.name).length>0||getExpiringComp(emp.name).length>0);
   if(expiring.length>0) {
-    html+=`<div class="alert-banner" style="cursor:pointer;" onclick="switchTab('detail')"><div class="alert-banner-icon">⏰</div><div class="alert-banner-text">有 ${expiring.length} 位員工的特休/補休本月到期，須在薪資送出前完成處理！</div><div style="font-size:16px;">›</div></div>`;
+    html+=`<div class="alert-banner" style="margin-bottom:0;border-radius:12px 12px 0 0;border-bottom:none;"><div class="alert-banner-icon">⏰</div><div class="alert-banner-text">有 ${expiring.length} 位員工的特休／補休到期，薪資送出前要處理</div></div>`;
   }
+
+  if(expiring.length>0) html+=`<div class="exp-list">`+expiring.map(emp=>{
+    const a = getExpiringBatches(emp.name), c = getExpiringComp(emp.name);
+    const txt = [...a.map(b=>`特休 ${batchRemain(emp.name,b)} 天`), ...c.map(x=>`${x.type==='overdue'?'去年補休':x.type==='carried'?'遞延補休':'補休'} ${x.remaining} 天${x.type==='overdue'?'（逾期）':''}`)].join('、');
+    return `<button class="exp-row" onclick="openEmpDetail('${emp.name.replace(/'/g,"\\'")}','${a.length?'annual':'comp'}')"><b>${getDN(emp.name)}</b><span>${txt}</span><i>›</i></button>`;
+  }).join('')+`</div>`;
 
   // 員工卡片
   html += empList.map(emp => {
@@ -419,7 +449,9 @@ function renderOverview() {
           <div class="emp-name">${getDN(emp.name)}${hasExpiring?` <span style="color:var(--danger);font-size:11px;">⚠️ 待處理</span>`:''}</div>
           <div class="emp-role">${emp.role||''}</div>
           <div class="leave-chips">
-            ${needSetup
+            ${isLoadFail(emp.name)
+              ? `<span class="lchip warn">📡 讀取失敗，點進去重試</span>`
+              : needSetup
               ? `<span class="lchip warn">⚠️ 尚未建檔</span>`
               : `<span class="lchip annual">特休 ${bk.annual.balance} 天</span>
                  <span class="lchip comp">補休 ${bk.comp.balance} 天</span>
@@ -442,7 +474,8 @@ function renderMyView() {
   renderEmpDetail(myName(), false);
 }
 
-function openEmpDetail(empName) {
+function openEmpDetail(empName, tab) {
+  if(tab) { pbTab = tab; pbShowAll = false; }
   currentViewEmp = empName;
   currentTab = 'detail';
   document.querySelectorAll('.tab-item').forEach(el=>el.classList.remove('active'));
@@ -491,6 +524,11 @@ function renderEmpDetail(empName, showBack=true) {
     ${canEdit?`<button onclick="openHireDateModal('${empName}')" style="margin-left:auto;background:#f1f3f4;border:none;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;">✏️ 修改到職日</button>`:''}
   </div>`;
 
+  if(isLoadFail(empName)) {
+    el.innerHTML = html + `<div class="empty-state"><div class="empty-icon">📡</div><div>讀取失敗，天數沒有顯示</div><button class="modal-action" style="margin-top:14px;max-width:220px;" onclick="retryLoad('${empName.replace(/'/g,"\\'")}')">重試</button></div>`;
+    return;
+  }
+
   // ⚠️ 到期待處理警示（本月）
   if(canEdit && hasUrgent) {
     expiringBatches.forEach(b=>{
@@ -504,8 +542,8 @@ function renderEmpDetail(empName, showBack=true) {
     });
     expiringComp.forEach(c=>{
       html+=`<div class="expire-alert warn-type" onclick="openCompSettleModal('${empName}',${c.year},${c.canCarry})">
-        <div class="expire-alert-title">${c.canCarry?'⚠️':'🚨'} 補休到期（${c.year}年度）— 剩 ${c.remaining} 天（12/31 到期${c.canCarry?''+'':'，不可再延'}）</div>
-        <div class="expire-alert-sub">點擊選擇「到 12 月薪資結算」${c.canCarry?'或「遞延至明年12/31」':''}</div>
+        <div class="expire-alert-title">${c.canCarry?'⚠️':'🚨'} ${c.type==='overdue'?'補休逾期待處理':'補休到期'}（${c.year}年度）— 剩 ${c.remaining} 天（${c.type==='overdue'?`${c.year}/12/31 已到期`:'12/31 到期'}${c.canCarry?'':'，不可再延'}）</div>
+        <div class="expire-alert-sub">點擊選擇「到薪資頁結算」${c.canCarry?`或「遞延至 ${+c.year+1}/12/31」`:''}</div>
       </div>`;
     });
   }
@@ -664,10 +702,21 @@ async function revokeCompEarn(empName, date, ts) {
 }
 
 // 手動補登 / 移除使用日（管理者）— 寫帳本 + 重算快取，與排班同一套邏輯
-async function addUsageDay(empName, type) {
-  const dateStr = prompt(`補登${type==='annual'?'特休':'補休'}使用日期（YYYY-MM-DD）：`, today());
-  if(!dateStr) return;
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) { showToast('⚠️ 日期格式需 YYYY-MM-DD'); return; }
+function addUsageDay(empName, type) {
+  if(!isManager()) return;
+  document.getElementById('usageEmpName').value = empName;
+  document.getElementById('usageType').value = type;
+  document.getElementById('usageTitle').textContent = `補登休${type==='annual'?'特休':'補休'}：${getDN(empName)}`;
+  document.getElementById('usageDate').value = today();
+  openModal('usageModal');
+}
+async function saveUsageDay() {
+  const empName = document.getElementById('usageEmpName').value, type = document.getElementById('usageType').value;
+  const dateStr = document.getElementById('usageDate').value;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) { showToast('⚠️ 請選日期'); return; }
+  // 一天一筆：已經有的再存會把排班表畫的來源蓋掉
+  if(((type==='annual'?annUsageAll:compUsageAll)[empName]||[]).some(u=>u.date===dateStr)) { showToast(`⚠️ ${fmtDate(dateStr)} 已經有紀錄了`); return; }
+  closeModal('usageModal');
   const yearStr = dateStr.slice(0,4);
   const savedBy = currentUser?.displayName || currentUser?.empName || '';
   const empRef = window.db.collection('employees').doc(empName);
@@ -722,6 +771,7 @@ function switchTab(tab) {
   document.getElementById(`tab-${tab}`)?.classList.add('active');
   if(tab==='overview') renderOverview();
   else if(currentViewEmp) renderEmpDetail(currentViewEmp,true);
+  else document.getElementById('mainContent').innerHTML=`<div class="empty-state"><div class="empty-icon">👆</div><div>先在「總覽」點一位員工</div></div>`;
 }
 
 // ===== 到職日設定 =====
@@ -733,7 +783,7 @@ function openHireDateModal(empName) {
   document.getElementById('manualDaysGroup').style.display = isPartTime?'block':'none';
   document.getElementById('autoDaysPreview').style.display = 'none';
   const rawBatches = batchesAll[empName]||[];
-  const hireDate = getHireDateFromBatches(rawBatches);
+  const hireDate = getHireDate(empName);   // 系統到職日優先；用批次倒推會把資深員工的日期帶錯
   document.getElementById('hireDateInput').value = hireDate||'';
   document.getElementById('hireDateInput').oninput = ()=>previewHireDate(isPartTime);
   // 僅系統管理員顯示「略過已到期批次」選項
@@ -744,13 +794,19 @@ function openHireDateModal(empName) {
     skipCheck.checked = false;
     skipCheck.onchange = () => previewHireDate(isPartTime);
   }
+  const lock = rawBatches.some(lockedBatch);
+  document.getElementById('hireDateKeepHint').style.display = lock ? 'block' : 'none';
+  if(lock) { document.getElementById('manualDaysGroup').style.display = 'none'; if(skipGroup) skipGroup.style.display = 'none'; }
   openModal('hireDateModal');
 }
+// 已結算（付過錢）或已遞延的批次：改到職日時不能刪掉重建，否則紀錄消失、會再付一次
+function lockedBatch(b) { return !b._legacy && (!!b.settled || !!b.carried); }
 
 function previewHireDate(isPartTime) {
   const hireDate = document.getElementById('hireDateInput').value;
   const preview = document.getElementById('autoDaysPreview');
-  if(!hireDate||isPartTime){ preview.style.display='none'; return; }
+  const lock = (batchesAll[document.getElementById('hireDateEmpName').value]||[]).some(lockedBatch);
+  if(!hireDate||isPartTime||lock){ preview.style.display='none'; return; }
   const skipExpired = document.getElementById('skipExpiredCheck')?.checked || false;
   let schedule = calcBatchSchedule(hireDate);
   if(skipExpired) {
@@ -770,16 +826,25 @@ async function saveHireDate() {
   const emp = empList.find(e=>e.name===empName)||{};
   const isPartTime = (emp.role||'').includes('工讀');
 
-  showLoading('建立批次中...');
+  showLoading('儲存中...');
   try{
     const batchRef = window.db.collection('employees').doc(empName).collection('leaveBatches');
-    const oldSnap = await batchRef.get();
-    for(const d of oldSnap.docs) await d.ref.delete();
+    const oldSnap = await batchRef.get();   // 重讀：別的視窗可能剛結算過
+    const keep = oldSnap.docs.some(d => lockedBatch(d.data()));
+    if(!keep && oldSnap.docs.length) {
+      hideLoading();
+      if(!confirm(`會刪掉現有 ${oldSnap.docs.length} 個特休批次，依 ${fmtDate(hireDate)} 重新建立。確定嗎？`)) return;
+      showLoading('建立批次中...');
+    }
+    const wb = window.db.batch();   // 刪舊建新一次寫入，斷線不會只做一半
+    if(!keep) oldSnap.docs.forEach(d => wb.delete(d.ref));
 
-    if(isPartTime) {
+    if(keep) {
+      // 只改到職日，批次原封不動
+    } else if(isPartTime) {
       const manualDays = parseInt(document.getElementById('manualAnnualDays').value)||0;
       if(manualDays>0) {
-        await batchRef.add({ grantDate:hireDate, expireDate:dateAddExpire(hireDate,12), days:manualDays, used:0, label:'手動建檔（工讀生）', carried:false, settled:false, createdAt:today() });
+        wb.set(batchRef.doc(), { grantDate:hireDate, expireDate:dateAddExpire(hireDate,12), days:manualDays, used:0, label:'手動建檔（工讀生）', carried:false, settled:false, createdAt:today() });
       }
     } else {
       const skipExpired = document.getElementById('skipExpiredCheck')?.checked || false;
@@ -789,12 +854,14 @@ async function saveHireDate() {
         schedule = schedule.filter(b => b.expireDate > todayStr);
       }
       for(const b of schedule) {
-        await batchRef.add({ ...b, used:0, carried:false, settled:false, createdAt:today(), historicalSetup: skipExpired||false });
+        wb.set(batchRef.doc(), { ...b, used:0, carried:false, settled:false, createdAt:today(), historicalSetup: skipExpired||false });
       }
     }
 
     const year = new Date().getFullYear().toString();
-    await window.db.collection('employees').doc(empName).collection('leaves').doc(year).set({ hireDate },{ merge:true });
+    wb.set(window.db.collection('employees').doc(empName).collection('leaves').doc(year), { hireDate },{ merge:true });
+    await wb.commit();
+    if(!keep) await recomputeCountersClient(empName, year);   // 新批次的「已用」依帳本重算
     // 🌟 同步門市員工檔 startDate（供薪資「到職前不顯示」篩選）
     // ⚠️ 調店進來的員工 startDate=調入本店日，不可被到職日覆蓋——到職日(年資)持續累積、與本店薪資起算分離
     const _st = emp.store || currentStore;
@@ -806,7 +873,7 @@ async function saveHireDate() {
       if(u.data().preStartUntil) await u.ref.update({ preStartUntil: firebase.firestore.Timestamp.fromDate(new Date(`${hireDate}T00:00:00+08:00`)) });
     }
 
-    showToast('✅ 已設定到職日並建立批次');
+    showToast(keep ? '✅ 已改到職日，特休批次沒有變動' : '✅ 已設定到職日並建立批次');
     closeModal('hireDateModal');
     await loadEmpBatches(empName);
     renderEmpDetail(empName, true);
@@ -838,7 +905,7 @@ function openSettleCarryModal(empName, batchId, canCarry) {
     document.getElementById('scHint').textContent='⚠️ 此批次已遞延過，不能再延，到期要折發工資。';
   } else {
     carryBtn.style.display='block';
-    carryBtn.textContent='📌 遞延一年（到 '+fmtDate(dateAdd(expDate,12))+'）';
+    carryBtn.textContent='📌 遞延一年（到 '+fmtDate(dateAddExpire(expDate,12))+'）';
     document.getElementById('scHint').textContent='⚠️ 此批次特休到期，請選擇折發工資或遞延一年。';
   }
   openModal('settleCarryModal');
@@ -889,7 +956,8 @@ function openCompSettleModal(empName, compYear, canCarry) {
   const cd = compDataAll[empName];
   if(!cd) return;
   const isCarried = String(compYear) === String(cd.carried?.year);
-  const data = isCarried ? cd.carried : cd.current;
+  const isOverdue = String(compYear) === String(cd.overdue?.year);
+  const data = isCarried ? cd.carried : isOverdue ? cd.overdue : cd.current;
   if(!data) return;
 
   document.getElementById('csEmpName').value = empName;
@@ -900,7 +968,7 @@ function openCompSettleModal(empName, compYear, canCarry) {
     員工：<b>${getDN(empName)}</b><br>
     年度：<b>${compYear} 年度補休</b>${isCarried?' <span style="color:var(--warn);">(遞延批，不可再延)</span>':''}<br>
     剩餘天數：<b style="color:var(--danger);">${data.remaining} 天</b><br>
-    到期日：<b>12/31</b>`;
+    到期日：<b>${isCarried ? cd.current.year : compYear}/12/31</b>${isOverdue?' <span style="color:var(--danger);">（已逾期）</span>':''}`;
 
   const carryBtn = document.getElementById('csCarryBtn');
   if(!canCarry) {
@@ -908,7 +976,8 @@ function openCompSettleModal(empName, compYear, canCarry) {
     document.getElementById('csHint').textContent='🚨 此補休為遞延批，不可再延，請結算薪資。';
   } else {
     carryBtn.style.display='block';
-    document.getElementById('csHint').textContent='⚠️ 12月底補休即將到期，請選擇折發工資或遞延。';
+    carryBtn.textContent=`📌 遞延至 ${+compYear+1}/12/31`;
+    document.getElementById('csHint').textContent=isOverdue?'⚠️ 去年的補休已經到期，請選擇折發工資或遞延。':'⚠️ 12月底補休即將到期，請選擇折發工資或遞延。';
   }
   openModal('compSettleModal');
 }
@@ -917,6 +986,13 @@ async function doCompSettle() {
   const empName = document.getElementById('csEmpName').value;
   const compYear = document.getElementById('csCompYear').value;
   closeModal('compSettleModal');
+  if(String(compYear) === String(compDataAll[empName]?.overdue?.year)) {
+    // 逾期的：10 號前上個月薪資通常還在做 → 去上個月；已發布的話薪資頁會請人切到下個月，那邊也會列
+    const [y, m, d] = today().split('-').map(Number);
+    const ym = d >= 10 ? `${y}-${String(m).padStart(2,'0')}` : m === 1 ? `${y-1}-12` : `${y}-${String(m-1).padStart(2,'0')}`;
+    if(confirm(`${getDN(empName)} 的${compYear}年度補休要在薪資頁結算，金額會自動計入 ${ym.replace('-','年')}月薪資。\n\n現在前往薪資頁嗎？`)) location.href = `salary.html?month=${ym}`;
+    return;
+  }
   // 補休（含去年遞延的）都是 12/31 到期 → 在當年 12 月薪資結算
   goSalaryForExpiry(`${new Date().getFullYear()}-12-31`, `${getDN(empName)} 的${compYear}年度補休`);
 }
@@ -928,13 +1004,15 @@ async function doCompCarry() {
   if(!canCarry){ showToast('⚠️ 此補休不可再遞延'); return; }
   const cd = compDataAll[empName];
   if(!cd) return;
-  if(!confirm(`確定將 ${getDN(empName)} ${compYear}年度補休遞延至明年12/31？遞延後不可再延。`)) return;
+  if(!confirm(`確定將 ${getDN(empName)} ${compYear}年度補休遞延至 ${+compYear+1}/12/31？遞延後不可再延。`)) return;
   showLoading('遞延中...');
   try{
     const compRef = window.db.collection('employees').doc(empName).collection('comp').doc(String(compYear));
     // 只寫標記：取得／使用由帳本重算，不拿畫面上的數字蓋回去
     await compRef.set({ carried:true, carriedAt:today() },{ merge:true });
-    showToast('✅ 補休已遞延至明年12/31');
+    // 補辦去年的遞延：今年已休的要改成先扣遞延的
+    if(String(compYear) < today().slice(0,4)) await recalcCompCarriedFirst(empName, today().slice(0,4));
+    showToast(`✅ 補休已遞延至 ${+compYear+1}/12/31`);
     closeModal('compSettleModal');
     await loadEmpComp(empName);
     renderEmpDetail(empName, true);
@@ -1063,7 +1141,9 @@ async function openReport() {
   let rows = empList.map(emp=>{
     const s = calcEmpSummary(emp.name);
     const batches = (batchesAll[emp.name]||[]).filter(b=>!b._legacy);
-    const totalGranted = batches.reduce((a,b)=>a+(b.days||0),0);
+    // 今年可休＝今年已休＋今年結算＋現在還剩（原本把歷年批次都加進分母，年資越久達成率越低）
+    const settledY = batches.filter(b=>b.settled&&String(b.settledAt||'').startsWith(String(year))).reduce((a,b)=>a+(parseFloat(b.settledDays)||0),0);
+    const totalGranted = s.usedAnnual + settledY + Math.max(0, getBooks(emp.name).annual.balance);
     const rate = totalGranted>0?Math.round((s.usedAnnual/totalGranted)*100):null;
     const rateClass = rate===null?'':rate>=70?'high':rate>=30?'mid':'low';
     return { emp, s, totalGranted, rate, rateClass };
@@ -1074,9 +1154,10 @@ async function openReport() {
     <div class="report-title">📊 ${year} 年度特補休報表 — ${currentStore}</div>
     <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">產出：${new Date().toLocaleString('zh-TW')}</div>
     <table class="report-table">
-      <tr><th>員工</th><th>發放</th><th>已休</th><th>達成率</th><th>特休剩</th><th>補休剩</th></tr>
+      <tr><th>員工</th><th>今年可休</th><th>已休</th><th>達成率</th><th>特休剩</th><th>補休剩</th></tr>
       ${rows.map(({emp,s,totalGranted,rate,rateClass})=>{
         const rowClass = rate!==null&&rate<30?'danger-row':'';
+        if(isLoadFail(emp.name)) return `<tr><td><b>${getDN(emp.name)}</b></td><td colspan="5">讀取失敗，請重新整理</td></tr>`;
         const bk = getBooks(emp.name);   // 與明細頁存摺同一個數字
         return `<tr class="${rowClass}">
           <td><b>${getDN(emp.name)}</b><br><span style="font-size:10px;color:var(--text-muted);">${emp.role||''}</span></td>

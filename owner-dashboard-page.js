@@ -596,6 +596,11 @@ async function loadLeaveEstimate(){
         items.push(Object.assign({kind:'特休', label:b.label||b.note||'', days:rem, due, canCarry:!b.carried, mustSettle:!!b.carried, overdue:due<curYm, amt:Math.round(rem*dw)},base));
       });
     }catch(err){}
+    try{   // 去年補休沒結算也沒遞延 → 列進「已過期」
+      const ps=await window.db.collection('employees').doc(e.name).collection('comp').doc(String(yr-1)).get(), p=ps.exists?ps.data():{};
+      const od=!p.carried&&!p.settled?Math.max(0,n(p.earned)-n(p.used)):0;
+      if(od>0) items.push(Object.assign({kind:'補休', label:`${yr-1} 年度`, days:od, due:`${yr-1}-12`, canCarry:true, mustSettle:false, overdue:true, amt:Math.round(od*dw)},base));
+    }catch(err){}
     try{
       if(window.caCompAvailability){
         const ca=await caCompAvailability(e.name);

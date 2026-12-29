@@ -68,5 +68,51 @@ const earn = (date, days) => merge(`${E}/leaveLog/${date.slice(0, 7)}`, { record
   eq('舊視窗不能把已遞延的折現', [alerts.length, store[`${E}/comp/2026`].earned], [1, 1]);
   await run(lv, `undoCompCarry('甲',2026)`);
   eq('取消遞延後兩邊都回來', [run(lv, `getExpiringComp('甲').length`), items(await openSalary()).map(i => i.key)], [1, ['comp:2026#3']]);
+
+  // ── 跨年：去年沒處理的補休（2027 年 1 月）──
+  const at = (c, iso) => { c.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [iso])); } }; };
+  at(lv, '2027-01-05T10:00:00+08:00'); run(lv, `today=()=>'2027-01-05'`);
+  merge(`${E}/leaveLog/2027-01`, { records: { __union: [{ type: 'comp_earn', date: '2027-01-01', days: 1, source: 'holiday' }] } }); store[`${E}/comp/2027`] = { earned: 1, used: 0 };
+  await load();
+  eq('跨年後特補休頁列逾期', JSON.parse(run(lv, `JSON.stringify(getExpiringComp('甲').map(x=>[x.type,x.year,x.remaining,x.canCarry]))`)), [['overdue', 2026, 1, true]]);
+  store['sal'] = null; delete store['sal'];
+  const jan = async () => { const x = await openSalary(); run(x, `currentMonth='2027-01'`); await run(x, 'loadLeaveData()'); return x; };
+  let j = await jan();
+  eq('1 月薪資頁列逾期', items(j).map(i => [i.key, i.days]), [['comp:2026#3', 1]]);
+  const snap0 = clone(store);
+  await settle(j, 1000);
+  eq('逾期結算：錢進 1 月、只扣去年的', [paid(), store[`${E}/comp/2026`].earned, store[`${E}/comp/2027`].earned, run(j, `compDataMap['甲'].current.earned`)], [1000, 0, 1, 1]);
+  eq('結算後不再列', items(await jan()), []);
+  Object.keys(store).forEach(k => delete store[k]); Object.assign(store, snap0);
+  store[`${E}/compUsage/2027-01-03`] = { date: '2027-01-03' };
+  await load();
+  lv.document.getElementById('csCompYear').value = '2026';
+  await run(lv, 'doCompCarry()');
+  eq('逾期補辦遞延：今年已休的先扣遞延', [run(lv, `getExpiringComp('甲').length`), store[`${E}/comp/2026`].carriedUsed, store[`${E}/comp/2027`].used, run(lv, `getBooks('甲').comp.balance`)], [0, 1, 0, 1]);
+
+  // ── 修改到職日：已結算／遞延的批次不能刪 ──
+  let nid = 0; const wbOps = [];
+  lv.db.batch = () => { const q = []; return { delete: r => q.push(() => delete store[r.path]), set: (r, d, o) => q.push(() => { if (!(o && o.merge)) store[r.path] = {}; merge(r.path, d); }), commit: async () => { q.forEach(f => f()); wbOps.push(q.length); } }; };
+  const path = (p) => { const d = doc(p); d.path = p; d.collection = c => pcoll(p + '/' + c); d.get = async () => { const x = snap(p); x.ref = d; return x; }; return d; };
+  const pcoll = p => { const c = coll(p), q = { doc: id => path(p + '/' + (id || 'new' + (++nid))), where: () => ({ get: async () => ({ docs: [], forEach() {} }) }), get: async () => { const r = await c.get(); r.docs.forEach(x => { x.ref = path(p + '/' + x.id); }); return r; } }; return q; };
+  lv.db.collection = pcoll;
+  const batches = () => Object.keys(store).filter(k => k.startsWith(`${E}/leaveBatches/`)).sort();
+  const setHire = async d => { lv.document.getElementById('hireDateEmpName').value = '甲'; lv.document.getElementById('hireDateInput').value = d; await run(lv, 'saveHireDate()'); };
+  store[`${E}/leaveBatches/a`] = { label: '滿6個月', grantDate: '2026-01-01', expireDate: '2026-06-30', days: 3, used: 0, settled: true, settledDays: 3 };
+  store[`${E}/leaveBatches/b`] = { label: '滿1年', grantDate: '2026-07-01', expireDate: '2027-06-30', days: 7, used: 0, settled: false, carried: false };
+  await setHire('2025-06-01');
+  eq('有結算過：只改到職日、批次不動', [batches().length, store[`${E}/leaveBatches/a`].settled, store[`${E}/leaves/2027`].hireDate], [2, true, '2025-06-01']);
+  store[`${E}/leaveBatches/a`].settled = false;
+  await setHire('2025-07-01');
+  eq('沒結算過：照舊重建', [batches().length, store[`${E}/leaveBatches/a`] === undefined], [2, true]);
+
+  // ── 讀取失敗不能顯示成 0 天 ──
+  const good = lv.db.collection; lv.db.collection = () => { throw new Error('offline'); };
+  const cw = console.warn; console.warn = () => {}; await load(); console.warn = cw;
+  eq('讀取失敗有標記', run(lv, `isLoadFail('甲')`), true);
+  lv.db.collection = good; await load();
+  eq('重試成功就清掉', run(lv, `isLoadFail('甲')`), false);
+  const f = await openSalary(); run(f, `leaveLoadFail.add('甲');alignBeforeSettle=async()=>true;loadLeaveData=async()=>{}`); alerts.length = 0;
+  await run(f, `openExpirySettleModal('甲')`); eq('薪資頁沒讀齊不給結算', alerts.length, 1);
   done();
 })().catch(e => { console.error(e); process.exit(1); });

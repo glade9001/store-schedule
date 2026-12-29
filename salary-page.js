@@ -54,6 +54,7 @@ async function loadLeaveData() {
   batchDataMap = {};
   compDataMap = {};
   compLogMap = {};
+  leaveLoadFail = new Set();
   try {
     await Promise.all(empList.map(async emp => {
       const [leaveSnap, batchSnap, compSnap, compPrevSnap, leaveLogSnap, compUseSnap, annUseSnap] = await Promise.all([
@@ -82,6 +83,7 @@ async function loadLeaveData() {
         current: { earned: cd.earned||0, used: cd.used||0, remaining: Math.max(0,(cd.earned||0)-(cd.used||0)), settled: cd.settled||false,
           carriedOut: cd.carried===true && !cd.settled },   // 已遞延到明年底 → 不列入到期結算（2026-12-30）
         carried: carriedRem > 0 ? { remaining: carriedRem, year: prevYear, settled: cpd.settled||false } : null,
+        overdue: !cpd.carried && !cpd.settled && (cpd.earned||0) > (cpd.used||0) ? { year: prevYear, remaining: (cpd.earned||0)-(cpd.used||0) } : null,
         totalRemaining: Math.max(0,(cd.earned||0)-(cd.used||0)) + carriedRem
       };
 
@@ -118,7 +120,8 @@ async function loadLeaveData() {
         const canUse = Math.min(b.days - b.used, toConsume);
         if(canUse > 0) { b.used += canUse; toConsume -= canUse; }
       }
-      compSettleSeq[emp.name] = compSettleCount(leaveLogSnap, year);
+      compSettleSeq[emp.name] = { [year]: compSettleCount(leaveLogSnap, year), [prevYear]: compSettleCount(leaveLogSnap, prevYear) };
+      if([leaveSnap, batchSnap, compSnap, compPrevSnap, leaveLogSnap, compUseSnap, annUseSnap].some(s => !s)) leaveLoadFail.add(emp.name);
       compLogMap[emp.name] = earnBatches.filter(b => b.days > 0);
     }));
   } catch(e) { console.warn('特補休讀取失敗:', e); }
@@ -572,7 +575,8 @@ function payslipAnnual(empName) {
 // 同一年的補休可以結算不只一次：結算後才發的國定假日補休（例：12/9 結算、12/18 發布班表又發 12/25 那天）。
 // 原本整年只有一把 key「comp:年」，結算過就再也不列 → 剩的天數換不了錢（2026-12-30 店長回報）。
 // 第 2 次起 key 加序號；序號看帳本已結算幾次，兩個視窗同時辦會拿到同一把 key，仍然擋得住重複付款。
-let compSettleSeq = {};
+let compSettleSeq = {};          // 員工 → { 年: 帳本已結算幾次 }
+let leaveLoadFail = new Set();   // 特補休資料沒讀齊的人：不給結算（少讀使用紀錄會多付）
 function compSettleCount(leaveLogSnap, year) {
   const keys = new Set();
   if(leaveLogSnap) leaveLogSnap.forEach(d => (d.data().records || []).forEach(r => {
@@ -597,12 +601,15 @@ function expiryItemsOf(empName) {
       if(days > 0) items.push({ key: `batch:${b.id}`, kind: 'annual', batchId: b.id, days, label: `特休「${b.label || b.note || '批次'}」${exp.slice(5).replace('-', '/')} 到期${b.carried ? '（遞延過）' : ''}` });
     });
   }
+  // 去年補休沒結算也沒遞延：跨年後每個月都列，直到處理（2026-12-30）
+  const od = compDataMap[empName]?.overdue;
+  if(od) items.push({ key: compSettleKey(od.year, compSettleSeq[empName]?.[od.year] || 0), kind: 'comp', year: od.year, days: od.remaining, label: `${od.year} 年補休 12/31 已到期（逾期）` });
   if(currentMonth.endsWith('-12')) {
     const cd = compDataMap[empName];
     if(cd && cd.carried && cd.carried.remaining > 0)
       items.push({ key: `compCarried:${cd.carried.year}`, kind: 'compCarried', year: cd.carried.year, days: cd.carried.remaining, label: `去年遞延補休 12/31 到期（不能再遞延）` });
     if(cd && cd.current && !cd.current.settled && !cd.current.carriedOut && cd.current.remaining > 0)
-      items.push({ key: compSettleKey(year, compSettleSeq[empName] || 0), kind: 'comp', year, days: cd.current.remaining, label: `${year} 年補休 12/31 到期` });
+      items.push({ key: compSettleKey(year, compSettleSeq[empName]?.[year] || 0), kind: 'comp', year, days: cd.current.remaining, label: `${year} 年補休 12/31 到期` });
   }
   const rec = getSalaryRecord(empName), done = (rec && rec.expirySettled) || [];
   return items.filter(it => !done.includes(it.key));
@@ -629,6 +636,7 @@ async function openExpirySettleModal(empName) {
   if(!await alignBeforeSettle()) return;
   try { await loadLeaveData(); } catch(e) { /* 讀不到就用記憶體現有值 */ }
   hideLoading();
+  if(leaveLoadFail.has(empName)) { alert('特補休資料沒讀完整，先不能結算，請確認網路後再試一次。'); return; }
   const items = expiryItemsOf(empName);
   if(!items.length) { showToast('已經沒有要結算的項目'); renderExpirySettleBanner(); return; }
   const rec = getSalaryRecord(empName), emp = empList.find(e => e.name === empName);
@@ -1169,6 +1177,7 @@ async function recalcComp(empName, year) {
   ];
   if(carriedActive) _writes.push(prevRef.set({ carriedUsed }, { merge: true }));
   await Promise.all(_writes);
+  if(y !== currentMonth.slice(0, 4)) return;   // 重算去年的：畫面上的「今年」不能被蓋掉
   if(!compDataMap[empName]) compDataMap[empName] = { current:{}, carried:null, totalRemaining:0 };
   {
     compDataMap[empName].current = { ...compDataMap[empName].current, earned, used: currentUsed, remaining: earned - currentUsed };

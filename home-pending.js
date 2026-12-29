@@ -200,6 +200,13 @@ async function loadPendingItems() {
               }
             });
 
+            // === 3-2. 去年補休沒結算也沒遞延（跨年後持續提醒，2026-12-30）===
+            if(compPrevSnap?.exists) {
+              const op = compPrevSnap.data();
+              const od = !op.carried && !op.settled ? Math.max(0,(op.earned||0)-(op.used||0)) : 0;
+              if(od > 0) storePending.push({ type:'補休逾期', desc:`${store}｜${empDisplayName} ${prevYear}年補休剩 ${od} 天已到期還沒處理，請結算或遞延`, link:'leave.html', color:'var(--danger)' });
+            }
+
             // === 4. 補休本月（12月）到期提醒 ===
             if(isDecember) {
               // 本年度補休：取得／使用從帳本算（item.compAv＝comp-avail.js，2026-10-15；comp/{年}.earned/used 統計欄會漂）

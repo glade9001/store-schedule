@@ -57,6 +57,7 @@
         <label>到職日期</label>
         <input type="date" id="hireDateInput">
       </div>
+      <div id="hireDateKeepHint" class="danger-hint" style="display:none;">有已結算或已遞延的特休，只會改到職日，特休批次不變。</div>
       <div id="manualDaysGroup" style="display:none;">
         <div class="private-hint">📝 工讀生特休規則尚未定案，請手動輸入年度特休天數</div>
         <div class="form-field">
@@ -94,6 +95,20 @@
       <div class="form-field"><label>說明（如：滿6個月、滿1年）</label><input type="text" id="addBatchNote" placeholder="說明"></div>
       <button class="modal-action" onclick="saveAddBatch()">新增批次</button>
       <button class="modal-cancel" onclick="closeModal('addBatchModal')">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 補登休假 Modal ===== -->
+<div class="modal-overlay" id="usageModal" onclick="if(event.target===this)closeModal('usageModal')">
+  <div class="modal-box">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="usageTitle">補登休假</div>
+    <div class="modal-body">
+      <input type="hidden" id="usageEmpName"><input type="hidden" id="usageType">
+      <div class="form-field"><label>哪一天休的</label><input type="date" id="usageDate"></div>
+      <button class="modal-action" onclick="saveUsageDay()">補登 1 天</button>
+      <button class="modal-cancel" onclick="closeModal('usageModal')">取消</button>
     </div>
   </div>
 </div>
