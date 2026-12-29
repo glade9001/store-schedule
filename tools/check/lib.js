@@ -109,7 +109,7 @@ function loadFront(files, extra) {
   const els = {};
   const ctx = Object.assign({
     console, Date, Math, JSON, Promise, URLSearchParams, setTimeout, clearTimeout, setInterval: () => 0,
-    window: { db: fakeDb() }, firebase: fakeFirebase(),
+    window: { db: fakeDb() }, addEventListener() {}, firebase: fakeFirebase(),
     document: { getElementById: id => (els[id] = els[id] || el()), createElement: el, head: { appendChild() {} }, body: el(), querySelector: () => el(), querySelectorAll: () => [], visibilityState: 'visible', addEventListener() {} },
     localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} }, location: { search: '', href: '' }, navigator: { userAgent: 'node' },
   }, extra || {});
