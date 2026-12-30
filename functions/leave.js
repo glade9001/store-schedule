@@ -2,7 +2,7 @@
 // 拆法：只有這個功能用到的放這裡，兩個以上功能用到的放 common.js。新增共用小函式請放 common.js。
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { onDocumentWritten, onDocumentCreated, onDocumentWrittenWithAuthContext } = require("firebase-functions/v2/firestore");
-const { LINE_TOKEN, VAPID_PRIVATE, fixStoreName, notifyOneEmp } = require("./common");
+const { empGone, LINE_TOKEN, VAPID_PRIVATE, fixStoreName, notifyOneEmp } = require("./common");
 
 // ===== LINE 通知：事件推播（步驟3、4）=====
 
@@ -17,7 +17,7 @@ exports.onLeaveNego = onDocumentCreated(
     const token = { line: LINE_TOKEN.value(), vapid: VAPID_PRIVATE.value() };
     const es = await db.collection("stores").doc(store).collection("employees").get().catch(() => null);
     let mgr = ""; const active = new Set();
-    if (es) es.forEach((x) => { const e = x.data() || {}; if (e.status === "離職" || e.status === "調走") return; active.add(x.id); if (e.role === "店長" && !mgr) mgr = e.displayName || x.id; });
+    if (es) es.forEach((x) => { const e = x.data() || {}; if (empGone(e)) return; active.add(x.id); if (e.role === "店長" && !mgr) mgr = e.displayName || x.id; });
     // 2026-09-07：收件人從「全店員工」縮到「當天有劃休的人」——只有他們動得了假，其他人收到也幫不上忙。
     // 名額是特/補/排一起計（見 leave-request-page isApplyBlocked），故三種假別都算佔位、都值得問。
     const lrSnap = await db.collection("stores").doc(store).collection("leaveRequests")

@@ -107,7 +107,7 @@ async function loadPendingItems() {
           storePending.push(..._lvCached);
         } else if(empSnap) {
           const emps = [];
-          empSnap.forEach(d => { if(!['離職','調走'].includes(d.data().status)) emps.push({ id:d.id, ...d.data() }); });
+          empSnap.forEach(d => { if(!empGone(d.data())) emps.push({ id:d.id, ...d.data() }); });
 
           const now = new Date();
           const todayStr = new Date(now - now.getTimezoneOffset()*60000).toISOString().split('T')[0]; // 本機日期（UTC 半夜會是昨天）
@@ -462,7 +462,7 @@ async function openRetiredEmpModal() {
     const retired = [];
     snap.forEach(d => {
       const s = d.data().status;
-      if(s === '離職' || s === '調走') retired.push({ id:d.id, ...d.data() });
+      if((s === '離職' || s === '調走') && empGone(d.data())) retired.push({ id:d.id, ...d.data() });
     });
     if(retired.length === 0) {
       listEl.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:30px 0;">📭 無離職/調走員工資料</div>`;

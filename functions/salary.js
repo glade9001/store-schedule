@@ -5,7 +5,7 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { onDocumentWritten, onDocumentCreated, onDocumentWrittenWithAuthContext } = require("firebase-functions/v2/firestore");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
-const { LINE_TOKEN, VAPID_PRIVATE, WEEK_DAYS, deliverToPeople, fixStoreName, getAllStores, monthWorkedByEmp, notifyEmployees, notifyOneEmp, notifyStoreManagers, taipeiYM, weekMondayDate, weekStrOfTp } = require("./common");
+const { empGone, LINE_TOKEN, VAPID_PRIVATE, WEEK_DAYS, deliverToPeople, fixStoreName, getAllStores, monthWorkedByEmp, notifyEmployees, notifyOneEmp, notifyStoreManagers, taipeiYM, weekMondayDate, weekStrOfTp } = require("./common");
 // 薪資可見性規則（同 my-salary.html）：M 月薪資要 M+1 月才可查看 → 即 month < 當前月
 function salaryViewable(month) {
   return String(month) < taipeiYM(); // "YYYY-MM" 字串可直接比較
@@ -362,7 +362,7 @@ exports.shareMonthlyReview = onCall({ region: "asia-east1", secrets: [LINE_TOKEN
   let recips = [];
   for (const s of stores) {
     const es = await db.collection("stores").doc(s).collection("employees").get().catch(() => null);
-    if (es) es.forEach((d) => { const e = d.data() || {}; if (["店長", "加盟主"].includes(e.role) && !["離職", "調走"].includes(e.status || "")) recips.push({ emp: d.id, store: s }); });
+    if (es) es.forEach((d) => { const e = d.data() || {}; if (["店長", "加盟主"].includes(e.role) && !empGone(e)) recips.push({ emp: d.id, store: s }); });
   }
   // 指定對象（複選）→ 只發給勾選且合格者；未指定→全部合格者
   const wanted = Array.isArray((request.data || {}).recipients) ? request.data.recipients.map(String) : [];

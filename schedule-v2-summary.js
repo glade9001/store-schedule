@@ -442,9 +442,10 @@ async function onClaimStoreChange() {
   empSel.innerHTML = `<option value="">讀取中...</option>`; hint.textContent='';
   let recs = [];
   try { const snap = await window.db.collection('stores').doc(fromStore).collection('weeks').doc(g.week).get(); if(snap.exists) recs = snap.data().records||[]; } catch(e){}
+  const gapDate = shiftDateAdd(getWeekMondayStr(g.week), ['週一','週二','週三','週四','週五','週六','週日'].indexOf(g.day));
   let emps = (fromStore === document.getElementById('storeSelector').value)
-    ? (appData.employees||[]).map(e=>e.name)
-    : (appData.allStoresEmployees[fromStore] || []);
+    ? (appData.employees||[]).filter(e=>!empGone(e, gapDate)).map(e=>e.name)
+    : (appData.allStoresEmployees[fromStore] || []).filter(n => !empGone((appData.empLeaving||{})[`${fromStore}-${n}`], gapDate));
   emps = emps.filter(n => n && !String(n).startsWith('🆘'));
   const busyShift = {}; // 當日已排者 → 班別（分割日/跨時段支援仍可派，只提醒確認不衝突）
   recs.forEach(r => { if(r.day===g.day && r.name && r.shift && !_OFF_SHIFTS.includes(String(r.shift).trim())) busyShift[r.name]=r.shift; });

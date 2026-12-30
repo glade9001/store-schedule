@@ -167,6 +167,7 @@ async function fetchAllStoreData() {
 
   appData.allStoresRecords = [];
   appData.allStoresEmployees = {};
+  appData.empLeaving = {};
 
   showLoading('讀取班表資料...');
   try {
@@ -294,7 +295,8 @@ async function fetchAllStoreData() {
         window.db.collection('stores').doc(s).collection('employees').get()
           .then(snap => {
             const emps=[];
-            snap.forEach(d=>{ if(!['離職','調走'].includes(d.data().status)) emps.push(d.id); });
+            // 看這一週的週一還在不在職；做到這週中間的人留著，離職日另外記（選單標示、認領時擋掉）
+            snap.forEach(d=>{ const e=d.data(); if(empGone(e, weekMonStr)) return; emps.push(d.id); if(['離職','調走'].includes(e.status)) appData.empLeaving[`${s}-${d.id}`]=e; });
             appData.allStoresEmployees[s]=emps;
           })
           .catch(()=>{})

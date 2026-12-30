@@ -99,7 +99,7 @@ async function aspLoadStore() {
   aspEmps = [];
   empSnap.forEach(d => {
     const e = d.data();
-    if (d.id.startsWith('🆘') || ['離職', '調走'].includes(e.status)) return;
+    if (d.id.startsWith('🆘') || empGone(e)) return;
     aspEmps.push({ name: d.id, ...e });
   });
   aspEmps.sort((a, b) => (a.sortKey ?? 999) - (b.sortKey ?? 999));

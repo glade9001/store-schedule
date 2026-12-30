@@ -263,6 +263,12 @@ function renderEmpCanvas(store, weekStr, records, emps, allRecs) {
 
 
 // ===== 渲染班表（管理者）=====
+// 已登記離職／調走、但生效日還沒到的他店員工：選單標出日期，免得排到離開之後
+function leavingTag(s, emp) {
+  const e = (appData.empLeaving || {})[`${s}-${emp}`]; if(!e) return '';
+  const d = e.status === '離職' ? e.retireDate : e.transferDate;
+  return `（${+d.slice(5,7)}/${+d.slice(8,10)} ${e.status}）`;
+}
 function renderSupportDropdown() {
   const myStore = document.getElementById('storeSelector').value;
   let html = `<option value="">-- 無（顯示橘色待補）--</option>`;
@@ -270,7 +276,7 @@ function renderSupportDropdown() {
     if(s !== myStore) {
       html += `<optgroup label="[${s}]">`;
       // ✅ 顯示 displayName，value 保持原始 empName 供系統識別
-      appData.allStoresEmployees[s].forEach(emp => html += `<option value="${s}-${emp}">${getDisplayName(emp)}</option>`);
+      appData.allStoresEmployees[s].forEach(emp => html += `<option value="${s}-${emp}">${getDisplayName(emp)}${leavingTag(s, emp)}</option>`);
       html += `</optgroup>`;
     }
   }

@@ -39,6 +39,9 @@ echo
 echo "⑥-4 例休國標示、應休天數、連續上班"
 node tools/check/rest-check.js || fail=1
 echo
+echo "⑥-5 預先登記離職：離職日前仍算在職"
+node tools/check/emp-gone-check.js || fail=1
+echo
 # ⑦ 更新紀錄：設定頁直接讀 README「## 更新紀錄」底下的「### 日期」（2026-12-27：曾寫在標題上面 → 畫面兩週沒更新）
 logd=$(awk '/^## 更新紀錄/{f=1} f&&/^### [0-9]/{print substr($2,1,10); exit}' README.md)
 if git diff --quiet HEAD -- '*.js' '*.html' ':!tools' ':!functions/test'; then coded=$(git log -1 --format=%ad --date=format:%Y-%m-%d -- '*.js' '*.html' ':!tools' ':!functions/test'); else coded=$(date +%F); fi

@@ -6,7 +6,7 @@ const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { onRequest } = require("firebase-functions/v2/https");
 const { onDocumentWritten, onDocumentCreated, onDocumentWrittenWithAuthContext } = require("firebase-functions/v2/firestore");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
-const { ALLOWED_PERMS, LINE_TOKEN, VAPID_PRIVATE, WEEK_DAYS, addDaysStr, fixStoreName, getAllStores, inQuietHours, maintenanceOn, monthWorkedByEmp, notifyEmployees, notifyStoreManagers, sendPushToUids, week1MondayUTC, weekMondayDate, weekStrOfTp } = require("./common");
+const { empGone, ALLOWED_PERMS, LINE_TOKEN, VAPID_PRIVATE, WEEK_DAYS, addDaysStr, fixStoreName, getAllStores, inQuietHours, maintenanceOn, monthWorkedByEmp, notifyEmployees, notifyStoreManagers, sendPushToUids, week1MondayUTC, weekMondayDate, weekStrOfTp } = require("./common");
 async function flushPushQueue(db, vapid) {
   if (!vapid || inQuietHours()) return;
   const snap = await db.collection("pushQueue").orderBy("createdAt").limit(200).get().catch(() => null);
@@ -63,7 +63,7 @@ async function getActiveEmpNames(db, store) {
   const out = [];
   empsSnap.forEach((d) => {
     const e = d.data();
-    if (!["離職", "調走"].includes(e.status)) out.push(d.id);
+    if (!empGone(e)) out.push(d.id);
   });
   return out;
 }

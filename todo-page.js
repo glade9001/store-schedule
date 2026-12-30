@@ -422,7 +422,7 @@ async function renderPersonChips(){
   const stores=isAdmin()?(appConfig.stores||[]):[myStore()];
   let emps=[];
   for(const s of stores){
-    if(!empListCache[s]){const snap=await window.db.collection('stores').doc(s).collection('employees').get().catch(()=>null);empListCache[s]=[];if(snap)snap.forEach(d=>{if(!['離職','調走'].includes(d.data().status))empListCache[s].push(d.id);});}
+    if(!empListCache[s]){const snap=await window.db.collection('stores').doc(s).collection('employees').get().catch(()=>null);empListCache[s]=[];if(snap)snap.forEach(d=>{if(!empGone(d.data()))empListCache[s].push(d.id);});}
     emps=emps.concat(empListCache[s].map(n=>({s,n})));
   }
   document.getElementById('personChips').innerHTML=emps.map(e=>`<span class="person-chip ${selPersons.includes(e.n)?'on':''}" onclick="togPerson('${e.n}')">${getDN(e.n)}${stores.length>1?` <small style="color:var(--text-muted);">${e.s}</small>`:''}</span>`).join('');
@@ -451,7 +451,7 @@ async function updateTgtPreview(){
   const stores=selTarget==='store'?(selStores.length>0?selStores:[myStore()]):[myStore()];
   let ns=[];
   if(selTarget==='specific'){ns=selPersons.map(n=>getDN(n));}
-  else{for(const s of stores){if(!empListCache[s]){const snap=await window.db.collection('stores').doc(s).collection('employees').get().catch(()=>null);empListCache[s]=[];if(snap)snap.forEach(d=>{if(!['離職','調走'].includes(d.data().status))empListCache[s].push(d.id);});}empListCache[s].forEach(n=>ns.push(getDN(n)));}}
+  else{for(const s of stores){if(!empListCache[s]){const snap=await window.db.collection('stores').doc(s).collection('employees').get().catch(()=>null);empListCache[s]=[];if(snap)snap.forEach(d=>{if(!empGone(d.data()))empListCache[s].push(d.id);});}empListCache[s].forEach(n=>ns.push(getDN(n)));}}
   if(!ns.length){prev.classList.remove('show');return;}
   prev.classList.add('show');names.textContent=ns.join('、');
 }

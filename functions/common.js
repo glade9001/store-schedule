@@ -269,11 +269,18 @@ function taipeiYM() {
 // 通知某店店長（permission=manager 且 store 相符）的 LINE 綁定
 // 通知某店「店長」——依門市員工 role=店長 判斷（涵蓋登入權限為 admin/owner 但職務是店長者，如美德楷岳），
 // 不再只看 users.permission==manager（會漏掉兼任店長的 admin/owner）。
+/** 到 onDate（預設台北今天）是不是已經離職／調走。登記離職當下 status 就變了，要看生效日（前端 shift-utils.js empGone 同語意，兩份要一致）*/
+function empGone(e, onDate) {
+  if (!e || (e.status !== "離職" && e.status !== "調走")) return false;
+  const eff = e.status === "離職" ? e.retireDate : e.transferDate;
+  return !eff || (onDate || new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)) >= eff;
+}
+
 async function notifyStoreManagers(db, store, text, token, opts) {
   const es = await db.collection("stores").doc(store).collection("employees").get().catch(() => null);
   if (!es) return { push: 0, line: 0 };
   const leads = [];
-  es.forEach((d) => { const e = d.data() || {}; if (e.role === "店長" && !["離職", "調走"].includes(e.status)) leads.push(d.id); });
+  es.forEach((d) => { const e = d.data() || {}; if (e.role === "店長" && !empGone(e)) leads.push(d.id); });
   return deliverToPeople(db, leads.map((empName) => ({ empName, store })), text, token, opts);
 }
 
@@ -372,4 +379,4 @@ function addDaysStr(ds, n) {
   return d.toISOString().slice(0, 10);
 }
 
-module.exports = { ALLOWED_PERMS, LINE_TOKEN, VAPID_PRIVATE, VAPID_PUBLIC, VAPID_SUBJECT, sendPushToUids, lineCall, linePush, taipeiHour, inQuietHours, _pushIdxCache, loadPushIndex, _loadPushIndex, pushUidOf, pushFromText, sendOrQueuePush, notifyKeys, deliverToPeople, maintenanceOn, notifyEmployees, WEEK_DAYS, weekMondayDate, fixStoreName, taipeiYM, notifyStoreManagers, monthWorkedByEmp, week1MondayUTC, weekStrOfTp, getAllStores, notifyOneEmp, addDaysStr };
+module.exports = { empGone, ALLOWED_PERMS, LINE_TOKEN, VAPID_PRIVATE, VAPID_PUBLIC, VAPID_SUBJECT, sendPushToUids, lineCall, linePush, taipeiHour, inQuietHours, _pushIdxCache, loadPushIndex, _loadPushIndex, pushUidOf, pushFromText, sendOrQueuePush, notifyKeys, deliverToPeople, maintenanceOn, notifyEmployees, WEEK_DAYS, weekMondayDate, fixStoreName, taipeiYM, notifyStoreManagers, monthWorkedByEmp, week1MondayUTC, weekStrOfTp, getAllStores, notifyOneEmp, addDaysStr };

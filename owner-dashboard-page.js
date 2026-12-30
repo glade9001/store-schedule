@@ -331,7 +331,7 @@ async function scanMonth(store,ym){
   // 出勤紀律追蹤：同一批打卡資料再加上當月補登申請
   out.disc = att ? disciplineOf(att, await monthRequests(store,ym)) : null;
   // 員工流動率：該月離職/調走人數 ÷ 在職
-  try{ const es=await window.db.collection('stores').doc(store).collection('employees').get(); let head=0,left=0; es.forEach(d=>{const e=d.data();const st=e.status||'';const retired=st==='離職'||st==='調走';if(!retired)head++;if(!retired&&e.role==='店長'&&!out.mgr)out.mgr=e.displayName||d.id;const eff=e.retireDate||e.transferDate||'';if(retired&&eff&&eff.slice(0,7)===ym)left++;}); out.head=head;out.left=left;out.turnover=(head+left)>0?Math.round(left/(head+left)*1000)/10:0; }catch(e){}
+  try{ const es=await window.db.collection('stores').doc(store).collection('employees').get(); let head=0,left=0; es.forEach(d=>{const e=d.data();const retired=empGone(e);if(!retired)head++;if(!retired&&e.role==='店長'&&!out.mgr)out.mgr=e.displayName||d.id;const eff=e.retireDate||e.transferDate||'';if(retired&&eff&&eff.slice(0,7)===ym)left++;}); out.head=head;out.left=left;out.turnover=(head+left)>0?Math.round(left/(head+left)*1000)/10:0; }catch(e){}
   return out;
 }
 
@@ -803,7 +803,7 @@ async function openShareModal(m){
   const recs=[];
   for(const s of STORES){
     try{ const es=await window.db.collection('stores').doc(s).collection('employees').get();
-      es.forEach(d=>{ const e=d.data()||{}; if(['店長','加盟主'].includes(e.role)&&!['離職','調走'].includes(e.status||'')) recs.push({emp:d.id,store:s,role:e.role,name:disp[d.id]||e.displayName||d.id}); });
+      es.forEach(d=>{ const e=d.data()||{}; if(['店長','加盟主'].includes(e.role)&&!empGone(e)) recs.push({emp:d.id,store:s,role:e.role,name:disp[d.id]||e.displayName||d.id}); });
     }catch(e){}
   }
   hideLoading();

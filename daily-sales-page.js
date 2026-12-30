@@ -655,7 +655,7 @@ async function dsEditDay(d) {
 async function dsRenderWho(el) {
   const snap = await dsRef().collection('employees').get().catch(() => null);
   dsEmps = [];
-  if (snap) snap.forEach(d => { const e = d.data(); if (!['離職', '調走'].includes(e.status)) dsEmps.push({ name: d.id, sortKey: e.sortKey || 0 }); });
+  if (snap) snap.forEach(d => { const e = d.data(); if (!empGone(e)) dsEmps.push({ name: d.id, sortKey: e.sortKey || 0 }); });
   dsEmps.sort((a, b) => a.sortKey - b.sortKey);
   const names = new Set(dsEmps.map(e => e.name));
   const gone = dsInputters.filter(n => !names.has(n)); // 已離職／調走但還在名單上的人，列出來讓店長取消

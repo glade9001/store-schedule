@@ -142,7 +142,7 @@ async function lrLoadProxyEmps(){
   const snap = await window.db.collection('stores').doc(currentStore).collection('employees').get().catch(()=>null);
   if(snap) snap.forEach(d=>{
     const e = d.data();
-    if(d.id.startsWith('🆘') || ['離職','調走'].includes(e.status)) return;
+    if(d.id.startsWith('🆘') || empGone(e)) return;
     lrProxyEmps.push({ name: d.id, part: e.role === '工讀' || !!e.payAsPartTime });
   });
 }

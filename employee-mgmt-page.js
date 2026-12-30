@@ -173,7 +173,7 @@ async function loadEmpAdminList(store) {
 
     const emps = [];
     empSnap.forEach(d => emps.push({ id: d.id, ...d.data() }));
-    const active = emps.filter(e => e.status !== '離職' && e.status !== '調走');
+    const active = emps.filter(empListed);
     if(!active.length) {
       listEl.innerHTML = '<div style="text-align:center; color:var(--text-muted); padding:32px 0;">尚無在職員工</div>';
       hideLoading(); return;
@@ -194,7 +194,7 @@ async function loadEmpAdminList(store) {
     active.forEach((emp, idx) => {
       const acc = accounts[emp.id];
       const dName = acc?.displayName || emp.id;
-      const isRetired = emp.status === '離職' || emp.status === '調走';
+      const isRetired = emp.status === '離職'; // 登記了離職、離職日還沒到
       const roleColor = emp.role === '店長' ? '#9334e6' : emp.role === '正職' ? '#34a853' : '#1a73e8';
       const isFirst = idx === 0;
       const isLast  = idx === active.length - 1;
@@ -207,6 +207,7 @@ async function loadEmpAdminList(store) {
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <span class="emp-name" style="font-size:15px;">${dName}</span>
             <span style="font-size:11px;background:#f1f3f4;padding:2px 7px;border-radius:20px;font-weight:700;color:#555;">${emp.role||''}</span>
+            ${isRetired ? `<span style="font-size:11px;background:#fce8e6;padding:2px 7px;border-radius:20px;font-weight:700;color:var(--danger);">${+emp.retireDate.slice(5,7)}/${+emp.retireDate.slice(8,10)} 離職</span>` : ''}
             <span data-push-off="${emp.id}" hidden style="font-size:11px;background:#fff1e0;padding:2px 7px;border-radius:20px;font-weight:700;color:#a14a00;">🔕 未開通知</span>
           </div>
           <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">
@@ -225,7 +226,7 @@ async function loadEmpAdminList(store) {
           </div>
           <button class="emp-action-btn" onclick="openAccountModal('${emp.id}','${store}')">${acc ? '編輯' : '設帳號'}</button>
           <button class="emp-action-btn" onclick="openTransferModal('${emp.id}','${store}','${dName}')">調店</button>
-          <button class="emp-action-btn danger" onclick="toggleRetire('${emp.id}','${store}',${isRetired},'${dName}')">離職</button>
+          <button class="emp-action-btn danger" onclick="toggleRetire('${emp.id}','${store}',${isRetired},'${dName}')">${isRetired ? '取消離職' : '離職'}</button>
         </div>`;
       listEl.appendChild(row);
     });
@@ -247,6 +248,9 @@ async function markPushOff(store, accounts) {
   } catch(e) { console.warn('推播狀態讀取失敗', e); }
 }
 
+// 列在「在職」清單的人：在職，或登記了離職但離職日還沒到。待調走的列在新門市，這裡不重複列
+function empListed(e) { return e.status !== '調走' && !empGone(e); }
+
 // ===== 員工排序（▲▼）=====
 async function moveEmp(store, empId, direction) {
   showLoading('更新順序...');
@@ -254,7 +258,7 @@ async function moveEmp(store, empId, direction) {
     const snap = await window.db.collection('stores').doc(store).collection('employees').get();
     let emps = [];
     snap.forEach(d => {
-      if(!['離職','調走'].includes(d.data().status))
+      if(empListed(d.data()))
         emps.push({ id: d.id, sortKey: d.data().sortKey ?? 0 });
     });
     emps.sort((a, b) => a.sortKey - b.sortKey);
@@ -550,8 +554,7 @@ async function saveAccountSetting() {
       const oe = (o.store && o.empName)
         ? await window.db.collection('stores').doc(o.store).collection('employees').doc(o.empName).get().catch(()=>null)
         : null;
-      const ost = oe && oe.exists ? (oe.data().status || '在職') : '';
-      if (ost === '離職' || ost === '調走') continue;
+      if (oe && oe.exists && empGone(oe.data())) continue;
       hideLoading();
       showToast(`⚠️ 工號 ${username} 已被「${o.store||'?'}／${o.displayName||o.empName||'?'}」使用，不能重複`);
       return;
@@ -1015,7 +1018,7 @@ async function handleRehire(accDoc, form) {
 function toggleRetire(empId, store, isRetired, dispName) {
   const name = dispName || empId;
   if(isRetired) {
-    if(!confirm(`確定讓「${name}」復職？`)) return;
+    if(!confirm(`確定取消「${name}」的離職登記？\n\n登記時已清掉的班表不會自動補回，請到排班頁重排。`)) return;
     reinstateEmp(empId, store);
     return;
   }
@@ -1212,7 +1215,7 @@ async function openRetiredEmpModal() {
           .catch(()=>[])
       )
     );
-    const retired = snaps.flat();
+    const retired = snaps.flat().filter(e => !empListed(e)); // 離職日還沒到的在上面的員工清單
     const el = document.getElementById('retiredEmpList');
     if(!retired.length) {
       el.innerHTML = '<div style="text-align:center; color:var(--text-muted); padding:20px 0;">無離職員工紀錄</div>';

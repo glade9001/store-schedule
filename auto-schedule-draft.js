@@ -64,6 +64,13 @@ function asdRefreshBtn() {
 var asdUsePay = false;      // 產生草稿時選用發薪週範本（有設定 demandPay 的店才出現選單）
 var asdIncludeGaps = true; // 「本次自動新增待補格」（預覽勾選；不勾＝不新增也不移除任何待補格）
 
+// 最後一天上班日（排草稿用）：離職日／調走日＝第一天不上班，往前一天。在職回空字串
+// ⚠️ 2026-12-30 修：原本讀 departDate（那是「調走又回任」的舊離開日），離職的人永遠是空的 → 離職日之後仍會被排進草稿
+function asdLastDay(e) {
+  var eff = e.status === '離職' ? e.retireDate : e.status === '調走' ? e.transferDate : '';
+  return eff ? shiftDateAdd(eff, -1) : '';
+}
+
 /**
  * mode：'new'＝填空白格；'redraft'＝依最新劃休重排（2026-09-22）
  *   重排：①劃休衝突先修正（新劃休→指休／特休／補休，原本的班清空；只休半天→碰到的班清空；取消劃休→指休清空）
@@ -128,7 +135,7 @@ async function asdGenerate(mode) {
         var sal = (appData.salaryRecData || {})[e.name] || {};
         return { name: e.name, role: e.role, payAsPartTime: !!e.payAsPartTime,
           wage: parseFloat(sal.wage || e.wage || 0), base: parseFloat(sal.baseSalary != null ? sal.baseSalary : (e.baseSalary || 0)),
-          startDate: e.startDate || '', departDate: e.status === '離職' ? (e.departDate || '') : '' };
+          startDate: e.startDate || '', departDate: asdLastDay(e) };
       });
     // 已核准的跨店支援：那天人在別店，本店不排（排班頁載入時已把他店支援本店員工的記錄放進 allStoresRecords）
     var DAYS = asDayNames();

@@ -326,3 +326,16 @@ function leavePartsBlockHour(shift, h) {
     || (p.indexOf('evening') >= 0 && h >= 15 && h < 23)
     || (p.indexOf('night') >= 0 && h >= 23);
 }
+
+/**
+ * 這個人到 onDate（YYYY-MM-DD，預設今天）是不是已經離職／調走了（2026-12-30）
+ * ⚠️ 登記離職的當下 status 就會變「離職」，但離職日可能還沒到（預先登記下個月離職）→ 不能只看 status，
+ *    否則人還在上班就從名單、通知裡消失。離職日＝第一天不上班，當天起才算離開；沒填日期的照舊當已離開。
+ * 後端同語意的一份在 functions/common.js，改這裡要一併改那邊。
+ */
+function empGone(e, onDate) {
+  if (!e || (e.status !== '離職' && e.status !== '調走')) return false;
+  var eff = e.status === '離職' ? e.retireDate : e.transferDate;
+  var d = onDate || new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  return !eff || d >= eff;
+}

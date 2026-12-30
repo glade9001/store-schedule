@@ -4,7 +4,7 @@
 // ===== 全域狀態 =====
 let currentUser = null;
 let appConfig = { stores: [], shifts: [], shiftHours: {} };
-let appData = { employees: [], records: [], allStoresRecords: [], allStoresEmployees: {}, leaveRequests: [], salaryRecData: {} };
+let appData = { employees: [], records: [], allStoresRecords: [], allStoresEmployees: {}, empLeaving: {}, leaveRequests: [], salaryRecData: {} };
 let currentWeekDates = [];
 let virtualRowNames = [];
 let undoStack = [];
