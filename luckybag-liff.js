@@ -122,11 +122,11 @@ function bgPromo() {
   var lv = bgLevels(); if (!lv.length) return '';
   return '<div class="card bg-promo"><b>💰 滿額優惠</b>' + lv.map(function (l) { return '<div><strong>滿 ' + bgMoney(l.t) + '</strong><span>' + pmEsc(l.text) + '</span></div>'; }).join('') + bgPromoNote() + '</div>';
 }
-// 每個價位抽幾次（2026-12-26 使用者）：從目錄整理，改目錄就會跟著變
+// 每個價位總共抽幾次（含加贈，不是另外加的）：從目錄整理，改目錄就會跟著變
 function bgDraws(all) {
   var m = {}; all.forEach(function (r) { if (r.draws) m[r.price] = r.draws; });
   var ps = Object.keys(m).map(Number).sort(function (a, b) { return a - b; });
-  return ps.length ? '<div class="card bg-draws"><b>🎯 每袋都能抽獎</b><div>' + ps.map(function (p) { return '<span>' + bgMoney(p) + '<strong>' + m[p] + ' 次</strong></span>'; }).join('') + '</div></div>' : '';
+  return ps.length ? '<div class="card bg-draws"><b>🎯 每袋都能抽獎</b><div>' + ps.map(function (p) { return '<span>' + bgMoney(p) + '<strong>共 ' + m[p] + ' 次</strong></span>'; }).join('') + '</div></div>' : '';
 }
 function bgState(i) { return i.none ? '門市未進貨' : i.left > 0 ? '剩 ' + i.left + ' 個' : i.out ? '售完' : '已訂完' + (i.waiting ? '，候補 ' + i.waiting + ' 人' : ''); }
 function bgBtn(i) {
@@ -134,14 +134,14 @@ function bgBtn(i) {
   return i.left > 0 ? '<button type="button" class="btn red" onclick="bgBook(\'' + pmEsc(i.sku) + '\')">預訂</button>' : '<button type="button" class="btn wait" onclick="bgWait(\'' + pmEsc(i.sku) + '\')">排候補</button>';
 }
 function bgItem(i) {
-  var pic = i.img ? '<button type="button" class="bg-pic" aria-label="看 ' + pmEsc(i.name) + ' 圖片" onclick="bgPhoto(\'' + pmEsc(i.sku) + '\')"><img src="luckybag/' + pmEsc(i.sku) + '.jpg" alt="" loading="lazy" width="64" height="64"></button>' : '<span class="bg-pic">🧧</span>';
-  return '<div class="bg-row' + (i.none ? ' none' : '') + '">' + pic + '<div><b>' + pmEsc(i.name) + '</b><small><span class="bg-price">' + bgMoney(i.price) + '</span>・' + bgState(i) + (i.draws ? '・抽獎 ' + i.draws + ' 次' : '') + '</small></div>' + bgBtn(i) + '</div>';
+  var pic = i.img ? '<button type="button" class="bg-pic" aria-label="看 ' + pmEsc(i.name) + ' 圖片" onclick="bgPhoto(\'' + pmEsc(i.sku) + '\')"><img src="luckybag/' + pmEsc(i.sku) + '.jpg?v=1231" alt="" loading="lazy" width="64" height="64"></button>' : '<span class="bg-pic">🧧</span>';
+  return '<div class="bg-row' + (i.none ? ' none' : '') + '">' + pic + '<div><b>' + pmEsc(i.name) + '</b><small><span class="bg-price">' + bgMoney(i.price) + '</span>・' + bgState(i) + (i.draws ? '・抽獎共 ' + i.draws + ' 次' : '') + '</small></div>' + bgBtn(i) + '</div>';
 }
 // 大圖：聯名合照，框出這個福袋的商品
 function bgPhoto(sku) {
   var i = bgAll().filter(function (r) { return r.sku === sku; })[0]; if (!i || !i.img) return;
   bgAsk('<div class="bg-big"><img src="luckybag/' + pmEsc(i.img) + '.jpg" alt="' + pmEsc(i.ip) + '系列合照">' + i.box.map(function (b) { return '<i style="left:' + b[0] + '%;top:' + b[1] + '%;width:' + b[2] + '%;height:' + b[3] + '%"></i>'; }).join('') + '</div><div class="foot">照片僅供參考</div>' +
-    '<div class="title" style="margin-top:8px;">' + pmEsc(i.name) + '</div><div class="sub"><span class="bg-price">' + bgMoney(i.price) + '</span>・' + pmEsc(i.sku) + '・' + bgState(i) + '</div>' + (i.draws ? '<div class="sub">抽獎 ' + i.draws + ' 次' + (i.snack === 1 ? '・附零食飲料組' : i.snack === 0 ? '・此款沒有零食飲料組' : '') + '</div>' : '') + bgBtn(i) +
+    '<div class="title" style="margin-top:8px;">' + pmEsc(i.name) + '</div><div class="sub"><span class="bg-price">' + bgMoney(i.price) + '</span>・' + pmEsc(i.sku) + '・' + bgState(i) + '</div>' + (i.draws ? '<div class="sub">抽獎共 ' + i.draws + ' 次' + (i.snack === 1 ? '・附零食飲料組' : i.snack === 0 ? '・此款沒有零食飲料組' : '') + '</div>' : '') + bgBtn(i) +
     '<button type="button" class="btn plain" onclick="bgClose()">關閉</button>');
 }
 function bgRules() {
