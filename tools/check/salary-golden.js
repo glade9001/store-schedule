@@ -17,7 +17,7 @@ function lastMonths(n) {
 }
 
 async function compute() {
-  const ctx = loadFront(['holidays.js', 'leave-rules.js', 'salary-calc.js', 'rest-days.js', 'leave-settle.js', 'ins-grades.js', 'min-wage.js', 'salary-page.js']);
+  const ctx = loadFront(['holidays.js', 'leave-rules.js', 'shift-utils.js', 'salary-calc.js', 'rest-days.js', 'leave-settle.js', 'ins-grades.js', 'min-wage.js', 'salary-page.js']);
   const out = {};
   for (const ym of lastMonths(MONTHS)) {
     const weeks = ctx.getMonthWeeks(ym);

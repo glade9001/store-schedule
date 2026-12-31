@@ -138,5 +138,21 @@ const rec = (name, shift, extra) => ({ week: W, day: "週五", name, shift, loca
   await sleep(3000); assert.strictEqual(await net("A"), 1, "2026-12 不適用");
   console.log("✓ 國調：調走不發、取消恢復、去支援恢復、2026 年不適用");
   console.log("✅ 國定假日補休自動對齊全部通過");
+  // 聯鑫 2027 元旦單次特例：12/31 晚班、夜班與 1/1 早班補休；1/1 晚班不算；美德照一般規則（1/1 有上班）
+  {
+    const N = { 早: ["排休", "8-16"], 晚: ["16-02", "排休"], 只晚: ["排休", "16-01"], 夜: ["22-06", "排休"], 白: ["8-16", "排休"], 連: ["16-04", "16-01"] };
+    await db.doc("settings/holidays/years/2027").set({ dates: { "2027-01-01": "元旦" } });
+    for (const n of Object.keys(N)) await db.doc(`stores/聯鑫/employees/X${n}`).set({ role: "正職", status: "在職" });
+    for (const n of ["M1", "M2"]) await db.doc(`stores/美德/employees/${n}`).set({ role: "正職", status: "在職" });
+    for (const st of ["聯鑫", "美德"]) await db.doc(`stores/${st}/salary/2027-01`).set({ status: "submitted", records: [] });
+    const r3 = (name, day, shift) => ({ week: "2026-W53", day, name, shift, location: "本店" });
+    await db.doc("stores/美德/weeks/2026-W53").set({ published: true, records: [r3("M1", "週四", "23-7"), r3("M1", "週五", "排休"), r3("M2", "週四", "排休"), r3("M2", "週五", "15-23")] });
+    await db.doc("stores/聯鑫/weeks/2026-W53").set({ published: true, records: Object.keys(N).flatMap((n) => [r3("X" + n, "週四", N[n][0]), r3("X" + n, "週五", N[n][1])]) });
+    await db.doc("stores/聯鑫/weeks/2026-W53").set({ publishedBy: "店長", records: Object.keys(N).flatMap((n) => [r3("X" + n, "週四", N[n][0]), r3("X" + n, "週五", N[n][1])]).concat(r3("X早", "週六", "8-16")) }, { merge: true });
+    const net27 = async (n) => { const x = await db.doc(`employees/${n}/leaveLog/2027-01`).get(); return ((x.exists && x.data().records) || []).reduce((t, r) => t + (r.type === "comp_earn" ? r.days : r.type === "comp_cancel" ? -r.days : 0), 0); };
+    const all27 = async () => { const o = {}; for (const n of ["X早", "X晚", "X只晚", "X夜", "X白", "X連", "M1", "M2"]) o[n] = await net27(n); return o; };
+    await waitFor(all27, { X早: 1, X晚: 1, X只晚: 0, X夜: 1, X白: 0, X連: 1, M1: 0, M2: 1 }, "聯鑫元旦特例");
+    console.log("✓ 聯鑫 2027 元旦特例：12/31 晚夜班、1/1 早班補休；美德照一般規則");
+  }
   process.exit(0);
 })().catch((e) => { console.error("❌", e.message); process.exit(1); });

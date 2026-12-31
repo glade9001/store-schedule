@@ -614,6 +614,18 @@ async function holSwapsOf(db, store, ym, hol) {
 // 2027-01 起（使用者 2026-12-28）：國定假日補休改成「送出薪資時」才發，不再隨班表發布發放。
 //   opts.payroll＝'YYYY-MM'：只處理那個月的國定假日（alignHolidayComp 呼叫）；沒帶＝班表發布／改班，只處理 2027 年以前的國定假日。
 const HOL_PAY_FROM = "2027-01";
+// 國定假日單次特例與「這個班算不算那個國定假日」：同前端 shift-utils.js holShiftException／holShiftCounts，兩份要一致
+function holShiftException(date) {
+  return date === "2027-01-01" ? { store: "聯鑫", prev: "2026-12-31", splitH: 15 } : null;
+}
+function holShiftCounts(holDate, store, workDate, shift) {
+  const x = holShiftException(holDate);
+  if (!x || x.store !== store) return workDate === holDate;
+  const m = String(shift || "").trim().match(/^(\d{1,2}(?:\.\d+)?)-/);
+  if (!m) return workDate === holDate;
+  const startH = parseFloat(m[1]);
+  return (workDate === x.prev && startH >= x.splitH) || (workDate === holDate && startH < x.splitH);
+}
 async function syncHolidayCompForWeek(db, store, weekStr, by, dryRun, opts) {
   const mon = weekMonStrOf(weekStr), dates = WEEK_DAYS.map((_, i) => addDaysStr(mon, i));
   const years = [...new Set(dates.map((d) => d.slice(0, 4)))], hol = {};
@@ -633,8 +645,12 @@ async function syncHolidayCompForWeek(db, store, weekStr, by, dryRun, opts) {
     const sw = st === store ? wk : await db.collection("stores").doc(st).collection("weeks").doc(weekStr).get().catch(() => null);
     ((sw && sw.exists && sw.data().records) || []).forEach((r) => {
       if (!r || HOL_OFF.includes(String(r.shift || "").trim())) return;
-      if (r.name && !String(r.name).startsWith("🆘")) working.add(`${r.name}|${r.day}`);
-      if (r.approvalStatus === "approved" && typeof r.supportEmp === "string" && r.supportEmp.includes("-")) working.add(`${r.supportEmp.slice(r.supportEmp.indexOf("-") + 1)}|${r.day}`);
+      const di = WEEK_DAYS.indexOf(r.day); if (di < 0) return;
+      for (const h of holDays) {
+        if (!holShiftCounts(h.d, st, dates[di], r.shift)) continue; // 平常＝同一天；含單次特例
+        if (r.name && !String(r.name).startsWith("🆘")) working.add(`${r.name}|${h.day}`);
+        if (r.approvalStatus === "approved" && typeof r.supportEmp === "string" && r.supportEmp.includes("-")) working.add(`${r.supportEmp.slice(r.supportEmp.indexOf("-") + 1)}|${h.day}`);
+      }
     });
   }
   const recs = wk.data().records || [];

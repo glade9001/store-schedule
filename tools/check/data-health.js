@@ -3,6 +3,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const { ROOT, list, group, getDoc, fakeDb, ok, bad, warn, tag } = require('./lib');
 const STORES = ['美德', '聯鑫', '錦花'];
+const SU = {}; vm.createContext(SU); vm.runInContext(fs.readFileSync(path.join(ROOT, 'shift-utils.js'), 'utf8'), SU);
 const WD = ['週一', '週二', '週三', '週四', '週五', '週六', '週日'];
 const OFF = ['排休', '指休', '特休', '補休', '清空', ''];
 
@@ -74,8 +75,12 @@ async function holidayComp() {
       const wk = await getDoc(`stores/${st}/weeks/${weekStr}`);
       ((wk && wk.data && wk.data.records) || []).forEach(r => {
         if (!r || HOFF.includes(String(r.shift || '').trim())) return;
-        if (r.name && !String(r.name).startsWith('🆘')) working.add(r.name + '|' + r.day);
-        if (r.approvalStatus === 'approved' && typeof r.supportEmp === 'string' && r.supportEmp.includes('-')) working.add(r.supportEmp.slice(r.supportEmp.indexOf('-') + 1) + '|' + r.day);
+        const di = WD.indexOf(r.day); if (di < 0) return;
+        for (const h of holDays) {
+          if (!SU.holShiftCounts(h.d, st, dates[di], r.shift)) continue;   // 平常＝同一天；含單次特例（shift-utils.js）
+          if (r.name && !String(r.name).startsWith('🆘')) working.add(r.name + '|' + h.day);
+          if (r.approvalStatus === 'approved' && typeof r.supportEmp === 'string' && r.supportEmp.includes('-')) working.add(r.supportEmp.slice(r.supportEmp.indexOf('-') + 1) + '|' + h.day);
+        }
       });
     }
     for (const e of await list(`stores/${store}/employees`)) {

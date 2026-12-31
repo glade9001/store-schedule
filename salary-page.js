@@ -1301,6 +1301,12 @@ function recBelongsTo(r, empName) { return SalaryCalc.recBelongsTo(r, empName); 
 function calcEmpHours(empName) { return SalaryCalc.calcEmpHours(empName, { scheduleData, currentMonth }); }
 
   // ===== 計算工讀生國定假日出勤時數（含去重機制） =====
+// 國定假日時數怎麼算（2027-01 起三店；聯鑫 2027 元旦是單次特例，規則在 shift-utils.js holShiftException）
+function holHoursNote() {
+  if(currentMonth < SalaryCalc.HOL_MIDNIGHT_FROM) return '';
+  const exc = getMonthHolidays(currentMonth).map(h => holShiftException(h.date)).find(x => x && x.store === currentStore);
+  return `<div style="font-size:10px;color:var(--text-muted);">${exc ? '元旦特例：12/31 晚班、夜班與 1/1 早班整班計' : '只算國定假日當天 00:00–24:00'}</div>`;
+}
 function calcEmpHolidayHours(empName) { return SalaryCalc.calcEmpHolidayHours(empName, { scheduleData, currentMonth, holidays: TW_HOLIDAYS }); } // salary-calc.js
 
 function calcTotal(rec) {
@@ -2577,6 +2583,9 @@ async function loadSalaryData() {
     // 讀取當月排班資料（跨所有門市）
     scheduleData = {};
     const monthWeeks = getMonthWeeks(currentMonth);
+    // 1 號是國定假日又是週一（例：2028/5/1）：前一晚跨進來的班在上一週，也要讀
+    { const [y, m] = currentMonth.split('-').map(Number), p = SalaryCalc.weekStrOfDate(new Date(y, m - 1, 0));
+      if(currentMonth >= SalaryCalc.HOL_MIDNIGHT_FROM && TW_HOLIDAYS[currentMonth + '-01'] && !monthWeeks.includes(p)) monthWeeks.push(p); }
     const allStores = appConfig.stores || [currentStore];
 
     await Promise.all(allStores.flatMap(store =>
@@ -3233,7 +3242,7 @@ function renderSalaryForm(emp, rec, idx, readonly) {
     ? Math.round((rec.wage||0)*(rec.holidayHours||0)*1)
     : parseFloat(rec.holidayOtPay||0);
   const holDetail = isPart && (rec.holidayHours||0) > 0
-    ? `<div style="font-size:10px;color:var(--text-muted);margin-top:2px;">$${rec.wage||0} × ${rec.holidayHours}h × 1（額外加給） = $${holOtAmt.toLocaleString()}</div>`
+    ? `<div style="font-size:10px;color:var(--text-muted);margin-top:2px;">$${rec.wage||0} × ${rec.holidayHours}h × 1（額外加給） = $${holOtAmt.toLocaleString()}</div>${holHoursNote()}`
     : '';
   const holLabel = isPart
     ? '國定假日加給 <span style="font-size:10px;color:var(--text-muted);">額外+1倍</span>'

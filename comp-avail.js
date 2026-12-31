@@ -73,11 +73,12 @@ async function caHolidayExpected(empName, stores) {
     if (lvHolidayCompNet(log.exists ? log.data().records || [] : [], d) > 0) continue;
     var auto = new Date() >= new Date(shiftDateAdd(mon, -3) + 'T18:00:00'), worked = false;
     var snaps = await Promise.all(stores.map(function (st) { return week(st, w); }));
-    snaps.forEach(function (s) {
+    snaps.forEach(function (s, si) {
+      var st = stores[si];
       if (!s.exists || !(s.data().published === true || auto)) return;
       (s.data().records || []).forEach(function (r) {
         var mine = r.name === empName || (r.approvalStatus === 'approved' && String(r.supportEmp || '').split('-').slice(1).join('-') === empName);
-        if (mine && r.day === day && OFF.indexOf(String(r.shift || '').trim()) < 0) worked = true;
+        if (mine && OFF.indexOf(String(r.shift || '').trim()) < 0 && holShiftCounts(d, st, shiftDateAdd(mon, DN.indexOf(r.day)), r.shift)) worked = true;   // 含單次特例（shift-utils.js）
       });
     });
     if (!worked) continue;

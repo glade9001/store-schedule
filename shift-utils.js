@@ -339,3 +339,20 @@ function empGone(e, onDate) {
   var d = onDate || new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   return !eff || d >= eff;
 }
+
+/**
+ * 國定假日單次特例（使用者 2026-12-31）：聯鑫門市 2027 元旦，改成「12/31 晚班、夜班」與「1/1 早班」算國定假日上班
+ * （工讀整班加給、正職與店長補休），1/1 晚班、夜班不算。看班上在哪家店；其他店照一般規則。
+ * functions/schedule.js 有同語意的一份，兩份要一致（tools/check/holiday-hours-check.js 會比）。
+ */
+function holShiftException(date) {
+  return date === '2027-01-01' ? { store: '聯鑫', prev: '2026-12-31', splitH: 15 } : null;
+}
+/** 排在 workDate 的這個班，算不算國定假日 holDate 上班（正職補休用；shift 已確定是上班） */
+function holShiftCounts(holDate, store, workDate, shift) {
+  var x = holShiftException(holDate);
+  if (!x || x.store !== store) return workDate === holDate;
+  var sp = shiftSpan(shift);
+  if (!sp) return workDate === holDate;
+  return (workDate === x.prev && sp.startH >= x.splitH) || (workDate === holDate && sp.startH < x.splitH);
+}
