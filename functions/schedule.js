@@ -640,7 +640,7 @@ async function syncHolidayCompForWeek(db, store, weekStr, by, dryRun, opts) {
   if (!wk || !wk.exists) return null;
   // 「那天有沒有上班」看所有門市的班表：調店的人那週的班在舊店、跨店支援的班在對方店（🆘 列 supportEmp＝「本店-姓名」）。
   // 只看本店會把「在別店上班」誤判成沒上班而撤銷（2026-10-15 試跑抓到：調走的正職 9/25 在錦花上班，美德這邊被判撤銷）。
-  const working = new Set();
+  const working = new Set(), excBy = {}; // excBy：單次特例算到哪一班，寫進補休紀錄的備註
   for (const st of (await getAllStores(db)).filter((x) => x !== "人力支援")) {
     const sw = st === store ? wk : await db.collection("stores").doc(st).collection("weeks").doc(weekStr).get().catch(() => null);
     ((sw && sw.exists && sw.data().records) || []).forEach((r) => {
@@ -648,8 +648,10 @@ async function syncHolidayCompForWeek(db, store, weekStr, by, dryRun, opts) {
       const di = WEEK_DAYS.indexOf(r.day); if (di < 0) return;
       for (const h of holDays) {
         if (!holShiftCounts(h.d, st, dates[di], r.shift)) continue; // 平常＝同一天；含單次特例
-        if (r.name && !String(r.name).startsWith("🆘")) working.add(`${r.name}|${h.day}`);
-        if (r.approvalStatus === "approved" && typeof r.supportEmp === "string" && r.supportEmp.includes("-")) working.add(`${r.supportEmp.slice(r.supportEmp.indexOf("-") + 1)}|${h.day}`);
+        const x = holShiftException(h.d), by = x && x.store === st ? `・元旦特例：${+dates[di].slice(5, 7)}/${+dates[di].slice(8)} ${r.shift}` : "";
+        const add = (n) => { working.add(`${n}|${h.day}`); if (by) excBy[`${n}|${h.day}`] = by; };
+        if (r.name && !String(r.name).startsWith("🆘")) add(r.name);
+        if (r.approvalStatus === "approved" && typeof r.supportEmp === "string" && r.supportEmp.includes("-")) add(r.supportEmp.slice(r.supportEmp.indexOf("-") + 1));
       }
     });
   }
@@ -689,7 +691,7 @@ async function syncHolidayCompForWeek(db, store, weekStr, by, dryRun, opts) {
         if (net === target || (net > 1 && target)) return null;
         const diff = target - net; // +1 發放、−1 撤銷（net 異常時一次補齊到 target）
         return { diff, rec: { date: h.d, type: diff > 0 ? "comp_earn" : "comp_cancel", days: Math.abs(diff), source: "holiday", savedBy: by, ts: Date.now(),
-          note: `${h.d} ${h.name} 國定假日補休${diff > 0 ? "" : "撤銷"}（${opts && opts.payroll ? "薪資送出" : "班表" + (opts && opts.resync ? "修改" : "發布")}時依班表${diff > 0 ? "發放" : "撤銷"}）` } };
+          note: `${h.d} ${h.name} 國定假日補休${diff > 0 ? "" : "撤銷"}（${opts && opts.payroll ? "薪資送出" : "班表" + (opts && opts.resync ? "修改" : "發布")}時依班表${diff > 0 ? "發放" : "撤銷"}${diff > 0 ? excBy[`${name}|${h.day}`] || "" : ""}）` } };
       };
       let done;
       if (dryRun) done = plan(netOf(await logRef.get().catch(() => null)));

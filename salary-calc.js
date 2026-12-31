@@ -319,16 +319,16 @@ window.SalaryCalc = (function(){
     const worked = [];
     monthHolidays(ym, empHolidays(empName, ctx)).forEach(h => {
       const hm = Number(h.date.slice(5, 7)), hd = Number(h.date.slice(8, 10)), exc = holShiftExc(h.date);
-      let hasWork = false;
+      let hasWork = false, by = '';   // by＝單次特例算到哪一班（畫面備註用）
       Object.entries(ctx.scheduleData).forEach(([ws, recs]) => {
         recs.forEach(r => {
           if(!recBelongsTo(r, empName)) return;
-          if(exc && exc.store === r._store){ if(isWorkShift(r) && holShiftCounts(h.date, r._store, recYmd(ws, r), r.shift)) hasWork = true; return; }
+          if(exc && exc.store === r._store){ if(isWorkShift(r) && holShiftCounts(h.date, r._store, recYmd(ws, r), r.shift)){ hasWork = true; by = `${mdText(recYmd(ws, r))} ${r.shift}`; } return; }
           const md = recMonthDay(ws, r);
           if(md && md[0] === hm && md[1] === hd && isWorkShift(r)) hasWork = true;
         });
       });
-      if(hasWork) worked.push(h);
+      if(hasWork) worked.push(by ? { ...h, by } : h);
     });
     return worked;
   }
@@ -340,6 +340,7 @@ window.SalaryCalc = (function(){
     return ymdOf(d);
   }
   const ymdOf = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const mdText = s => `${+s.slice(5, 7)}/${+s.slice(8, 10)}`;
   // 單次特例的門市（規則在 shift-utils.js；沒載入的檢查環境就當沒有特例）
   const holShiftExc = d => typeof holShiftException === 'function' ? holShiftException(d) : null;
 
@@ -350,7 +351,7 @@ window.SalaryCalc = (function(){
    */
   const HOL_MIDNIGHT_FROM = '2027-01';
   function calcEmpHolidayHours(empName, ctx){
-    if((ctx.currentMonth || '') >= HOL_MIDNIGHT_FROM) return holidayHoursByClock(empName, ctx);
+    if((ctx.currentMonth || '') >= HOL_MIDNIGHT_FROM) return Math.round(holidayHourParts(empName, ctx).reduce((s, x) => s + x.h, 0) * 100) / 100;
     let autoH = 0;
     const counted = new Set(); // 已經算過的日期，避免重複加總
     monthHolidays(ctx.currentMonth, ctx.holidays).forEach(h => {
@@ -371,26 +372,26 @@ window.SalaryCalc = (function(){
     return Math.round(autoH * 10) / 10;
   }
 
-  function holidayHoursByClock(empName, ctx){
-    const hols = monthHolidays(ctx.currentMonth, ctx.holidays), counted = new Set();
-    let sum = 0;
+  /** 2027-01 起逐班明細 [{ day:'12/31', shift, h, exc:是不是單次特例 }]（加總與畫面備註同一份） */
+  function holidayHourParts(empName, ctx){
+    const hols = monthHolidays(ctx.currentMonth, ctx.holidays), counted = new Set(), out = [];
     Object.entries(ctx.scheduleData || {}).forEach(([ws, recs]) => (recs || []).forEach(r => {
       if(!recBelongsTo(r, empName) || !isWorkShift(r)) return;
       const ymd = recYmd(ws, r); if(!ymd || counted.has(ymd)) return;
       const segs = parseShiftSegs(r.shift), total = segs.reduce((s, x) => s + x.durH, 0), act = parseFloat(r.actualHours || 0);
       const [y, m, d] = ymd.split('-').map(Number), next = ymdOf(new Date(y, m - 1, d + 1));
-      let h = 0;
+      let h = 0, isExc = false;
       hols.forEach(({ date }) => {
         const exc = holShiftExc(date);
-        if(exc && exc.store === r._store){ if(holShiftCounts(date, r._store, ymd, r.shift)) h += act; return; }   // 特例：整班算
+        if(exc && exc.store === r._store){ if(holShiftCounts(date, r._store, ymd, r.shift)){ h += act; isExc = true; } return; }   // 特例：整班算
         const from = date === ymd ? 0 : date === next ? 24 : null; if(from === null) return;
         if(!total){ if(from === 0) h += act; return; }   // 不是時間班別（例：作帳）：沒有時刻可切，照排班那天算
         const part = segs.reduce((s, x) => s + Math.max(0, Math.min(x.endH, from + 24) - Math.max(x.startH, from)), 0);
         h += act * part / total;   // 店長改過實際時數的，按比例
       });
-      if(h){ counted.add(ymd); sum += h; }
+      if(h){ counted.add(ymd); out.push({ ymd, day: mdText(ymd), shift: r.shift, h: Math.round(h * 100) / 100, exc: isExc }); }
     }));
-    return Math.round(sum * 100) / 100;
+    return out.sort((a, b) => a.ymd.localeCompare(b.ymd));
   }
 
   // ===== 部分工時月薪（2026-11 新增）=====
@@ -536,6 +537,6 @@ window.SalaryCalc = (function(){
   }
 
   return { ROLE_PART, NIGHT_MODES, calcNightShifts, nightAmount, nightCostOfShift, nightLabel, getWeekDatesFromStr, recBelongsTo, hourlyRate, calcDeduct, calcEmpHours, calcHourlySupportHours, grossFromParts,
-    effSalaryRole, monthHolidays, week1MondayOf, weekStrOfDate, monthWeeks, calcMonthOffDays, REST_V2_FROM, empDayStates, empHolidays, holidayRest, detectHolidayWork, calcEmpHolidayHours, HOL_MIDNIGHT_FROM,
+    effSalaryRole, monthHolidays, week1MondayOf, weekStrOfDate, monthWeeks, calcMonthOffDays, REST_V2_FROM, empDayStates, empHolidays, holidayRest, detectHolidayWork, calcEmpHolidayHours, holidayHourParts, HOL_MIDNIGHT_FROM,
     ptmMonthlyFor, calcPtmParts, ptmBreakdown, insExtraFor, costPartsOf, explainCost };
 })();

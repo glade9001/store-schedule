@@ -152,6 +152,8 @@ const rec = (name, shift, extra) => ({ week: W, day: "週五", name, shift, loca
     const net27 = async (n) => { const x = await db.doc(`employees/${n}/leaveLog/2027-01`).get(); return ((x.exists && x.data().records) || []).reduce((t, r) => t + (r.type === "comp_earn" ? r.days : r.type === "comp_cancel" ? -r.days : 0), 0); };
     const all27 = async () => { const o = {}; for (const n of ["X早", "X晚", "X只晚", "X夜", "X白", "X連", "M1", "M2"]) o[n] = await net27(n); return o; };
     await waitFor(all27, { X早: 1, X晚: 1, X只晚: 0, X夜: 1, X白: 0, X連: 1, M1: 0, M2: 1 }, "聯鑫元旦特例");
+    { const x = (await db.doc("employees/X夜/leaveLog/2027-01").get()).data().records.pop(); assert.ok(/國定假日/.test(x.note) && /元旦特例：12\/31 22-06/.test(x.note), x.note); }
+    { const x = (await db.doc("employees/M2/leaveLog/2027-01").get()).data().records.pop(); assert.ok(!/特例/.test(x.note), x.note); }
     console.log("✓ 聯鑫 2027 元旦特例：12/31 晚夜班、1/1 早班補休；美德照一般規則");
   }
   process.exit(0);

@@ -28,6 +28,9 @@ eq('特例補休：聯鑫 12/31 夜班、1/1 休 → 1 天', det(R('週四', '22
 eq('特例補休：12/31 晚班＋1/1 晚班也只有 1 天', det(R('週四', '16-04', 12, '聯鑫'), R('週五', '16-01', 9, '聯鑫')), 1);
 eq('特例補休：只上 1/1 晚班 → 0', det(R('週五', '16-01', 9, '聯鑫')), 0);
 eq('別店：12/31 夜班正職不補休、1/1 晚班照補', det(R('週四', '23-7', 8)) * 10 + det(R('週五', '15-23', 8)), 1);
+const pt = (...r) => SC.holidayHourParts('甲', { currentMonth: '2027-01', holidays: H, scheduleData: { [W]: r } }).map(p => p.day + ' ' + p.shift + ' ' + p.h + (p.exc ? ' 特例' : '')).join('、');
+eq('備註：聯鑫班標特例、支援美德的班不標', pt(R('週四', '19-03', 8, '聯鑫'), R('週五', '23-7', 8, '美德')), '12/31 19-03 8 特例、1/1 23-7 1');
+eq('備註：正職補休寫出是哪一班', SC.detectHolidayWork('甲', '2027-01', { holidays: H, scheduleData: { [W]: [R('週四', '22-06', 8, '聯鑫')] } })[0].by, '12/31 22-06');
 // 前後端 holShiftCounts 要一致
 const src = fs.readFileSync(path.join(ROOT, 'functions/schedule.js'), 'utf8'), b = {}; vm.createContext(b);
 for (const n of ['holShiftException', 'holShiftCounts']) vm.runInContext(src.match(new RegExp('\\nfunction ' + n + '\\([\\s\\S]*?\\n}\\n'))[0], b);

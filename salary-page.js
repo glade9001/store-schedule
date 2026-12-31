@@ -1302,10 +1302,16 @@ function calcEmpHours(empName) { return SalaryCalc.calcEmpHours(empName, { sched
 
   // ===== 計算工讀生國定假日出勤時數（含去重機制） =====
 // 國定假日時數怎麼算（2027-01 起三店；聯鑫 2027 元旦是單次特例，規則在 shift-utils.js holShiftException）
-function holHoursNote() {
+function holHoursNote(empName) {
   if(currentMonth < SalaryCalc.HOL_MIDNIGHT_FROM) return '';
-  const exc = getMonthHolidays(currentMonth).map(h => holShiftException(h.date)).find(x => x && x.store === currentStore);
-  return `<div style="font-size:10px;color:var(--text-muted);">${exc ? '元旦特例：12/31 晚班、夜班與 1/1 早班整班計' : '只算國定假日當天 00:00–24:00'}</div>`;
+  const ps = SalaryCalc.holidayHourParts(empName, { scheduleData, currentMonth, holidays: TW_HOLIDAYS });
+  const t = ps.map(p => `${p.day}（${p.shift}）${p.h}h${p.exc ? '・元旦特例，整班計' : ''}`).join('、');
+  return `<div style="font-size:10px;color:var(--text-muted);">${t}${ps.some(p => !p.exc) ? '<br>只算國定假日當天 00:00–24:00' : ''}</div>`;
+}
+// 有單次特例的門市與月份：月份說明區寫清楚
+function holExceptionHtml() {
+  if(!getMonthHolidays(currentMonth).some(h => (holShiftException(h.date) || {}).store === currentStore)) return '';
+  return `<div style="background:#fffbeb;border:1px dashed #fcd34d;border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:12px;color:#92400e;line-height:1.6;"><b>📌 元旦特例（只有這次）</b><br>12/31 晚班、夜班與 1/1 早班算國定假日上班，1/1 晚班、夜班不算。<br>工讀整班加給，正職與店長補休 1 天。</div>`;
 }
 function calcEmpHolidayHours(empName) { return SalaryCalc.calcEmpHolidayHours(empName, { scheduleData, currentMonth, holidays: TW_HOLIDAYS }); } // salary-calc.js
 
@@ -2678,7 +2684,7 @@ holidayHtml = `
       <div style="margin-bottom:10px;">
         <div style="font-size:12px;font-weight:800;color:var(--text-muted);margin-bottom:6px;">🇹🇼 本月國定假日</div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;">${hList}</div>
-      </div>`;
+      </div>${holExceptionHtml()}`;
   }
 
   const isManager = currentUser?.permission === 'manager';
@@ -3242,7 +3248,7 @@ function renderSalaryForm(emp, rec, idx, readonly) {
     ? Math.round((rec.wage||0)*(rec.holidayHours||0)*1)
     : parseFloat(rec.holidayOtPay||0);
   const holDetail = isPart && (rec.holidayHours||0) > 0
-    ? `<div style="font-size:10px;color:var(--text-muted);margin-top:2px;">$${rec.wage||0} × ${rec.holidayHours}h × 1（額外加給） = $${holOtAmt.toLocaleString()}</div>${holHoursNote()}`
+    ? `<div style="font-size:10px;color:var(--text-muted);margin-top:2px;">$${rec.wage||0} × ${rec.holidayHours}h × 1（額外加給） = $${holOtAmt.toLocaleString()}</div>${holHoursNote(emp.name)}`
     : '';
   const holLabel = isPart
     ? '國定假日加給 <span style="font-size:10px;color:var(--text-muted);">額外+1倍</span>'
@@ -3389,7 +3395,7 @@ function renderSalaryForm(emp, rec, idx, readonly) {
             const _net = d => lvHolidayCompNet(recs2, d); // 規則在 leave-rules.js
             const allGranted = _worked.every(h => _net(h.date) > 0);
             const noneGranted = !_worked.some(h => _net(h.date) > 0);
-            const holidayNames = _worked.map(h => `${parseInt(h.date.slice(5,7))}/${parseInt(h.date.slice(8,10))} ${h.name}`).join('、');
+            const holidayNames = _worked.map(h => `${parseInt(h.date.slice(5,7))}/${parseInt(h.date.slice(8,10))} ${h.name}${h.by ? `，特例：${h.by}` : ''}`).join('、');
             const el2 = document.getElementById(_noteId);
             if(!el2) return;
             if(allGranted) {
