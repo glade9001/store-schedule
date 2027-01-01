@@ -386,7 +386,7 @@ function openLeaveWindowModal() {
           <input type="time" id="lwCloseTime" value="${defaultTime}"
             style="width:100%;padding:11px 13px;border:1.5px solid var(--border);border-radius:10px;font-size:14px;background:#f8fafc;margin-top:8px;"
             oninput="syncTimeBtns(this.value)">
-          <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">員工可在此時間前提交申請</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">員工可在此時間前提交申請</div>
         </div>
 
         <button onclick="confirmOpenLeaveWindow()" class="modal-action" style="background:var(--accent);">
@@ -708,7 +708,7 @@ function renderCalendar(){
     <div class="balance-card" style="${compBalance < 0 ? 'border:1.5px solid var(--danger);' : ''}">
       <div class="balance-label">🗓️ 補休可用</div>
       <div class="balance-val comp" style="${compBalance < 0 ? 'color:var(--danger);' : ''}">${compBalance}</div>
-      <div class="balance-sub">${compBalance < 0 ? '<span style="color:var(--danger);font-size:9px;">待下次發放抵銷</span>' : '天'}${compPending.length ? `<div style="font-size:10px;color:var(--text-muted);margin-top:2px;">另有國定假日補休：${caPendingText(compPending)}</div>` : ''}${compExpected.length ? `<div style="font-size:10px;color:var(--text-muted);margin-top:2px;">預計再有 ${compExpected.length} 天（${compExpected.map(d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`).join('、')} 上班），結算薪資後發放</div>` : ''}</div>
+      <div class="balance-sub">${compBalance < 0 ? '<span style="color:var(--danger);font-size:11px;">待下次發放抵銷</span>' : '天'}${compPending.length ? `<div style="font-size:11px;color:var(--text-muted);margin-top:2px;">另有國定假日補休：${caPendingText(compPending)}</div>` : ''}${compExpected.length ? `<div style="font-size:11px;color:var(--text-muted);margin-top:2px;">預計再有 ${compExpected.length} 天（${compExpected.map(d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`).join('、')} 上班），結算薪資後發放</div>` : ''}</div>
     </div>
   </div>`;
 
@@ -729,7 +729,7 @@ function renderCalendar(){
       <div style="font-size:18px;">🟢</div>
       <div>
         <div style="font-weight:800;">下週（${nwDates[0]}～${nwDates[6]}）劃休開放中</div>
-        <div style="font-size:11px;margin-top:2px;">於 ${closeLabel} ${timeLabel} 結束劃休申請</div>
+        <div style="font-size:12px;margin-top:2px;">於 ${closeLabel} ${timeLabel} 結束劃休申請</div>
       </div>
     </div>`;
   }
@@ -750,7 +750,7 @@ function renderCalendar(){
       <div style="font-size:18px;">📅</div>
       <div>
         <div style="font-weight:800;">下下週（${nnwDates[0]}～${nnwDates[6]}）劃休申請</div>
-        <div style="font-size:11px;margin-top:2px;">截止：${monM}/${monD}（一）23:59</div>
+        <div style="font-size:12px;margin-top:2px;">截止：${monM}/${monD}（一）23:59</div>
       </div>
     </div>`;
   }
@@ -872,7 +872,7 @@ function renderCalBody(){
       _heat = `<span class="cal-heat heat-red" title="正職劃休名額已滿，再送出會是候補">額滿</span>`;
     }
     html += `<div class="${cls}" ${onclick}>
-      <div class="cal-date">${d}${_heat}${holidayHtml}${typeof lshBadge==='function' && !isPast ? lshBadge(dateStr) : ''}</div>
+      <div class="cal-top"><div class="cal-date">${d}</div>${_heat}${typeof lshBadge==='function' && !isPast ? lshBadge(dateStr) : ''}</div>${holidayHtml}
       <div class="cal-tags">${tags}</div>
     </div>`;
   }
@@ -973,12 +973,12 @@ function renderOthersBox(dateStr, showEmpty){
     const isMe = r.empName===currentUser.empName;
     const t = fmtReqTime(r.createdAt);
     const half = leavePartsText(r.shift, true) ? `（${leavePartsText(r.shift, true)}）` : '';
-    const proxy = r.proxyBy ? ` <span style="color:var(--text-muted);font-size:10px;">店長代登</span>` : '';
+    const proxy = r.proxyBy ? ` <span style="color:var(--text-muted);font-size:11px;">店長代登</span>` : '';
     const canProxyCancel = canSchedule() && !isMe && r.date >= today(); // 店長以上可代員工取消（過去的不行）
     const cancelBtn = canProxyCancel ? `<button class="proxy-cancel" onclick="event.stopPropagation();openCancelModal('${r.id}')">取消</button>` : '';
     return `<div class="other-item" style="${isMe?'font-weight:800;background:#eef4ff;border-radius:6px;':''}">
-      <span style="color:var(--text-muted);font-size:11px;min-width:16px;">${i+1}.</span>
-      <div class="other-dot" style="background:${color};"></div><span style="flex:1;">${isMe?'你':getDN(r.empName)} — ${typeLabel}${half}${proxy}${t?` <span style="color:var(--text-muted);font-size:10px;">${t}</span>`:''}</span>${cancelBtn}</div>`;
+      <span style="color:var(--text-muted);font-size:12px;min-width:16px;">${i+1}.</span>
+      <div class="other-dot" style="background:${color};"></div><span style="flex:1;">${isMe?'你':getDN(r.empName)} — ${typeLabel}${half}${proxy}${t?` <span style="color:var(--text-muted);font-size:11px;">${t}</span>`:''}</span>${cancelBtn}</div>`;
   }).join('');
   box.innerHTML = `<div class="others-list"><div class="others-title">同日劃休（依送出時間順位）</div>${items}</div>`;
 }

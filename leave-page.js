@@ -440,7 +440,7 @@ function renderOverview() {
       <div class="emp-card-header">
         <div class="emp-avatar" style="background:${avatarColor};">${getDN(emp.name)[0]}</div>
         <div class="emp-info">
-          <div class="emp-name">${getDN(emp.name)}${hasExpiring?` <span style="color:var(--danger);font-size:11px;">⚠️ 待處理</span>`:''}</div>
+          <div class="emp-name">${getDN(emp.name)}${hasExpiring?` <span style="color:var(--danger);font-size:12px;">⚠️ 待處理</span>`:''}</div>
           <div class="emp-role">${emp.role||''}</div>
           <div class="leave-chips">
             ${isLoadFail(emp.name)
@@ -555,7 +555,7 @@ function renderEmpDetail(empName, showBack=true) {
     const _yrs = Math.floor(_totalM/12);
     const _mths = _totalM % 12;
     const serviceLabel = _yrs===0 ? `約${_totalM}個月` : _mths===0 ? `約${_yrs}年` : `約${_yrs}年${_mths}個月`;
-    const setupNote = isHistoricalSetup ? `<div style="font-size:11px;color:#b45309;background:#fff8e1;border-radius:6px;padding:4px 8px;margin-top:6px;display:inline-block;">⚙️ 歷史建檔模式：已到期批次已省略</div>` : '';
+    const setupNote = isHistoricalSetup ? `<div style="font-size:12px;color:#b45309;background:#fff8e1;border-radius:6px;padding:4px 8px;margin-top:6px;display:inline-block;">⚙️ 歷史建檔模式：已到期批次已省略</div>` : '';
     html+=`<details class="law-box pb-law">
       <summary class="law-box-title">📋 特休天數怎麼算（週年制）</summary>
       <div>到職日：${fmtDate(hireDate)}，目前年資 ${serviceLabel}</div>
@@ -571,7 +571,7 @@ function renderEmpDetail(empName, showBack=true) {
           }
           const rowClass = existing ? (existing.settled||(batchRemain(empName, existing)<=0) ? '' : 'highlight') : '';
           const grantBtn = (!existing && canEdit)
-            ? `<button onclick="grantBatch('${empName}','${b.grantDate}','${b.expireDate}',${b.days},'${String(b.label).replace(/'/g,'')}')" style="margin-left:6px;background:var(--primary);color:white;border:none;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:800;cursor:pointer;">🎁 發放</button>`
+            ? `<button onclick="grantBatch('${empName}','${b.grantDate}','${b.expireDate}',${b.days},'${String(b.label).replace(/'/g,'')}')" style="margin-left:6px;background:var(--primary);color:white;border:none;border-radius:6px;padding:3px 8px;font-size:12px;font-weight:800;cursor:pointer;">🎁 發放</button>`
             : '';
           return `<tr class="${rowClass}"><td>${b.label}</td><td>${fmtDate(b.grantDate)}</td><td>${fmtDate(b.expireDate)}</td><td>${b.days} 天</td><td style="color:${status==='已用完'?'var(--text-muted)':status==='進行中'?'var(--accent)':status==='遞延中'?'var(--warn)':'inherit'};">${status}${grantBtn}</td></tr>`;
         }).join('')}
@@ -1185,7 +1185,7 @@ async function openReport() {
         if(isLoadFail(emp.name)) return `<tr><td><b>${getDN(emp.name)}</b></td><td colspan="5">讀取失敗，請重新整理</td></tr>`;
         const bk = getBooks(emp.name);   // 與明細頁存摺同一個數字
         return `<tr class="${rowClass}">
-          <td><b>${getDN(emp.name)}</b><br><span style="font-size:10px;color:var(--text-muted);">${emp.role||''}</span></td>
+          <td><b>${getDN(emp.name)}</b><br><span style="font-size:11px;color:var(--text-muted);">${emp.role||''}</span></td>
           <td>${totalGranted} 天</td>
           <td>${s.usedAnnual} 天</td>
           <td>${rate!==null?`<span class="achievement ${rateClass}">${rate}%</span>`:'--'}</td>

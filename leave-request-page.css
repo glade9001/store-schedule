@@ -1,7 +1,7 @@
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
 :root{
   --primary:#1a73e8;--primary-dark:#1557b0;--accent:#34a853;
-  --danger:#d93025;--warn:#f9ab00;--purple:#9334e6;--comp-blue:#0891b2;
+  --danger:#d93025;--warn:#c2560a;--purple:#9334e6;--comp-blue:#0891b2;
   --bg:#f0f4ff;--text:#1e293b;--text-muted:#64748b;--border:#e2e8f0;
   --header-h:56px;--radius:14px;
 }
@@ -50,12 +50,12 @@ html,body{height:100%;overflow:hidden;background:var(--bg);
 .balance-row{display:flex;gap:8px;margin-bottom:14px;}
 .balance-card{flex:1;background:white;border-radius:12px;padding:12px 14px;
   box-shadow:0 1px 6px rgba(0,0,0,0.07);text-align:center;}
-.balance-label{font-size:10px;font-weight:700;color:var(--text-muted);margin-bottom:3px;}
+.balance-label{font-size:11px;font-weight:700;color:var(--text-muted);margin-bottom:3px;}
 .balance-val{font-size:20px;font-weight:900;}
 .balance-val.annual{color:var(--purple);}
 .balance-val.comp{color:var(--comp-blue);}
 .balance-val.week{color:var(--accent);}
-.balance-sub{font-size:10px;color:var(--text-muted);margin-top:2px;}
+.balance-sub{font-size:11px;color:var(--text-muted);margin-top:2px;}
 
 /* 月份導航 */
 .month-nav{display:flex;align-items:center;justify-content:space-between;
@@ -70,7 +70,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);
   box-shadow:0 1px 6px rgba(0,0,0,0.06);margin-bottom:14px;}
 .cal-header{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));
   background:var(--primary);color:white;}
-.cal-dow{padding:7px 0;text-align:center;font-size:11px;font-weight:700;}
+.cal-dow{padding:7px 0;text-align:center;font-size:12px;font-weight:700;}
 .cal-dow:nth-child(7){color:#ffcdd2;}
 .cal-body{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));}
 .cal-cell{border-right:1px solid #f1f3f4;border-bottom:1px solid #f1f3f4;
@@ -81,7 +81,10 @@ html,body{height:100%;overflow:hidden;background:var(--bg);
 .cal-cell.today .cal-date{background:var(--primary);color:white;border-radius:50%;}
 .cal-cell.saturday .cal-date{color:#0891b2;}
 .cal-cell.holiday .cal-date{color:var(--danger);font-weight:900;}
-.cal-cell.holiday .cal-holiday-name{display:block;font-size:8px;color:var(--danger);font-weight:700;line-height:1.3;margin-top:1px;white-space:normal;word-break:break-all;}
+.cal-cell.today .cal-date{color:#fff !important;}
+.cal-cell.holiday.today .cal-date{background:var(--danger);}
+.cal-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;}
+.cal-cell.holiday .cal-holiday-name{display:block;font-size:12px;color:var(--danger);font-weight:700;line-height:1.3;margin-top:1px;white-space:normal;word-break:break-all;}
 .cal-cell.blocked{background:#fff0f0 !important;cursor:not-allowed;}
 .cal-cell.blocked .cal-date{color:#e0a0a0;}
 .cal-tag.blocked-tag{background:#fce8e6;color:var(--danger);font-weight:800;}
@@ -96,7 +99,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);
 .cal-date{width:22px;height:22px;display:flex;align-items:center;justify-content:center;
   font-size:12px;font-weight:700;margin-bottom:2px;}
 .cal-tags{display:flex;flex-direction:column;gap:2px;min-width:0;}
-.cal-tag{font-size:9px;font-weight:700;padding:1px 4px;border-radius:4px;line-height:1.4;
+.cal-tag{font-size:11px;font-weight:700;padding:1px 4px;border-radius:4px;line-height:1.4;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
 .cal-tag.mine-off{background:#e8f0fe;color:var(--primary);}
 .cal-tag.mine-annual{background:#f3e8ff;color:var(--purple);}
@@ -104,7 +107,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);
 .cal-tag.others-off{background:#e8f0fe;color:var(--primary);}
 .cal-tag.others-annual{background:#f3e8ff;color:var(--purple);}
 .cal-tag.others-comp{background:#ecfeff;color:var(--comp-blue);}
-.cal-heat{float:right;font-size:9px;font-weight:800;padding:1px 5px;border-radius:8px;line-height:1.6;}
+.cal-heat{float:right;font-size:11px;font-weight:800;padding:1px 5px;border-radius:8px;line-height:1.6;}
 .cal-heat.heat-green{background:#e8f5e9;color:#2e7d32;}
 .cal-heat.heat-yellow{background:#fff3e0;color:#e65100;}
 .cal-heat.heat-red{background:#fce8e6;color:var(--danger);}
@@ -121,8 +124,8 @@ html,body{height:100%;overflow:hidden;background:var(--bg);
 .req-type-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
 .req-info{flex:1;}
 .req-date{font-size:13px;font-weight:800;}
-.req-meta{font-size:11px;color:var(--text-muted);margin-top:2px;}
-.req-status{font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px;}
+.req-meta{font-size:12px;color:var(--text-muted);margin-top:2px;}
+.req-status{font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;}
 .req-status.noted{background:#e8f0fe;color:var(--primary);}
 .req-status.pending{background:#fff3e0;color:#e65100;}
 .req-status.fulfilled{background:#e8f5e9;color:var(--accent);}
@@ -145,7 +148,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);
 .modal-sub{font-size:12px;color:var(--text-muted);padding:0 20px;margin-bottom:14px;}
 .modal-body{padding:0 20px;}
 .form-field{margin-bottom:13px;}
-.form-field label{display:block;font-size:11px;font-weight:700;color:var(--text-muted);margin-bottom:5px;}
+.form-field label{display:block;font-size:12px;font-weight:700;color:var(--text-muted);margin-bottom:5px;}
 .form-field select,.form-field textarea{width:100%;padding:11px 13px;
   border:1.5px solid var(--border);border-radius:10px;font-size:14px;font-weight:600;
   outline:none;background:#f8fafc;font-family:inherit;}
@@ -179,7 +182,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);
 
 /* Others 顯示 */
 .others-list{background:#f8fafc;border-radius:8px;padding:8px 10px;margin-bottom:10px;}
-.others-title{font-size:10px;font-weight:700;color:var(--text-muted);margin-bottom:4px;}
+.others-title{font-size:11px;font-weight:700;color:var(--text-muted);margin-bottom:4px;}
 .other-item{font-size:12px;color:var(--text);padding:2px 0;display:flex;gap:6px;align-items:center;}
 .other-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
 
@@ -194,11 +197,11 @@ html,body{height:100%;overflow:hidden;background:var(--bg);
 .empty-icon{font-size:36px;margin-bottom:8px;}
 
 /* ⚠️缺人提醒（leave-shortage.js，美德試用） */
-.cal-short{display:inline-block;font-size:9.5px;font-weight:800;color:#b45309;background:#fef3c7;border-radius:6px;padding:0 4px;margin-left:2px;vertical-align:middle;white-space:nowrap;}
+.cal-short{display:inline-block;font-size:11px;font-weight:800;color:#b45309;background:#fef3c7;border-radius:6px;padding:0 4px;margin-left:2px;vertical-align:middle;white-space:nowrap;}
 .cal-short.red{color:#b91c1c;background:#fee2e2;}
 .info-box.short{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;}
 
 /* 唯讀的劃休名單（灰色日子點進去） */
 #applyModal.readonly .form-field, #applyModal.readonly #applyConfirmBtn, #applyModal.readonly #quotaWarn, #applyModal.readonly #weekQuotaWarn{display:none !important;}
 .apply-for{width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:10px;font-size:15px;font-weight:700;background:#fff;}
-.proxy-cancel{flex:0 0 auto;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;border-radius:7px;padding:2px 8px;font-size:11px;font-weight:800;cursor:pointer;margin-left:6px;}
+.proxy-cancel{flex:0 0 auto;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;border-radius:7px;padding:2px 8px;font-size:12px;font-weight:800;cursor:pointer;margin-left:6px;}

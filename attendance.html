@@ -7,8 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="莉學商行">
 <link rel="apple-touch-icon" href="icon-180.png">
-<meta name="theme-color" content="#e67e22">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#c2560a">
+<meta name="viewport" content="width=device-width, initial-scale=1.0" data-zoom>
+<link rel="stylesheet" href="tap.css">
 <title>🗂️ 出勤管理</title>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
@@ -17,9 +18,9 @@
 <script src="shift-utils.js"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
-:root{--primary:#e67e22;--primary-dark:#c0620f;--accent:#34a853;--danger:#d93025;--warn:#f9ab00;--bg:#f4f6fb;--text:#1e293b;--text-muted:#64748b;--border:#e2e8f0;--header-h:56px;}
+:root{--primary:#c2560a;--primary-dark:#a84a08;--accent:#34a853;--danger:#d93025;--warn:#c2560a;--bg:#f4f6fb;--text:#1e293b;--text-muted:#64748b;--border:#e2e8f0;--header-h:56px;}
 html,body{height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;color:var(--text);}
-#loadingOverlay{display:flex;position:fixed;inset:0;background:linear-gradient(135deg,#e67e22,#c0620f);z-index:99999;flex-direction:column;justify-content:center;align-items:center;color:#fff;transition:opacity .4s;}
+#loadingOverlay{display:flex;position:fixed;inset:0;background:linear-gradient(135deg,#c2560a,#a84a08);z-index:99999;flex-direction:column;justify-content:center;align-items:center;color:#fff;transition:opacity .4s;}
 #loadingOverlay.hidden{opacity:0;pointer-events:none;}
 .spinner{width:40px;height:40px;border:4px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite;margin-bottom:16px;}
 @keyframes spin{to{transform:rotate(360deg);}}
@@ -33,16 +34,16 @@ html,body{height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang 
 .emp-name{font-size:15px;font-weight:900;margin-bottom:6px;}
 .prow{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:14px;border-top:1px dashed #eef1f4;}
 .prow:first-of-type{border-top:none;}
-.ptag{font-size:11px;font-weight:900;border-radius:6px;padding:2px 7px;white-space:nowrap;}
+.ptag{font-size:12px;font-weight:900;border-radius:6px;padding:2px 7px;white-space:nowrap;}
 .tag-in{background:#e6f4ea;color:#137333;}.tag-out{background:#fce8e6;color:#c5221f;}.tag-visit{background:#e3f2fd;color:#1565c0;}
 .pstat{margin-left:auto;font-size:12px;font-weight:800;}
-.s-ok{color:#137333;}.s-warn{color:#f9ab00;}.s-bad{color:#d93025;}.s-visit{color:#1565c0;}
-.meta{font-size:11px;color:var(--text-muted);}
+.s-ok{color:#137333;}.s-warn{color:#b45309;}.s-bad{color:#d93025;}.s-visit{color:#1565c0;}
+.meta{font-size:12px;color:var(--text-muted);}
 .empty{text-align:center;color:var(--text-muted);padding:40px 12px;}
 .maint{text-align:center;padding:40px 20px;}
 .sumbar{display:flex;gap:8px;margin-bottom:12px;}
 .chip{flex:1;background:#fff;border-radius:12px;padding:10px;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.05);}
-.chip-n{font-size:20px;font-weight:900;}.chip-l{font-size:11px;color:var(--text-muted);}
+.chip-n{font-size:20px;font-weight:900;}.chip-l{font-size:12px;color:var(--text-muted);}
 </style>
 </head>
 <body>
@@ -64,7 +65,7 @@ html,body{height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang 
     <input type="time" id="proxyTime" style="width:100%;padding:10px;border:1.5px solid var(--border);border-radius:10px;margin-bottom:10px;">
     <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">原因（必填，法規要求留存）</label>
     <input type="text" id="proxyReason" placeholder="例：員工已離職，依班表補登" style="width:100%;padding:10px;border:1.5px solid var(--border);border-radius:10px;margin-bottom:12px;">
-    <div style="font-size:11.5px;color:#c0620f;background:#fff7ed;border-radius:8px;padding:8px 10px;line-height:1.6;margin-bottom:12px;">這筆會標記為「店長代補」，並記錄是誰補的。請確認時間與員工核對過。</div>
+    <div style="font-size:12px;color:#c0620f;background:#fff7ed;border-radius:8px;padding:8px 10px;line-height:1.6;margin-bottom:12px;">這筆會標記為「店長代補」，並記錄是誰補的。請確認時間與員工核對過。</div>
     <button onclick="saveProxyPunch()" style="width:100%;padding:12px;background:var(--primary);color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:800;cursor:pointer;margin-bottom:8px;">確認代補</button>
     <button onclick="document.getElementById('proxyModal').style.display='none'" style="width:100%;padding:9px;background:none;color:#94a3b8;border:none;font-size:13px;font-weight:700;cursor:pointer;">取消</button>
   </div>
@@ -102,9 +103,9 @@ html,body{height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang 
       <button onclick="closeEditPunch()" style="flex:1;padding:11px;background:#f1f3f4;border:none;border-radius:10px;font-size:14px;font-weight:800;cursor:pointer;">取消</button>
       <button id="editApplyBtn" onclick="applyEditPunch()" style="flex:1;padding:11px;background:var(--primary);color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:800;cursor:pointer;">確認修改</button>
     </div>
-    <div style="font-size:11px;color:#94a3b8;margin-top:10px;line-height:1.5;">⚖️ 依勞基法，打卡紀錄不可直接刪除。修改／註銷皆保留原始時間並記錄操作者、原因與時間備查。</div>
+    <div style="font-size:12px;color:#94a3b8;margin-top:10px;line-height:1.5;">⚖️ 依勞基法，打卡紀錄不可直接刪除。修改／註銷皆保留原始時間並記錄操作者、原因與時間備查。</div>
   </div>
 </div>
-<script src="attendance-page.js"></script>
+<script src="attendance-page.js?v=20270101u"></script>
 </body>
 </html>

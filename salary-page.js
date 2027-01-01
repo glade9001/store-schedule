@@ -232,8 +232,8 @@ function renderLeaveSettleBanner() {
     + rows.map(({emp,c}) => {
         const pend = unworkedPendingDays(emp.name);
         return `<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #fecaca;">
-        <div style="flex:1;font-size:13px;font-weight:700;">${getDisplayName(emp.name)}<span style="font-size:11px;color:var(--text-muted);font-weight:600;"> · ${c.kind} ${c.effectDate} 生效</span>${
-          pend > 0 ? `<div style="font-size:11px;color:#b91c1c;font-weight:800;margin-top:2px;">🚫 需先處理應休未休補休（${pend} 天）</div>` : ''}</div>
+        <div style="flex:1;font-size:13px;font-weight:700;">${getDisplayName(emp.name)}<span style="font-size:12px;color:var(--text-muted);font-weight:600;"> · ${c.kind} ${c.effectDate} 生效</span>${
+          pend > 0 ? `<div style="font-size:12px;color:#b91c1c;font-weight:800;margin-top:2px;">🚫 需先處理應休未休補休（${pend} 天）</div>` : ''}</div>
         <button onclick="openLeaveSettleModal('${emp.name.replace(/'/g,"\\'")}')" style="background:${pend>0?'#94a3b8':'var(--danger)'};color:#fff;border:none;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:800;cursor:pointer;">${pend>0?'查看':'前往結清'}</button>
       </div>`; }).join('');
   box.style.display = 'block';
@@ -362,7 +362,7 @@ async function openLeaveSettleModal(empName) {
     </div>
     <details style="margin-top:10px;">
       <summary style="font-size:12px;color:var(--text-muted);font-weight:700;cursor:pointer;">計算方式</summary>
-      <div style="font-size:11.5px;color:var(--text-muted);line-height:1.9;margin-top:6px;padding-left:4px;">
+      <div style="font-size:12px;color:var(--text-muted);line-height:1.9;margin-top:6px;padding-left:4px;">
         ${c.explain.map(l=>`· ${l}`).join('<br>')}
       </div>
     </details>
@@ -641,9 +641,9 @@ function renderExpirySettleBanner() {
   empList.forEach(emp => { const its = expiryItemsOf(emp.name); if(its.length) rows.push({ emp, its }); });
   if(!rows.length || !canEditSalary()) { box.style.display = 'none'; box.innerHTML = ''; return; }
   box.innerHTML = `<div style="font-size:13px;font-weight:900;color:#b45309;margin-bottom:4px;">⏰ 本月有 ${rows.length} 位特補休到期要結算</div>
-    <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;">按「結算」金額會自動計入本月特休／補休折現；要遞延的請到特補休頁</div>`
+    <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">按「結算」金額會自動計入本月特休／補休折現；要遞延的請到特補休頁</div>`
     + rows.map(({ emp, its }) => `<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #fde68a;">
-        <div style="flex:1;font-size:13px;font-weight:700;">${getDisplayName(emp.name)}<div style="font-size:11px;color:var(--text-muted);font-weight:600;">${its.map(i => `${i.label}・剩 ${i.days} 天`).join('<br>')}</div></div>
+        <div style="flex:1;font-size:13px;font-weight:700;">${getDisplayName(emp.name)}<div style="font-size:12px;color:var(--text-muted);font-weight:600;">${its.map(i => `${i.label}・剩 ${i.days} 天`).join('<br>')}</div></div>
         <button onclick="openExpirySettleModal('${emp.name.replace(/'/g, "\\'")}')" style="background:var(--warn);color:#fff;border:none;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:800;cursor:pointer;">結算</button>
       </div>`).join('');
   box.style.display = 'block';
@@ -1042,7 +1042,7 @@ function restDetailRows(empName, actOff) {
   if(currentMonth < SalaryCalc.REST_V2_FROM) return row('應休天數（六日）', `${we} 天`) + row('已休天數', `${actOff} 天`);
   const h = SalaryCalc.holidayRest(empName, currentMonth, { scheduleData, holidays: TW_HOLIDAYS });
   return row('應休', `${we + h.total} 天`)
-    + `<div style="font-size:11px;color:var(--text-muted);text-align:right;margin-top:-4px;">六日 ${we}${h.total ? `＋國定假日 ${h.total}` : ''}</div>`
+    + `<div style="font-size:12px;color:var(--text-muted);text-align:right;margin-top:-4px;">六日 ${we}${h.total ? `＋國定假日 ${h.total}` : ''}</div>`
     + row('例休已休', `${actOff} 天`)
     + (h.off ? row('國定假日放假', `${h.off} 天`) : '')
     + (h.work ? row('國定假日上班（另給補休）', `${h.work} 天`) : '')
@@ -1307,7 +1307,7 @@ function calcEmpHours(empName) { return SalaryCalc.calcEmpHours(empName, { sched
 function holHoursNote(empName) {
   const ps = SalaryCalc.holidayHourParts(empName, { scheduleData, currentMonth, holidays: TW_HOLIDAYS });
   if(!ps.some(p => p.exc)) return '';
-  return `<div style="font-size:10px;color:var(--text-muted);">${ps.map(p => `${p.day}（${p.shift}）${p.h}h${p.exc ? '・元旦特例，整班計' : ''}`).join('、')}</div>`;
+  return `<div style="font-size:11px;color:var(--text-muted);">${ps.map(p => `${p.day}（${p.shift}）${p.h}h${p.exc ? '・元旦特例，整班計' : ''}`).join('、')}</div>`;
 }
 // 有單次特例的門市與月份：月份說明區寫清楚
 function holExceptionHtml() {
@@ -1753,7 +1753,7 @@ function renderInsuranceSection(empName, rec, idx) {
   const laborRow = `<div class="salary-row"><span class="salary-row-label">勞保費（個人）</span>
       <span class="salary-row-val">$${laborVal.toLocaleString()}</span></div>
      ${gradeSet && gradeIdx >= 0
-       ? `<div style="font-size:11px;color:#94a3b8;text-align:right;margin-top:-6px;padding-bottom:4px;">
+       ? `<div style="font-size:12px;color:#94a3b8;text-align:right;margin-top:-6px;padding-bottom:4px;">
             雇主負擔：$${(rec.laborEr||0).toLocaleString()}</div>` : ''}`;
 
   // ── 健保費（永遠唯讀，只能由級距帶入）+ 健保未投保切換 ──
@@ -1761,10 +1761,10 @@ function renderInsuranceSection(empName, rec, idx) {
   const healthToggle = (!ro && gradeSet && gradeIdx >= 0)
     ? `<button onclick="toggleHealthUninsured('${empName}',${idx})"
         style="background:${healthUninsured?'#fce8e6':'#e8f5e9'};color:${healthUninsured?'#d93025':'#2e7d32'};
-               border:none;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;margin-left:6px;white-space:nowrap;">
+               border:none;border-radius:6px;padding:3px 8px;font-size:12px;font-weight:700;cursor:pointer;margin-left:6px;white-space:nowrap;">
         ${healthUninsured?'未投保':'已投保'}</button>` : '';
   const healthErLine = (gradeSet && gradeIdx >= 0 && !healthUninsured)
-    ? `<div style="font-size:11px;color:#94a3b8;text-align:right;margin-top:-6px;padding-bottom:4px;">
+    ? `<div style="font-size:12px;color:#94a3b8;text-align:right;margin-top:-6px;padding-bottom:4px;">
          雇主負擔：$${(rec.healthEr||0).toLocaleString()}</div>` : '';
 
   const healthRow = `<div class="salary-row">
@@ -1782,7 +1782,7 @@ function renderInsuranceSection(empName, rec, idx) {
         <input class="salary-input" type="number" min="0" max="9" value="${depCount}" style="width:70px;"
           onchange="onDependentCountChange('${empName}',this.value,${idx})"></div>
        ${depCount > 0
-         ? `<div style="font-size:11px;color:var(--text-muted);text-align:right;padding-bottom:4px;">
+         ? `<div style="font-size:12px;color:var(--text-muted);text-align:right;padding-bottom:4px;">
               健保 $${healthVal.toLocaleString()} × ${depCount}人 =
               <strong style="color:var(--text);">$${depTotal.toLocaleString()}</strong></div>` : ''}`;
 
@@ -1796,7 +1796,7 @@ function renderInsuranceSection(empName, rec, idx) {
 
   // ── 雇主勞退提撥 6%（灰字） ──
   const pensionErRow = rec.pensionEr
-    ? `<div style="font-size:11px;color:#94a3b8;text-align:right;margin-top:-6px;padding-bottom:4px;">
+    ? `<div style="font-size:12px;color:#94a3b8;text-align:right;margin-top:-6px;padding-bottom:4px;">
          雇主勞退提撥：$${rec.pensionEr.toLocaleString()}</div>` : '';
 
   // ── 部分工時月薪：員工自願提高級距，差額由員工負擔 ──
@@ -1813,12 +1813,12 @@ function renderInsuranceSection(empName, rec, idx) {
             <optgroup label="── 部分工時 ──">${ptGrades.map(g=>`<option value="${g.i}" ${bIdx===g.i?'selected':''}>${bLabel(g)}</option>`).join('')}</optgroup>
             <optgroup label="── 月薪制 ──">${ftGrades.map(g=>`<option value="${g.i}" ${bIdx===g.i?'selected':''}>${bLabel(g)}</option>`).join('')}</optgroup>
           </select></div>`)
-      + `<div class="salary-row"><span class="salary-row-label">自願提高級距差額 <span style="font-size:10px;color:var(--text-muted);">公司多付的勞保＋健保＋勞退，由員工負擔</span></span>
+      + `<div class="salary-row"><span class="salary-row-label">自願提高級距差額 <span style="font-size:11px;color:var(--text-muted);">公司多付的勞保＋健保＋勞退，由員工負擔</span></span>
           <span class="salary-row-val">$${(rec.insExtraDeduct||0).toLocaleString()}</span></div>`;
   }
 
   return `<div class="salary-section" style="background:#fef2f2;border-radius:10px;padding:12px;">
-    <div class="salary-section-title" style="color:#991b1b;">代扣項目${ro&&!canApprove()?'<span style="font-size:10px;font-weight:500;color:#b91c1c;margin-left:6px;">送審後不可修改</span>':''}</div>
+    <div class="salary-section-title" style="color:#991b1b;">代扣項目${ro&&!canApprove()?'<span style="font-size:11px;font-weight:500;color:#b91c1c;margin-left:6px;">送審後不可修改</span>':''}</div>
     ${insTableOf(rec) && String(insTableOf(rec).year) !== currentMonth.slice(0,4) ? `<div style="font-size:12px;color:#b45309;font-weight:700;margin-bottom:6px;">⚠️ 目前用的是 ${insTableOf(rec).year} 年的勞健保費率</div>` : ''}
     ${gradeSelector}
     ${renderInsDaysNote(empName, rec, ro)}
@@ -2711,8 +2711,8 @@ holidayHtml = `
           return `<div style="display:flex;align-items:center;gap:4px;">
             <div style="background:${isActive ? 'var(--primary)' : '#e2e8f0'};color:${isActive ? 'white' : '#94a3b8'};
               border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;
-              font-size:11px;font-weight:900;flex-shrink:0;">${step}</div>
-            <span style="font-size:11px;font-weight:700;color:${isActive ? 'var(--primary)' : '#94a3b8'};">${label}</span>
+              font-size:12px;font-weight:900;flex-shrink:0;">${step}</div>
+            <span style="font-size:12px;font-weight:700;color:${isActive ? 'var(--primary)' : '#94a3b8'};">${label}</span>
           </div>
           ${step < 4 ? `<span style="color:${isArrowActive ? 'var(--primary)' : '#e2e8f0'};font-size:14px;margin:0 2px;">›</span>` : ''}`;
         }).join('')}
@@ -2784,10 +2784,10 @@ function renderEmpAckBadge(emp, rec){
   if(st === 'na') return '';
   if(st === 'signed'){
     const ack = salaryAckMap[nm];
-    return `<span onclick="event.stopPropagation();viewEmpSignature('${nm.replace(/'/g,"\\'")}')" style="display:inline-block;margin-top:3px;font-size:11px;color:#2e7d32;font-weight:700;cursor:pointer;">✅ 已簽 ${fmtAckAt(ack.signedAt)}（看簽名）</span>`;
+    return `<span onclick="event.stopPropagation();viewEmpSignature('${nm.replace(/'/g,"\\'")}')" style="display:inline-block;margin-top:3px;font-size:12px;color:#2e7d32;font-weight:700;cursor:pointer;">✅ 已簽 ${fmtAckAt(ack.signedAt)}（看簽名）</span>`;
   }
-  if(st === 'resign') return `<span style="display:inline-block;margin-top:3px;font-size:11px;color:#e65100;font-weight:800;">🟠 需重簽（薪資已改）</span>`;
-  return `<span style="display:inline-block;margin-top:3px;font-size:11px;color:#b91c1c;font-weight:700;">⬜ 未簽收</span>`;
+  if(st === 'resign') return `<span style="display:inline-block;margin-top:3px;font-size:12px;color:#e65100;font-weight:800;">🟠 需重簽（薪資已改）</span>`;
+  return `<span style="display:inline-block;margin-top:3px;font-size:12px;color:#b91c1c;font-weight:700;">⬜ 未簽收</span>`;
 }
 async function viewEmpSignature(empName){
   const ack = salaryAckMap[empName];
@@ -2842,7 +2842,7 @@ function renderEmpList() {
           ${getDisplayName(emp.name)[0]}
         </div>
         <div class="emp-salary-info">
-          <div class="emp-salary-name">${getDisplayName(emp.name)} <span style="font-size:11px;background:#f1f3f4;padding:2px 6px;border-radius:4px;font-weight:600;">${emp.role||''}</span></div>
+          <div class="emp-salary-name">${getDisplayName(emp.name)} <span style="font-size:12px;background:#f1f3f4;padding:2px 6px;border-radius:4px;font-weight:600;">${emp.role||''}</span></div>
           <div class="emp-salary-role">${currentMonth.replace('-','年')}月 薪資</div>
           ${renderEmpAckBadge(emp, rec)}
           ${(l => l ? `<div style="font-size:12px;color:#b45309;font-weight:800;margin-top:2px;">⚠️ ${wageLowText(l)}</div>` : '')(wageLowOf(emp))}
@@ -3094,7 +3094,7 @@ function renderNightField(emp, rec, ro) {
   if(mode === 'perNight' || mode === 'perHour') detail = `本月班表夜班 ${cnt} × $${rate} = <b>$${amt.toLocaleString()}</b>`;
   else if(info.days > 0) detail = `本月班表夜班 ${info.days} 晚`;
   const dates = (info.list || []).map(x => `${x.date}${x.store && x.store !== currentStore ? `（${x.store}）` : ''}`).join('、');
-  const hint = detail ? `<div style="font-size:12px;color:var(--text-muted);margin:2px 0 6px;">${detail}${dates ? `<details style="font-size:11px;"><summary style="cursor:pointer;">看日期</summary>${dates}</details>` : ''}</div>` : '';
+  const hint = detail ? `<div style="font-size:12px;color:var(--text-muted);margin:2px 0 6px;">${detail}${dates ? `<details style="font-size:12px;"><summary style="cursor:pointer;">看日期</summary>${dates}</details>` : ''}</div>` : '';
   if(ro) return `<div class="salary-row"><span class="salary-row-label">夜班津貼${mode !== 'none' && rec.nightMode ? `（${SalaryCalc.NIGHT_MODES[mode]}）` : ''}</span><span class="salary-row-val">${amt > 0 ? `$${amt.toLocaleString()}` : '-'}</span></div>${hint}`;
   const opts = Object.entries(SalaryCalc.NIGHT_MODES).map(([k, t]) => `<option value="${k}"${k === mode ? ' selected' : ''}>${t}</option>`).join('');
   return `<div class="salary-row">
@@ -3137,11 +3137,11 @@ function renderSalaryForm(emp, rec, idx, readonly) {
   const rph = isPart ? 0 : hourlyRate(rec);
 
   // === 第一欄：薪資考勤項目 ===
-  let col1 = `<div class="col-card"><div class="col-header c1"><span>2. 薪資考勤項目</span><span style="font-size:11px;">(加減項)</span></div>`;
+  let col1 = `<div class="col-card"><div class="col-header c1"><span>2. 薪資考勤項目</span><span style="font-size:12px;">(加減項)</span></div>`;
   if(isPart && rec.ptm) {
     const b = ptmBreak(rec), p = b.parts;
     const money = v => `${v < 0 ? '−' : ''}$${Math.abs(v).toLocaleString()}`;
-    col1 += `<div class="salary-row"><span class="salary-row-label">部分工時月薪 <span style="font-size:10px;color:var(--text-muted);">日薪 $${b.dayRate.toLocaleString()}・時薪 $${b.hourRate.toLocaleString()}</span></span>
+    col1 += `<div class="salary-row"><span class="salary-row-label">部分工時月薪 <span style="font-size:11px;color:var(--text-muted);">日薪 $${b.dayRate.toLocaleString()}・時薪 $${b.hourRate.toLocaleString()}</span></span>
              <span class="salary-row-val">$${(rec.ptm.monthly||0).toLocaleString()}</span></div>`;
     col1 += `<div style="font-size:12px;color:var(--text-muted);padding:2px 0 6px;">本月算出勤 ${b.creditDays} 天（上班 ${p.workDays} 天 ${p.workH}h${p.leaveDays ? `＋特補休 ${p.leaveDays} 天` : ''}）／約定 ${b.agreed} 天</div>`;
     b.items.filter(x => ['extra','short','ot1','ot2','holiday','manual'].includes(x.key)).forEach(x => {
@@ -3156,7 +3156,7 @@ function renderSalaryForm(emp, rec, idx, readonly) {
            </div>`;
     }
     col1 += `<div class="salary-row">
-      <span class="salary-row-label">手動調整時數 <span style="font-size:10px;color:var(--text-muted);">× $${b.hourRate}/h，可填負數</span></span>
+      <span class="salary-row-label">手動調整時數 <span style="font-size:11px;color:var(--text-muted);">× $${b.hourRate}/h，可填負數</span></span>
       ${ro ? `<span class="salary-row-val">${rec.extraHours||0}h</span>`
            : `<input class="salary-input" type="number" value="${rec.extraHours||''}" placeholder="0" style="width:80px;" onchange="updateFieldModal('${emp.name}','extraHours',this.value)">`}</div>`;
     col1 += inp('roleBonus', rec.roleBonus, '職務津貼');
@@ -3164,17 +3164,17 @@ function renderSalaryForm(emp, rec, idx, readonly) {
   } else if(isPart) {
     if(canApprove() && !ro) col1 += `<div style="text-align:right;margin:0 0 6px;"><button class="btn-sm" onclick="openPtmSetting('${emp.name}')">改成部分工時月薪</button></div>`;
     col1 += inp('wage', rec.wage, '時薪（元/hr）');
-    col1 += `<div class="salary-row"><span class="salary-row-label">本薪小計 <span style="font-size:10px;color:var(--text-muted);">${totalH}h × $${rec.wage||0}</span></span>
+    col1 += `<div class="salary-row"><span class="salary-row-label">本薪小計 <span style="font-size:11px;color:var(--text-muted);">${totalH}h × $${rec.wage||0}</span></span>
              <span class="salary-row-val">$${Math.round(totalH*(rec.wage||0)).toLocaleString()}</span></div>`;
     col1 += inp('roleBonus', rec.roleBonus, '職務津貼');
     col1 += `<div class="salary-row">
-      <span class="salary-row-label">額外時數 <span style="font-size:10px;color:var(--text-muted);">× $${rec.wage||0}/h</span></span>
+      <span class="salary-row-label">額外時數 <span style="font-size:11px;color:var(--text-muted);">× $${rec.wage||0}/h</span></span>
       ${ro
         ? `<span class="salary-row-val">${rec.extraHours||0}h = $${Math.round((rec.extraHours||0)*(rec.wage||0)).toLocaleString()}</span>`
         : `<div style="display:flex;align-items:center;gap:6px;">
             <input class="salary-input" type="number" value="${rec.extraHours||''}" placeholder="0" style="width:80px;" onchange="updateFieldModal('${emp.name}','extraHours',this.value)">
             <span style="font-size:12px;color:var(--text-muted);">h</span>
-            ${parseFloat(rec.extraHours||0)>0?`<span style="font-size:11px;color:var(--accent);">= $${Math.round((rec.extraHours||0)*(rec.wage||0)).toLocaleString()}</span>`:''}
+            ${parseFloat(rec.extraHours||0)>0?`<span style="font-size:12px;color:var(--accent);">= $${Math.round((rec.extraHours||0)*(rec.wage||0)).toLocaleString()}</span>`:''}
            </div>`
       }</div>`;
     if(parseFloat(rec.annualLeaveEncash||0)>0)
@@ -3205,9 +3205,9 @@ function renderSalaryForm(emp, rec, idx, readonly) {
     col1 += `<div style="font-size:12px;color:var(--text-muted);margin-top:4px;">備註：${rec.otherBonusNote}</div>`;
   }
   
-  col1 += `<div class="salary-row"><span class="salary-row-label">特別假津貼 <span style="font-size:10px;color:var(--text-muted);">請先至特補休系統結算才會匯入</span></span>
+  col1 += `<div class="salary-row"><span class="salary-row-label">特別假津貼 <span style="font-size:11px;color:var(--text-muted);">請先至特補休系統結算才會匯入</span></span>
            <span class="salary-row-val">$${(rec.annualLeaveEncash||0).toLocaleString()}</span></div>`;
-  col1 += `<div class="salary-row"><span class="salary-row-label">補休結算金額 <span style="font-size:9px;color:var(--warn);font-weight:700;">請先至特補休系統結算才會匯入</span></span>
+  col1 += `<div class="salary-row"><span class="salary-row-label">補休結算金額 <span style="font-size:11px;color:var(--warn);font-weight:700;">請先至特補休系統結算才會匯入</span></span>
            <span class="salary-row-val">$${(rec.compLeaveEncash||0).toLocaleString()}</span></div>`;
   
   // 平日加班：支援自訂時薪（用 customOtEnabled 旗標，允許設為 0）
@@ -3216,11 +3216,11 @@ function renderSalaryForm(emp, rec, idx, readonly) {
   const otMultiplier = hasCustomOt ? (rec.customOtX134 !== false ? 1.34 : 1) : 1.34;
   const wdOtAmt = isPart ? 0 : Math.ceil(otBaseRate * otMultiplier * (rec.otHours||0));
   const otDetail = !isPart && (rec.otHours||0) > 0
-    ? `<div style="font-size:10px;color:var(--text-muted);margin-top:2px;">$${otBaseRate}${otMultiplier>1?' ×1.34':''} × ${rec.otHours}h = $${wdOtAmt.toLocaleString()}</div>`
+    ? `<div style="font-size:11px;color:var(--text-muted);margin-top:2px;">$${otBaseRate}${otMultiplier>1?' ×1.34':''} × ${rec.otHours}h = $${wdOtAmt.toLocaleString()}</div>`
     : '';
   const customOtBtn = !isPart && !ro
     ? `<button class="btn-sm primary" onclick="openCustomOtModal('${emp.name}')" style="margin-left:4px;">${hasCustomOt?'✏️自訂':'自訂'}</button>`
-    : (hasCustomOt ? '<span style="font-size:10px;color:var(--primary);margin-left:4px;">自訂</span>' : '<span style="font-size:10px;color:var(--text-muted);">系統結算</span>');
+    : (hasCustomOt ? '<span style="font-size:11px;color:var(--primary);margin-left:4px;">自訂</span>' : '<span style="font-size:11px;color:var(--text-muted);">系統結算</span>');
   if(!isPart) {
     col1 += `<div class="salary-row"><span class="salary-row-label">平日加班 ${customOtBtn}</span>
              <span class="salary-row-val" style="color:var(--accent);">+$${wdOtAmt.toLocaleString()}</span></div>${otDetail}`;
@@ -3233,11 +3233,11 @@ function renderSalaryForm(emp, rec, idx, readonly) {
     if(_hourlySupH > 0 || _hourlyRate2 > 0) {
       const _rateBtn = !ro ? `<button class="btn-sm primary" onclick="openHourlySupportModal('${emp.name}')" style="margin-left:4px;">${_hourlyRate2>0?'✏️設定':'設定時薪'}</button>` : '';
       col1 += `<div class="salary-row">
-        <span class="salary-row-label">時薪支援 <span style="font-size:10px;color:var(--text-muted);">${_hourlySupH}h × $${_hourlyRate2||'?'}</span>${_rateBtn}</span>
+        <span class="salary-row-label">時薪支援 <span style="font-size:11px;color:var(--text-muted);">${_hourlySupH}h × $${_hourlyRate2||'?'}</span>${_rateBtn}</span>
         <span class="salary-row-val" style="color:var(--accent);">+$${_hourlyAmt.toLocaleString()}</span>
       </div>`;
       if(_hourlySupH > 0 && _hourlyRate2 > 0)
-        col1 += `<div style="font-size:10px;color:var(--text-muted);margin-bottom:4px;">$${_hourlyRate2} × ${_hourlySupH}h = $${_hourlyAmt.toLocaleString()}</div>`;
+        col1 += `<div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;">$${_hourlyRate2} × ${_hourlySupH}h = $${_hourlyAmt.toLocaleString()}</div>`;
     }
   }
   
@@ -3246,11 +3246,11 @@ function renderSalaryForm(emp, rec, idx, readonly) {
     ? Math.round((rec.wage||0)*(rec.holidayHours||0)*1)
     : parseFloat(rec.holidayOtPay||0);
   const holDetail = isPart && (rec.holidayHours||0) > 0
-    ? `<div style="font-size:10px;color:var(--text-muted);margin-top:2px;">$${rec.wage||0} × ${rec.holidayHours}h × 1（額外加給） = $${holOtAmt.toLocaleString()}</div>${holHoursNote(emp.name)}`
+    ? `<div style="font-size:11px;color:var(--text-muted);margin-top:2px;">$${rec.wage||0} × ${rec.holidayHours}h × 1（額外加給） = $${holOtAmt.toLocaleString()}</div>${holHoursNote(emp.name)}`
     : '';
   const holLabel = isPart
-    ? '國定假日加給 <span style="font-size:10px;color:var(--text-muted);">額外+1倍</span>'
-    : '國定假日加班 <span style="font-size:10px;color:var(--text-muted);">系統結算</span>';
+    ? '國定假日加給 <span style="font-size:11px;color:var(--text-muted);">額外+1倍</span>'
+    : '國定假日加班 <span style="font-size:11px;color:var(--text-muted);">系統結算</span>';
   col1 += `<div class="salary-row"><span class="salary-row-label">${holLabel}</span>
            <span class="salary-row-val" style="color:var(--accent);">+$${holOtAmt.toLocaleString()}</span></div>${holDetail}`;
   
@@ -3263,13 +3263,13 @@ function renderSalaryForm(emp, rec, idx, readonly) {
   }
   
   const lateDeduct = isPart ? 0 : Math.round(rph/60 * parseFloat(rec.lateMinutes||0));
-  col1 += `<div class="salary-row"><span class="salary-row-label">遲到扣款 <span style="font-size:10px;color:var(--text-muted);">系統結算</span></span>
+  col1 += `<div class="salary-row"><span class="salary-row-label">遲到扣款 <span style="font-size:11px;color:var(--text-muted);">系統結算</span></span>
            <span class="salary-row-val" style="color:var(--danger);">-$${lateDeduct.toLocaleString()}</span></div>`;
            
   col1 += `<div class="salary-total-row"><span class="salary-total-label">小計 (應發薪資)</span><span class="salary-total-val" style="color:#1e3a8a;">$${gross.toLocaleString()}</span></div></div>`;
 
   // === 第二欄：代扣項目 ===
-  let col2 = `<div class="col-card"><div class="col-header c2"><span>3. 代扣項目</span><span style="font-size:11px;">(減項)</span></div>`;
+  let col2 = `<div class="col-card"><div class="col-header c2"><span>3. 代扣項目</span><span style="font-size:12px;">(減項)</span></div>`;
   col2 += renderInsuranceSection(emp.name, rec, idx);
   col2 += inp('otherDeduction', rec.otherDeduction, '其他扣款');
 
@@ -3294,7 +3294,7 @@ function renderSalaryForm(emp, rec, idx, readonly) {
     : (typeof leaveInfo.earnedComp==='number' && typeof leaveInfo.usedComp==='number')
       ? leaveInfo.earnedComp - leaveInfo.usedComp : '--';
 
-  let col3 = `<div class="col-card"><div class="col-header c3"><span>1. 考勤紀錄與餘額</span><span style="font-size:11px;">(紀錄)</span></div>`;
+  let col3 = `<div class="col-card"><div class="col-header c3"><span>1. 考勤紀錄與餘額</span><span style="font-size:12px;">(紀錄)</span></div>`;
   
   if(!isPart) {
     const actOff = calcMonthOffDays(emp.name, currentMonth);
@@ -3319,7 +3319,7 @@ function renderSalaryForm(emp, rec, idx, readonly) {
     const payLabel = `💰 休息日加班費 ${_payD} 天 +$${(rec.unworkedPayAmt||0).toLocaleString()}`
       + (unworkedDays > 0 ? `<br>🗓️ 補休 ${unworkedDays} 天` : '')
       + (_payRest > 0 ? `<br>⛔ 不發放 ${_payRest} 天` : '')
-      + `<details style="font-size:10.5px;color:#475569;font-weight:600;margin-top:4px;"><summary style="cursor:pointer;color:#1e40af;">看公式（已加進下方休息日加班金額）</summary><div style="line-height:1.7;margin-top:4px;">${_payD > 0 ? unworkedPayFormulaLines(rec,_payD).join('<br>') : ''}</div></details>`;
+      + `<details style="font-size:12px;color:#475569;font-weight:600;margin-top:4px;"><summary style="cursor:pointer;color:#1e40af;">看公式（已加進下方休息日加班金額）</summary><div style="line-height:1.7;margin-top:4px;">${_payD > 0 ? unworkedPayFormulaLines(rec,_payD).join('<br>') : ''}</div></details>`;
     const empNameEsc6 = emp.name.replace(/'/g,"\\'");
 
     let unworkedHtml = '';
@@ -3349,7 +3349,7 @@ function renderSalaryForm(emp, rec, idx, readonly) {
       // 未選擇：顯示三個選項按鈕
       unworkedHtml = `
         <div style="margin-top:8px;">
-          <div style="font-size:11px;color:#92400e;font-weight:700;margin-bottom:6px;">請選擇處理方式（未休 ${shortRest} 天）：</div>
+          <div style="font-size:12px;color:#92400e;font-weight:700;margin-bottom:6px;">請選擇處理方式（未休 ${shortRest} 天）：</div>
           <div style="display:flex;flex-direction:column;gap:6px;">
             <button onclick="doUnworkedAction('${empNameEsc6}','granted',${shortRest})"
               style="width:100%;padding:8px;background:#dcfce7;color:#065f46;border:1.5px solid #86efac;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;">
@@ -3375,7 +3375,7 @@ function renderSalaryForm(emp, rec, idx, readonly) {
       <div style="font-size:12px;font-weight:800;color:#b45309;margin-bottom:6px;">⚡ 應休未休補休發放</div>
       ${restDetailRows(emp.name, actOff)}
       <div class="salary-row"><span class="salary-row-label">未休天數（應補休）</span><span class="salary-row-val" style="color:${shortRest>0?'#d93025':'#1e293b'};">${shortRest} 天</span></div>
-      <div class="salary-row" style="font-size:11px;color:var(--text-muted);"><span id="holidayCompNote-${emp.name.replace(/[^a-zA-Z0-9]/g,'_')}">※ 國定假日補休確認中...</span></div>
+      <div class="salary-row" style="font-size:12px;color:var(--text-muted);"><span id="holidayCompNote-${emp.name.replace(/[^a-zA-Z0-9]/g,'_')}">※ 國定假日補休確認中...</span></div>
       ${unworkedHtml}
     </div>`;
 
@@ -3440,20 +3440,20 @@ function renderSalaryForm(emp, rec, idx, readonly) {
         const rem = Math.max(0, b.days - b.used);
         const srcLabel = parseSourceLabel(b.source);
         const dateLabel = b.date ? b.date.slice(0,7) + ' ' : '';
-        return `<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 8px;background:#f0fdf4;border-radius:6px;margin-top:3px;font-size:11px;">
+        return `<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 8px;background:#f0fdf4;border-radius:6px;margin-top:3px;font-size:12px;">
           <span style="color:#065f46;font-weight:700;">${dateLabel}${srcLabel}</span>
           <span style="font-weight:800;color:var(--accent);">剩 ${rem} 天</span>
         </div>`;
       }).join('');
     } else {
-      compBatchHtml = `<div style="font-size:11px;color:var(--text-muted);padding:4px 0;">（本年度補休已全數使用）</div>`;
+      compBatchHtml = `<div style="font-size:12px;color:var(--text-muted);padding:4px 0;">（本年度補休已全數使用）</div>`;
     }
   } else if(hasLegacyComp) {
-    compBatchHtml = `<div style="font-size:11px;color:#d97706;padding:4px 0;">⚠️ 舊記錄，來源不明：${remainComp} 天</div>`;
+    compBatchHtml = `<div style="font-size:12px;color:#d97706;padding:4px 0;">⚠️ 舊記錄，來源不明：${remainComp} 天</div>`;
   }
   col3 += `<div style="padding:6px 0 0;">
     <div style="font-size:12px;font-weight:800;color:var(--text-muted);margin-bottom:4px;">補休餘額明細（依發放日 FIFO）</div>
-    ${compBatchHtml || '<div style="font-size:11px;color:var(--text-muted);">（無補休記錄）</div>'}
+    ${compBatchHtml || '<div style="font-size:12px;color:var(--text-muted);">（無補休記錄）</div>'}
     <div style="display:flex;justify-content:space-between;margin-top:6px;padding-top:6px;border-top:1px solid var(--border);">
       <span style="font-size:12px;font-weight:800;">補休合計剩餘</span>
       <span style="font-size:14px;font-weight:900;color:var(--accent);">${remainComp} 天</span>
@@ -3469,9 +3469,9 @@ function renderSalaryForm(emp, rec, idx, readonly) {
     const { otH: schedOtH } = calcEmpHours(emp.name);
     const savedOtH = parseFloat(rec.otHours||0);
     const otMismatch = !ro && schedOtH !== savedOtH;
-    const mgrTag = isMgr ? `<span style="font-size:10px;color:#94a3b8;margin-left:4px;">（有加班再填）</span>` : '';
+    const mgrTag = isMgr ? `<span style="font-size:11px;color:#94a3b8;margin-left:4px;">（有加班再填）</span>` : '';
     col3 += `<div class="salary-row" style="${otMismatch?'background:#fffbeb;border-radius:8px;padding:6px 8px;margin:0 -4px;':''}">
-      <span class="salary-row-label">平日加班時數${mgrTag}${otMismatch?`<br><span style="font-size:10px;color:#b45309;font-weight:700;">⚠️ 排班計算 ${schedOtH}h</span>`:''}</span>
+      <span class="salary-row-label">平日加班時數${mgrTag}${otMismatch?`<br><span style="font-size:11px;color:#b45309;font-weight:700;">⚠️ 排班計算 ${schedOtH}h</span>`:''}</span>
       <div style="display:flex;align-items:center;gap:6px;">
         ${ro
           ? `<span class="salary-row-val">${savedOtH} h</span>`
@@ -3488,10 +3488,10 @@ function renderSalaryForm(emp, rec, idx, readonly) {
 } else {
     // 工讀生：不顯示加班時數欄，國定假日出勤改為系統自動帶入（不可修改）
     col3 += `<div class="salary-row" style="background:#f8fafc;border-radius:8px;padding:8px 10px;margin:4px 0;">
-      <span class="salary-row-label">國定假日出勤時數 <span style="font-size:10px;color:var(--text-muted);background:#e2e8f0;padding:2px 6px;border-radius:4px;margin-left:4px;">系統自動帶入</span></span>
+      <span class="salary-row-label">國定假日出勤時數 <span style="font-size:11px;color:var(--text-muted);background:#e2e8f0;padding:2px 6px;border-radius:4px;margin-left:4px;">系統自動帶入</span></span>
       <span class="salary-row-val" style="color:var(--primary);font-weight:900;font-size:15px;">${rec.holidayHours || 0} h</span>
     </div>`;
-    col3 += `<div style="font-size:11px;color:var(--text-muted);padding:2px 0 6px;margin-left:4px;">↑ 國定假日出勤薪資加倍計算</div>`;
+    col3 += `<div style="font-size:12px;color:var(--text-muted);padding:2px 0 6px;margin-left:4px;">↑ 國定假日出勤薪資加倍計算</div>`;
   }
   col3 += inp('lateMinutes', rec.lateMinutes, '遲到分鐘數', '0', 'salary-input');
   
@@ -3502,8 +3502,8 @@ function renderSalaryForm(emp, rec, idx, readonly) {
     const rphDisplay = rph > 0
       ? `$${rph.toFixed(1)}/hr`
       : (defaultRph > 0
-          ? `<span style="color:#d97706;font-size:11px;">⚠️ 未設定（底薪試算約 $${defaultRph.toFixed(1)}/hr，請點設定確認）</span>`
-          : `<span style="color:#94a3b8;font-size:11px;">未設定（需先填入底薪）</span>`);
+          ? `<span style="color:#d97706;font-size:12px;">⚠️ 未設定（底薪試算約 $${defaultRph.toFixed(1)}/hr，請點設定確認）</span>`
+          : `<span style="color:#94a3b8;font-size:12px;">未設定（需先填入底薪）</span>`);
     col3 += `<div class="salary-row" style="margin-top:8px;background:#f8fafc;padding:8px;border-radius:8px;">
       <span class="salary-row-label">加班費計算基礎 <button class="btn-sm primary" onclick="openOtBaseModal('${emp.name}')" ${ro?'disabled':''}>設定</button></span>
       <span class="salary-row-val" style="font-size:13px;">${rphDisplay}</span>
@@ -3733,15 +3733,15 @@ function renderCalendar(empName, role) {
 
     if(isHourlyDay) {
       cellClass += ' leave';
-      valHtml = `<div class="cal-cell-val" style="color:#7c3aed;font-size:9px;font-weight:800;line-height:1.2;">時薪<br>另計</div>`;
+      valHtml = `<div class="cal-cell-val" style="color:#7c3aed;font-size:11px;font-weight:800;line-height:1.2;">時薪<br>另計</div>`;
     } else if(isAnnual) {
       // 特休：藍紫色
       cellStyle += 'background:#f5f3ff;border:1.5px solid #c4b5fd;';
-      valHtml = `<div class="cal-cell-val" style="color:#7c3aed;font-size:10px;font-weight:800;">特休</div>`;
+      valHtml = `<div class="cal-cell-val" style="color:#7c3aed;font-size:11px;font-weight:800;">特休</div>`;
     } else if(isComp) {
       // 補休：青藍色
       cellStyle += 'background:#ecfeff;border:1.5px solid #a5f3fc;';
-      valHtml = `<div class="cal-cell-val" style="color:#0891b2;font-size:10px;font-weight:800;">補休</div>`;
+      valHtml = `<div class="cal-cell-val" style="color:#0891b2;font-size:11px;font-weight:800;">補休</div>`;
     } else if(isRegOff) {
       // 排休/指休：淡紅灰色
       cellClass += ' leave';
@@ -3755,7 +3755,7 @@ function renderCalendar(empName, role) {
         cellClass += ' ot';
         valHtml = isPartTime
           ? `<div class="cal-cell-val">${h}h</div>`
-          : `<div class="cal-cell-val" style="font-size:10px;font-weight:800;">加班</div><div style="font-size:9px;color:var(--accent);font-weight:800;">+${Math.round(otH*10)/10}h</div>`;
+          : `<div class="cal-cell-val" style="font-size:11px;font-weight:800;">加班</div><div style="font-size:11px;color:var(--accent);font-weight:800;">+${Math.round(otH*10)/10}h</div>`;
       } else {
         cellClass += ' work';
         valHtml = isPartTime
@@ -3768,8 +3768,8 @@ function renderCalendar(empName, role) {
     if(isHoliday && !isOff) cellStyle += 'border:1.5px solid #fca5a5;';
     if(isHoliday && isRegOff && !(restInfo && !restInfo.hol[dateStr2])) cellStyle += 'background:#fce8e6;';
     const holidayBadge = isHoliday
-      ? `<div style="font-size:8px;color:#c0392b;font-weight:800;line-height:1.2;margin-top:1px;word-break:keep-all;">${holiday}${restInfo && !restInfo.hol[dateStr2] ? '（已調）' : ''}</div>`
-      : swapNote ? `<div style="font-size:8px;color:#c0392b;font-weight:800;">${swapNote}</div>` : '';
+      ? `<div style="font-size:11px;color:#c0392b;font-weight:800;line-height:1.2;margin-top:1px;word-break:keep-all;">${holiday}${restInfo && !restInfo.hol[dateStr2] ? '（已調）' : ''}</div>`
+      : swapNote ? `<div style="font-size:11px;color:#c0392b;font-weight:800;">${swapNote}</div>` : '';
 
     return `<div class="${cellClass}" style="${cellStyle}">
       <div class="cal-cell-date" style="${isHoliday ? 'color:#c0392b;font-weight:900;' : isWeekend ? 'color:#94a3b8;' : ''}">${d}</div>
@@ -3805,7 +3805,7 @@ function renderCalendar(empName, role) {
       ${heads}${empties}${cells}${tails}
     </div>
     <div class="cal-summary">${summaryHtml}</div>
-    ${weekNotes.length ? `<div style="font-size:11px;color:var(--text-muted);line-height:1.7;margin-top:6px;">${weekNotes.join('<br>')}</div>` : ''}
+    ${weekNotes.length ? `<div style="font-size:12px;color:var(--text-muted);line-height:1.7;margin-top:6px;">${weekNotes.join('<br>')}</div>` : ''}
   </div>`;
 }
 
@@ -3988,22 +3988,22 @@ function renderBottomAction() {
       if(hold > 0) { clearTimeout(publishHoldTimer); publishHoldTimer = setTimeout(renderBottomAction, hold + 50); }
       if(isMainApprover()) {
         // 加盟主：可修正儲存、審核發布、退回
-        el.innerHTML = `<button class="action-btn" style="background:#e67e22;color:white;" onclick="rejectSalary()">↩️ 退回</button>
+        el.innerHTML = `<button class="action-btn" style="background:#c2560a;color:white;" onclick="rejectSalary()">↩️ 退回</button>
           <button class="action-btn primary" onclick="saveDraft()">✏️ 修正</button>
           <button class="action-btn accent" onclick="publishSalary()"${hold > 0 ? ' disabled' : ''}>✅ 發布</button>${printBtn}`;
       } else if(canApprove()) {
         // 系統管理員：自己的店＝收回；別店＝退回（會通知該店店長）
         el.innerHTML = `<span class="wait-approve">等加盟主審核</span>` + (currentStore === currentUser.store
-          ? `<button class="action-btn" style="background:#e67e22;color:white;" onclick="recallSalary()">↩️ 收回修改</button>`
-          : `<button class="action-btn" style="background:#e67e22;color:white;" onclick="rejectSalary()">↩️ 退回</button>`);
+          ? `<button class="action-btn" style="background:#c2560a;color:white;" onclick="recallSalary()">↩️ 收回修改</button>`
+          : `<button class="action-btn" style="background:#c2560a;color:white;" onclick="rejectSalary()">↩️ 退回</button>`);
       } else {
         // 店長：可收回（加盟主還沒審核前）
-        el.innerHTML = `<button class="action-btn" style="background:#e67e22;color:white;" onclick="recallSalary()">↩️ 收回修改</button>`;
+        el.innerHTML = `<button class="action-btn" style="background:#c2560a;color:white;" onclick="recallSalary()">↩️ 收回修改</button>`;
       }
     } else if(s === 'published') {
       if(canApprove()) {
         // 加盟主：已發布可退回重改
-        el.innerHTML = `<button class="action-btn" style="background:#e67e22;color:white;" onclick="rejectSalary()">↩️ 退回重改</button>${printBtn}`;
+        el.innerHTML = `<button class="action-btn" style="background:#c2560a;color:white;" onclick="rejectSalary()">↩️ 退回重改</button>${printBtn}`;
       } else {
         el.innerHTML = `<button class="action-btn primary" disabled>✅ 已發布</button>`;
       }
@@ -4682,7 +4682,7 @@ function costWhyHtml(salRows) {
   const h = v => Math.round(v * 10) / 10;
   const sub = { ptHours: `${h(w.hours.prev)} → ${h(w.hours.cur)} 小時`, ft: w.ft.prev !== w.ft.cur ? `${w.ft.prev} → ${w.ft.cur} 人` : '' };
   const line = (id, label, note, amt, who) => `<div onclick="toggleCostSection('${id}')" style="display:flex;align-items:center;padding:5px 0;cursor:pointer;">
-      <span style="flex:1;">${label}${note ? `<span style="font-size:11px;color:var(--text-muted);margin-left:6px;">${note}</span>` : ''}</span><b style="color:${col(amt)};">${diff(amt)}</b><span id="arrow-${id}" style="margin-left:8px;color:var(--text-muted);">›</span></div>
+      <span style="flex:1;">${label}${note ? `<span style="font-size:12px;color:var(--text-muted);margin-left:6px;">${note}</span>` : ''}</span><b style="color:${col(amt)};">${diff(amt)}</b><span id="arrow-${id}" style="margin-left:8px;color:var(--text-muted);">›</span></div>
     <div id="detail-${id}" style="display:none;font-size:12px;color:var(--text-muted);padding:0 0 6px 10px;line-height:1.7;">${who.slice().sort((a, b) => Math.abs(b.amt) - Math.abs(a.amt)).map(x => `${esc(getDisplayName(x.name))} ${diff(x.amt)}`).join('、')}</div>`;
   const rows = w.causes.map(c => line('why-' + c.key, c.label, sub[c.key], c.amt, c.who));
   const hol = ym => SalaryCalc.monthHolidays(ym, TW_HOLIDAYS).length;
@@ -4690,7 +4690,7 @@ function costWhyHtml(salRows) {
     <div style="display:flex;font-size:14px;font-weight:800;margin-bottom:4px;"><span style="flex:1;">應發比上月</span><span style="color:${col(w.diff)};">${diff(w.diff)}</span></div>
     ${rows.slice(0, 5).join('')}${rows.length > 5 ? `<details><summary style="cursor:pointer;padding:5px 0;color:var(--text-muted);">其他 ${rows.length - 5} 項</summary>${rows.slice(5).join('')}</details>` : ''}
     <div style="border-top:1px solid var(--border);margin-top:6px;padding-top:4px;">${w.er.diff ? line('why-er', '公司負擔勞健保', '', w.er.diff, w.er.who) : ''}
-    <div style="display:flex;padding:5px 0;"><span style="flex:1;">總工時<span style="font-size:11px;color:var(--text-muted);margin-left:6px;">正職＋工讀</span></span><span id="costWhyHours">…</span></div>
+    <div style="display:flex;padding:5px 0;"><span style="flex:1;">總工時<span style="font-size:12px;color:var(--text-muted);margin-left:6px;">正職＋工讀</span></span><span id="costWhyHours">…</span></div>
     <div style="display:flex;padding:5px 0;"><span style="flex:1;">正職休特補休</span><span id="costWhyLeave">…</span></div>
     <div style="display:flex;padding:5px 0;"><span style="flex:1;">國定假日</span><span>${hol(currentMonth)} 天（上月 ${hol(costPrevMonth())} 天）</span></div></div></div>`;
 }
@@ -4763,7 +4763,7 @@ function renderCostModal(supportOut, supportIn, frozen) {
 
   // ── 薪資合計 ──
   html += `<div class="cost-section"><div class="cost-header-row" onclick="toggleCostSection('sal')">
-    <div class="cost-header-title">💼 本月薪資合計${totalEnc ? '<span style="font-size:10px;font-weight:600;color:var(--text-muted);margin-left:6px;">不含結算特補休</span>' : ''}</div>
+    <div class="cost-header-title">💼 本月薪資合計${totalEnc ? '<span style="font-size:11px;font-weight:600;color:var(--text-muted);margin-left:6px;">不含結算特補休</span>' : ''}</div>
     <div class="cost-header-amount">$${comma(totalSalary - totalEnc)}</div>${arrowEl('sal')}</div>
     <div id="detail-sal" style="display:none;" class="cost-detail-area">`;
   salRows.forEach(({ emp, gross, enc }) => {
@@ -4775,7 +4775,7 @@ function renderCostModal(supportOut, supportIn, frozen) {
         <div class="cost-br-row" style="border-top:1.5px solid var(--border);margin-top:4px;padding-top:8px;">
           <span class="cost-br-label" style="color:var(--text);font-weight:800;">應發合計</span>
           <span style="font-weight:900;color:var(--primary);">$${comma(gross)}</span>
-        </div>${enc ? `<div style="font-size:11px;color:var(--text-muted);text-align:right;">含結算特補休 $${comma(enc)}（另列在下面）</div>` : ''}
+        </div>${enc ? `<div style="font-size:12px;color:var(--text-muted);text-align:right;">含結算特補休 $${comma(enc)}（另列在下面）</div>` : ''}
       </div>`;
   });
   html += `</div></div>`;
@@ -4783,19 +4783,19 @@ function renderCostModal(supportOut, supportIn, frozen) {
   // ── 結算特補休 ──
   if(totalEnc) {
     html += `<div class="cost-section"><div class="cost-header-row" onclick="toggleCostSection('enc')">
-      <div class="cost-header-title">🧾 結算特補休<span style="font-size:10px;font-weight:600;color:var(--text-muted);margin-left:6px;">沒休完折發，不是每月都有</span></div>
+      <div class="cost-header-title">🧾 結算特補休<span style="font-size:11px;font-weight:600;color:var(--text-muted);margin-left:6px;">沒休完折發，不是每月都有</span></div>
       <div class="cost-header-amount">$${comma(totalEnc)}</div>${arrowEl('enc')}</div>
       <div id="detail-enc" style="display:none;" class="cost-detail-area">` + salRows.filter(r => r.enc).map(({ emp, enc, rec }) => {
         const a = pf(rec.annualLeaveEncash), c = pf(rec.compLeaveEncash);
         return `<div class="cost-holiday-row"><span style="flex:1;font-weight:700;">${getDisplayName(emp.name)}<span class="cost-emp-role-tag">${emp.role||''}</span></span>
-          <span style="font-size:11px;color:var(--text-muted);margin-right:12px;">${[a ? `特休 $${comma(a)}` : '', c ? `補休 $${comma(c)}` : ''].filter(Boolean).join('＋')}</span>
+          <span style="font-size:12px;color:var(--text-muted);margin-right:12px;">${[a ? `特休 $${comma(a)}` : '', c ? `補休 $${comma(c)}` : ''].filter(Boolean).join('＋')}</span>
           <span style="font-weight:800;">$${comma(enc)}</span></div>`;
       }).join('') + `</div></div>`;
   }
 
   // ── 公司負擔 ──
   html += `<div class="cost-section"><div class="cost-header-row" onclick="toggleCostSection('er')">
-    <div class="cost-header-title">🏢 公司負擔合計<span style="font-size:10px;font-weight:600;color:var(--text-muted);margin-left:6px;">勞保＋健保＋勞退</span></div>
+    <div class="cost-header-title">🏢 公司負擔合計<span style="font-size:11px;font-weight:600;color:var(--text-muted);margin-left:6px;">勞保＋健保＋勞退</span></div>
     <div class="cost-header-amount">$${comma(totalEr)}</div>${arrowEl('er')}</div>
     <div id="detail-er" style="display:none;" class="cost-detail-area">`;
   erRows.filter(r => r.total > 0).forEach(({ emp, laborEr, healthEr, pensionEr, total }) => {
@@ -4818,7 +4818,7 @@ function renderCostModal(supportOut, supportIn, frozen) {
 
   // ── 被支援費用 ──
   html += `<div class="cost-section"><div class="cost-header-row" onclick="toggleCostSection('sin')">
-    <div class="cost-header-title">🔵 被支援費用<span style="font-size:10px;font-weight:600;color:var(--text-muted);margin-left:6px;">外店員工來本店</span></div>
+    <div class="cost-header-title">🔵 被支援費用<span style="font-size:11px;font-weight:600;color:var(--text-muted);margin-left:6px;">外店員工來本店</span></div>
     <div class="cost-header-amount pos">+$${comma(totalIn)}</div>${arrowEl('sin')}</div>
     <div id="detail-sin" style="display:none;" class="cost-detail-area">`;
   if(!supportIn.length) {
@@ -4826,20 +4826,20 @@ function renderCostModal(supportOut, supportIn, frozen) {
   } else {
     supportIn.forEach(s => {
       const badge = `<span class="cost-support-badge" style="background:${_costStoreColor(s.fromStore)};">${s.fromStore}</span>`;
-      const ovrTag = s.isOverride ? `<span style="font-size:9.5px;font-weight:800;color:#c2410c;background:#fff7ed;border:1px solid #fed7aa;border-radius:4px;padding:1px 4px;margin-left:4px;">指定</span>` : '';
+      const ovrTag = s.isOverride ? `<span style="font-size:11px;font-weight:800;color:#c2410c;background:#fff7ed;border:1px solid #fed7aa;border-radius:4px;padding:1px 4px;margin-left:4px;">指定</span>` : '';
       const rateStr = (s.hrRate != null ? `$${Math.round(s.hrRate)}/h × ${s.hours}h${s.nightCost ? ` ＋夜班津貼 $${comma(s.nightCost)}` : ''} = <strong>$${comma(s.cost)}</strong>` : `${s.hours}h（時薪待確認）`) + ovrTag;
-      html += `<div class="cost-support-row">${badge}<strong>${getDisplayName(s.empName)}</strong><span style="color:var(--text-muted);font-size:10px;margin-left:4px;">${s.role}</span>　${s.date}　${rateStr}</div>`;
+      html += `<div class="cost-support-row">${badge}<strong>${getDisplayName(s.empName)}</strong><span style="color:var(--text-muted);font-size:11px;margin-left:4px;">${s.role}</span>　${s.date}　${rateStr}</div>`;
     });
     if(supportIn.some(s => s.cost == null))
-      html += `<div style="font-size:10px;color:var(--text-muted);margin-top:4px;">⚠️ 部分時薪無法取得（外店薪資讀取權限不足，或該月薪資紀錄缺底薪／時薪）</div>`;
+      html += `<div style="font-size:11px;color:var(--text-muted);margin-top:4px;">⚠️ 部分時薪無法取得（外店薪資讀取權限不足，或該月薪資紀錄缺底薪／時薪）</div>`;
     if(frozen && driftIn)
-      html += `<div style="font-size:10px;color:#c2410c;margin-top:4px;">🔒 合計採發布當下的凍結值 $${comma(frozen.inCost)}；以現在的員工資料重算會是 $${comma(liveIn)}（差 ${driftIn>0?'+':''}${comma(driftIn)}，多半是事後職稱異動／調薪造成，不影響已發布數字）</div>`;
+      html += `<div style="font-size:11px;color:#c2410c;margin-top:4px;">🔒 合計採發布當下的凍結值 $${comma(frozen.inCost)}；以現在的員工資料重算會是 $${comma(liveIn)}（差 ${driftIn>0?'+':''}${comma(driftIn)}，多半是事後職稱異動／調薪造成，不影響已發布數字）</div>`;
   }
   html += `</div></div>`;
 
   // ── 支援別人 ──
   html += `<div class="cost-section"><div class="cost-header-row" onclick="toggleCostSection('sout')">
-    <div class="cost-header-title">🟢 支援別人（成本轉出）<span style="font-size:10px;font-weight:600;color:var(--text-muted);margin-left:6px;">本店員工去外店</span></div>
+    <div class="cost-header-title">🟢 支援別人（成本轉出）<span style="font-size:11px;font-weight:600;color:var(--text-muted);margin-left:6px;">本店員工去外店</span></div>
     <div class="cost-header-amount neg">-$${comma(totalOut)}</div>${arrowEl('sout')}</div>
     <div id="detail-sout" style="display:none;" class="cost-detail-area">`;
   if(!supportOut.length) {
@@ -4847,14 +4847,14 @@ function renderCostModal(supportOut, supportIn, frozen) {
   } else {
     supportOut.forEach(s => {
       const badge = `<span class="cost-support-badge" style="background:${_costStoreColor(s.targetStore)};">${s.targetStore}</span>`;
-      const ovrTag = s.isOverride ? `<span style="font-size:9.5px;font-weight:800;color:#c2410c;background:#fff7ed;border:1px solid #fed7aa;border-radius:4px;padding:1px 4px;margin-left:4px;">指定</span>` : '';
+      const ovrTag = s.isOverride ? `<span style="font-size:11px;font-weight:800;color:#c2410c;background:#fff7ed;border:1px solid #fed7aa;border-radius:4px;padding:1px 4px;margin-left:4px;">指定</span>` : '';
       const rateStr = (s.hrRate != null ? `$${Math.round(s.hrRate)}/h × ${s.hours}h${s.nightCost ? ` ＋夜班津貼 $${comma(s.nightCost)}` : ''} = <strong>$${comma(s.cost)}</strong>` : `${s.hours}h（時薪待確認）`) + ovrTag;
-      html += `<div class="cost-support-row"><strong>${getDisplayName(s.empName)}</strong><span style="color:var(--text-muted);font-size:10px;margin-left:4px;">${s.role}</span> → ${badge}　${s.date}　${rateStr}</div>`;
+      html += `<div class="cost-support-row"><strong>${getDisplayName(s.empName)}</strong><span style="color:var(--text-muted);font-size:11px;margin-left:4px;">${s.role}</span> → ${badge}　${s.date}　${rateStr}</div>`;
     });
     if(supportOut.some(s => s.cost == null))
-      html += `<div style="font-size:10px;color:var(--text-muted);margin-top:4px;">⚠️ 部分時薪無法取得（該月薪資紀錄缺底薪／時薪）</div>`;
+      html += `<div style="font-size:11px;color:var(--text-muted);margin-top:4px;">⚠️ 部分時薪無法取得（該月薪資紀錄缺底薪／時薪）</div>`;
     if(frozen && driftOut)
-      html += `<div style="font-size:10px;color:#c2410c;margin-top:4px;">🔒 合計採發布當下的凍結值 $${comma(frozen.outCost)}；以現在的員工資料重算會是 $${comma(liveOut)}（差 ${driftOut>0?'+':''}${comma(driftOut)}）</div>`;
+      html += `<div style="font-size:11px;color:#c2410c;margin-top:4px;">🔒 合計採發布當下的凍結值 $${comma(frozen.outCost)}；以現在的員工資料重算會是 $${comma(liveOut)}（差 ${driftOut>0?'+':''}${comma(driftOut)}）</div>`;
   }
   html += `</div></div>`;
 
@@ -4870,7 +4870,7 @@ function renderCostModal(supportOut, supportIn, frozen) {
 
   // ── 國定假日費用 ──
   html += `<div class="cost-section"><div class="cost-header-row" onclick="toggleCostSection('hol')">
-    <div class="cost-header-title">🏖️ 國定假日費用<span style="font-size:10px;font-weight:600;color:var(--text-muted);margin-left:6px;">已含於薪資合計</span></div>
+    <div class="cost-header-title">🏖️ 國定假日費用<span style="font-size:11px;font-weight:600;color:var(--text-muted);margin-left:6px;">已含於薪資合計</span></div>
     <div class="cost-header-amount">$${comma(totalHol)}</div>${arrowEl('hol')}</div>
     <div id="detail-hol" style="display:none;" class="cost-detail-area">`;
   if(!holRows.length) {
@@ -4882,7 +4882,7 @@ function renderCostModal(supportOut, supportIn, frozen) {
       const note = isPart ? `${pf(rec.holidayHours)}h × $${pf(rec.wage)}` : '假日加班費';
       html += `<div class="cost-holiday-row">
         <span style="flex:1;font-weight:700;">${getDisplayName(r.emp.name)}<span class="cost-emp-role-tag">${r.emp.role||''}</span></span>
-        <span style="font-size:11px;color:var(--text-muted);margin-right:12px;">${note}</span>
+        <span style="font-size:12px;color:var(--text-muted);margin-right:12px;">${note}</span>
         <span style="font-weight:800;">$${comma(r.amt)}</span>
       </div>`;
     });

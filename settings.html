@@ -6,7 +6,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="莉學商行">
 <meta name="theme-color" content="#1a73e8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0" data-zoom>
+<link rel="stylesheet" href="tap.css">
 <title>⚙️ 設定</title>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
@@ -20,7 +21,7 @@
 *,*::before,*::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
   --primary:#1a73e8; --primary-dark:#1557b0; --accent:#34a853;
-  --danger:#d93025; --warn:#f9ab00; --bg:#f0f4ff; --card:#fff;
+  --danger:#d93025; --warn:#c2560a; --bg:#f0f4ff; --card:#fff;
   --text:#1e293b; --text-muted:#64748b; --border:#e2e8f0; --radius:14px;
 }
 html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif; color: var(--text); }
@@ -63,7 +64,7 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
 .menu-item-arrow { color: #ccc; font-size: 16px; }
 
 /* Perm badge */
-.perm-badge { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 6px; margin-left: 6px; }
+.perm-badge { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; margin-left: 6px; }
 .perm-admin { background: #ede9fe; color: #7c3aed; }   /* 與 ☰ 選單同色：管理者=紫 */
 .perm-owner { background: #fef3c7; color: #b45309; }   /* 加盟主=琥珀 */
 .perm-manager { background: #e8f0fe; color: var(--primary); }
@@ -103,7 +104,7 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
 <div class="header">
   <button class="header-back" onclick="window.location.href='home.html'">← 首頁</button>
   <div class="header-title">⚙️ 設定</div>
-  <div id="headerInfo" style="font-size:11px;opacity:.85;text-align:right;line-height:1.4;"></div>
+  <div id="headerInfo" style="font-size:12px;opacity:.85;text-align:right;line-height:1.4;"></div>
 </div>
 
 <div class="content">
@@ -241,7 +242,7 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
         官方帳號加入門市群組後，群組訊息「<b>完全相符</b>」任一關鍵字時，自動回覆右邊內容（沒命中不出聲）。<br>
         一列 = <b>左邊多個關鍵字</b>（每行一個，多種說法都會觸發）→ <b>右邊一則回覆</b>。
       </div>
-      <div style="display:flex; gap:8px; font-size:11px; font-weight:800; color:var(--text-muted); padding:0 4px 4px;">
+      <div style="display:flex; gap:8px; font-size:12px; font-weight:800; color:var(--text-muted); padding:0 4px 4px;">
         <div style="flex:1;">關鍵字（每行一個）</div>
         <div style="flex:1.5;">回覆內容</div>
         <div style="width:32px;"></div>
@@ -317,7 +318,7 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
     <!-- 級距表 -->
     <div style="font-size:12px; font-weight:800; color:var(--text-muted); margin-bottom:6px;">投保薪資級距金額表</div>
     <div style="overflow-x:auto; max-height:340px; overflow-y:auto; border:1px solid var(--border); border-radius:10px; margin-bottom:12px;">
-      <table id="insuranceTable" style="width:100%; border-collapse:collapse; font-size:11px; min-width:470px;">
+      <table id="insuranceTable" style="width:100%; border-collapse:collapse; font-size:12px; min-width:470px;">
         <thead style="position:sticky; top:0; background:#1a73e8; color:white; z-index:1;">
           <tr>
             <th style="padding:7px 6px; text-align:right; white-space:nowrap;">月投保薪資</th>
@@ -384,11 +385,11 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
     <div style="font-size:13px; font-weight:800; color:var(--text-muted); margin-bottom:8px;">每日劃休上限（同一天最多幾人排休）</div>
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
       <div>
-        <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px;">正職（人/天）</div>
+        <div style="font-size:12px; color:var(--text-muted); margin-bottom:4px;">正職（人/天）</div>
         <input id="quotaFullTime" type="number" min="0" max="20" value="2" style="width:100%; padding:9px; border:1.5px solid var(--border); border-radius:8px; font-size:14px; text-align:center;">
       </div>
       <div>
-        <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px;">工讀（人/天）</div>
+        <div style="font-size:12px; color:var(--text-muted); margin-bottom:4px;">工讀（人/天）</div>
         <input id="quotaPartTime" type="number" min="0" max="20" value="1" style="width:100%; padding:9px; border:1.5px solid var(--border); border-radius:8px; font-size:14px; text-align:center;">
       </div>
     </div>
@@ -404,7 +405,7 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
     <!-- 每週劃休上限 -->
     <div style="font-size:13px; font-weight:800; color:var(--text-muted); margin-bottom:8px;">每週劃休上限（每位正職一週最多劃幾天）</div>
     <div style="margin-bottom:16px;">
-      <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px;">正職（天/週）</div>
+      <div style="font-size:12px; color:var(--text-muted); margin-bottom:4px;">正職（天/週）</div>
       <input id="quotaWeeklyFull" type="number" min="0" max="7" value="2" style="width:100%; padding:9px; border:1.5px solid var(--border); border-radius:8px; font-size:14px; text-align:center;">
     </div>
 
@@ -417,6 +418,6 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
 
 <script src="home-push.js"></script>
 <script src="ins-grades.js"></script>
-<script src="settings-page.js"></script>
+<script src="settings-page.js?v=20270101u"></script>
 </body>
 </html>

@@ -8,7 +8,8 @@
 <meta name="apple-mobile-web-app-title" content="莉學商行">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#1a73e8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0" data-zoom>
+<link rel="stylesheet" href="tap.css">
 <title>💰 薪資管理</title>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
@@ -23,7 +24,7 @@
 <script src="leave-settle.js"></script>
 <script src="leave-passbook.js?v=20270101a"></script>
 <script src="pdf-export.js"></script>
-  <link rel="stylesheet" href="salary-page.css?v=20270101d">
+  <link rel="stylesheet" href="salary-page.css?v=20270101u">
 </head>
 <body>
 <div id="loadingOverlay"><div class="spinner"></div><div id="loadingText">載入薪資系統...</div></div>
@@ -49,9 +50,9 @@ html.embed #payslipModal .modal-handle,html.embed #payslipModal button[onclick*=
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex-shrink:0;">
       <div style="display:flex;gap:4px;align-items:center;">
         <div class="header-badge" style="font-size:12px;padding:3px 8px;" id="headerStore">--</div>
-        <div class="status-badge status-draft" style="font-size:11px;padding:3px 8px;" id="statusBadge">草稿</div>
+        <div class="status-badge status-draft" style="font-size:12px;padding:3px 8px;" id="statusBadge">草稿</div>
       </div>
-      <div style="font-size:10px;color:rgba(255,255,255,0.85);font-weight:600;white-space:nowrap;" id="headerUserInfo">--</div>
+      <div style="font-size:11px;color:rgba(255,255,255,0.85);font-weight:600;white-space:nowrap;" id="headerUserInfo">--</div>
     </div>
   </div>
 
@@ -96,7 +97,7 @@ html.embed #payslipModal .modal-handle,html.embed #payslipModal button[onclick*=
         <div style="font-size:12px;color:var(--text-muted);font-weight:600;" id="empModalRole"></div>
       </div>
       <div style="text-align:right;">
-        <div style="font-size:11px;color:var(--text-muted);font-weight:800;">實發金額</div>
+        <div style="font-size:12px;color:var(--text-muted);font-weight:800;">實發金額</div>
         <div style="font-size:24px;font-weight:900;color:var(--primary);" id="empModalTotal"></div>
       </div>
       <button onclick="closeEmpModal()" style="background:#f1f3f4;border:none;border-radius:10px;padding:6px 12px;font-size:14px;cursor:pointer;margin-left:8px;">✕</button>
@@ -131,7 +132,7 @@ html.embed #payslipModal .modal-handle,html.embed #payslipModal button[onclick*=
           <input type="checkbox" id="ot_useStatutory" style="width:18px;height:18px;margin-top:1px;accent-color:#1a73e8;flex-shrink:0;" onchange="applyStatutoryBase()">
           <div>
             <div style="font-size:13px;font-weight:800;color:#1e3a8a;">依勞基法規定之經常性薪資計算</div>
-            <div style="font-size:11px;color:#64748b;margin-top:3px;line-height:1.6;">
+            <div style="font-size:12px;color:#64748b;margin-top:3px;line-height:1.6;">
               包含：底薪、職務津貼、勞務津貼等經常性給付<br>
               <span style="color:#d97706;font-weight:700;">※ 店長管理責任津貼不計入</span>
             </div>
@@ -249,8 +250,8 @@ html.embed #payslipModal .modal-handle,html.embed #payslipModal button[onclick*=
 
 <script src="ins-grades.js"></script>
 <script src="min-wage.js"></script>
-<script src="salary-page.js?v=20270101d"></script>
+<script src="salary-page.js?v=20270101u"></script>
 <script src="salary-export-panel.js"></script>
-<script src="salary-edit-log.js"></script>
+<script src="salary-edit-log.js?v=20270101u"></script>
 </body>
 </html>

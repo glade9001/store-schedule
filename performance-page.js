@@ -426,7 +426,7 @@ async function renderStoreTrend(){
     if(!vs.length)return null; const sum=vs.reduce((a,b)=>a+b,0); return isSum?sum:sum/vs.length;});
   series.push({name:isSum?'總計':'平均',color:'#94a3b8',dash:true,values:aggVals});
   box.innerHTML=multiLineChart(months, series, {fmt:M.fmt})
-    +`<div style="font-size:11px;color:var(--text-muted);margin-top:6px;">點線上的點看該店該月數值。人事類指標 2026/5 起才有（薪資系統上線時間），2026/4 不列入。</div>`;
+    +`<div style="font-size:12px;color:var(--text-muted);margin-top:6px;">點線上的點看該店該月數值。人事類指標 2026/5 起才有（薪資系統上線時間），2026/4 不列入。</div>`;
   pfScrollChartsToEnd(box);
 }
 // ===== 近月實績表（指標當列、月份當欄，左右各一個年度平均當錨點）=====
@@ -501,7 +501,7 @@ function pfRecentTable(months){
   // 表格資訊密度高，預設收起來；要看再點開（原生 <details>，不必寫 JS）
   return `<details class="chart-card rt-fold"><summary class="chart-title">📋 近月實績（${lbl(cols[0])}～${lbl(cols[cols.length-1])}）</summary>
     <div class="chart-scroll" style="overflow-x:auto;"><table class="rt">${head}${body}</table></div>
-    <div style="font-size:11px;color:var(--text-muted);margin-top:8px;line-height:1.7;">
+    <div style="font-size:12px;color:var(--text-muted);margin-top:8px;line-height:1.7;">
       兩側是年度平均（當基準），中間是最近三個月。「同比差異」＝跟<b>去年同月</b>比；年度平均欄位比的是<b>兩個年度的平均</b>。<br>
       綠＝比去年好、紅＝比去年差。人事類 2026/5 起才有資料，去年同期不存在所以顯示「—」。<br>
       兩個年度涵蓋的月份不同（見欄位下方小字），所以<b>年度平均那欄的同比只取兩年共有的月份</b>重算，避免被季節性影響。
@@ -589,7 +589,7 @@ function drawDisc(){
     +`<div class="kpi-row">${tiles}</div>`
     +`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;"><span style="font-size:12.5px;font-weight:800;color:var(--text-muted);">趨勢</span>${sel}</div>`
     +lineChart(pts,{color:'#0b5aa8',fmt:v=>v.toFixed(1)+'%',minSpan:10,yoy:'pp'})
-    +`<div style="font-size:11px;color:var(--text-muted);margin-top:6px;line-height:1.6;">缺卡率＝缺卡單÷班數（已補登的照算）；補登率＝補登申請÷班數；遲到率＝遲到÷上班卡；App 打卡率＝App 打的卡÷（App 卡＋補登寫入的卡），越高代表越少靠補登。${months.includes(now)?'＊本月進行中，數字還會變。':''}逐筆明細請到「出勤管理」。</div>`;
+    +`<div style="font-size:12px;color:var(--text-muted);margin-top:6px;line-height:1.6;">缺卡率＝缺卡單÷班數（已補登的照算）；補登率＝補登申請÷班數；遲到率＝遲到÷上班卡；App 打卡率＝App 打的卡÷（App 卡＋補登寫入的卡），越高代表越少靠補登。${months.includes(now)?'＊本月進行中，數字還會變。':''}逐筆明細請到「出勤管理」。</div>`;
   pfScrollChartsToEnd(box);
 }
 
@@ -648,7 +648,7 @@ function renderAnalysis(){
   const lossRows=pts.map(p=>{const am=amortCache[p.m], pm=prevYearMonth(p.m);
     return {label:lbl(p.m), bad:val(p.m,'badGoodsCost'), inv:(am&&am.amort!=null)?-am.amort:null, cash:val(p.m,'cashDiff'),
       total:PL?PL.netLoss(p.d,am):null, prev:PL?PL.netLoss(pnlCache[pm],amortCache[pm]):null, est:!!(am&&am.est), note:PL?PL.note(am):''};});
-  const lossCard=`<div class="chart-card"><div class="chart-title">淨損耗（元，越低越好）</div>${lossBarChart(lossRows)}<div style="font-size:11px;color:var(--text-muted);margin-top:6px;line-height:1.6;">點長條看三項金額。盤點約 60~90 天一次，盤損已平均攤到它涵蓋的每個月；標「估」＝還沒盤點，盤損先沿用上次的月平均（淡色那段）。盤盈、現金溢收不畫進長條，但頂端數字已扣掉。</div></div>`;
+  const lossCard=`<div class="chart-card"><div class="chart-title">淨損耗（元，越低越好）</div>${lossBarChart(lossRows)}<div style="font-size:12px;color:var(--text-muted);margin-top:6px;line-height:1.6;">點長條看三項金額。盤點約 60~90 天一次，盤損已平均攤到它涵蓋的每個月；標「估」＝還沒盤點，盤損先沿用上次的月平均（淡色那段）。盤盈、現金溢收不畫進長條，但頂端數字已扣掉。</div></div>`;
   wrap.innerHTML=rangeBar+kpiHtml
     +pfHighlights(last)
     +pfRecentTable(months)
@@ -749,7 +749,7 @@ async function renderCompare(defaultM){
       <select onchange="cmpMonth=this.value;renderCompare();" style="padding:6px 8px;border:1.5px solid var(--border);border-radius:8px;font-weight:700;font-size:12px;">${mOpt}</select>
     </div>
     <div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;white-space:nowrap;">
-    <thead><tr style="color:var(--text-muted);font-size:11px;"><th style="text-align:left;padding:4px;">門市</th><th style="text-align:right;padding:4px;">營業淨額</th><th style="text-align:right;">毛利率</th><th style="text-align:right;">經營報酬</th><th style="text-align:right;">壞品</th><th style="text-align:right;">壞品率</th><th style="text-align:right;">人事費率</th><th style="text-align:right;">每工時營收</th></tr></thead>
+    <thead><tr style="color:var(--text-muted);font-size:12px;"><th style="text-align:left;padding:4px;">門市</th><th style="text-align:right;padding:4px;">營業淨額</th><th style="text-align:right;">毛利率</th><th style="text-align:right;">經營報酬</th><th style="text-align:right;">壞品</th><th style="text-align:right;">壞品率</th><th style="text-align:right;">人事費率</th><th style="text-align:right;">每工時營收</th></tr></thead>
     <tbody>${rows}</tbody></table></div>
-    <div style="font-size:11px;color:var(--text-muted);margin-top:6px;">壞品率＝壞品÷營業淨額，總計列是三店合計的比率；人事費率＝人事成本(含支援)÷營業淨額；人事類 2026/5 起才有，2026/4 不列入；—代表該月尚無資料</div>`;
+    <div style="font-size:12px;color:var(--text-muted);margin-top:6px;">壞品率＝壞品÷營業淨額，總計列是三店合計的比率；人事費率＝人事成本(含支援)÷營業淨額；人事類 2026/5 起才有，2026/4 不列入；—代表該月尚無資料</div>`;
 }

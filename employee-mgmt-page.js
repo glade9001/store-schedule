@@ -206,27 +206,26 @@ async function loadEmpAdminList(store) {
         <div class="emp-info" style="flex:1;min-width:0;">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <span class="emp-name" style="font-size:15px;">${dName}</span>
-            <span style="font-size:11px;background:#f1f3f4;padding:2px 7px;border-radius:20px;font-weight:700;color:#555;">${emp.role||''}</span>
-            ${isRetired ? `<span style="font-size:11px;background:#fce8e6;padding:2px 7px;border-radius:20px;font-weight:700;color:var(--danger);">${+emp.retireDate.slice(5,7)}/${+emp.retireDate.slice(8,10)} 離職</span>` : ''}
-            <span data-push-off="${emp.id}" hidden style="font-size:11px;background:#fff1e0;padding:2px 7px;border-radius:20px;font-weight:700;color:#a14a00;">🔕 未開通知</span>
+            <span style="font-size:12px;background:#f1f3f4;padding:2px 7px;border-radius:20px;font-weight:700;color:#555;">${emp.role||''}</span>
+            ${isRetired ? `<span style="font-size:12px;background:#fce8e6;padding:2px 7px;border-radius:20px;font-weight:700;color:var(--danger);">${+emp.retireDate.slice(5,7)}/${+emp.retireDate.slice(8,10)} 離職</span>` : ''}
+            <span data-push-off="${emp.id}" hidden style="font-size:12px;background:#fff1e0;padding:2px 7px;border-radius:20px;font-weight:700;color:#a14a00;">🔕 未開通知</span>
           </div>
-          <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">
+          <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
             📅 ${hireDateMap[emp.id] ? hireDateMap[emp.id] : '未設到職日'}
-            　${acc ? `🔐 ${acc.ID || acc.username || '--'} · <span style="color:${acc.permission==='admin'?'var(--danger)':acc.permission==='owner'?'#9334e6':acc.permission==='manager'?'var(--primary)':'var(--text-muted)'}">${PERM_LABELS[acc.permission]||'員工'}</span>` : '<span style="color:var(--warn);">⚠️ 未設帳號</span>'}
+            ${acc ? `<br>🔐 ${acc.ID || acc.username || '--'} · <span style="color:${acc.permission==='admin'?'var(--danger)':acc.permission==='owner'?'#9334e6':acc.permission==='manager'?'var(--primary)':'var(--text-muted)'}">${PERM_LABELS[acc.permission]||'員工'}</span>` : '<span style="color:var(--warn);">⚠️ 未設帳號</span>'}
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
-          <div style="display:flex;flex-direction:column;gap:2px;">
+          <div style="display:flex;flex-direction:column;gap:4px;">
             <button onclick="moveEmp('${store}','${emp.id}',-1)"
-              style="background:${isFirst?'#f8fafc':'#e8f0fe'};border:1.5px solid ${isFirst?'#e2e8f0':'#bfdbfe'};border-radius:6px;width:28px;height:24px;font-size:11px;cursor:${isFirst?'default':'pointer'};color:${isFirst?'#ccc':'var(--primary)'};font-weight:900;line-height:1;"
+              style="background:${isFirst?'#f8fafc':'#e8f0fe'};border:1.5px solid ${isFirst?'#e2e8f0':'#bfdbfe'};border-radius:6px;width:40px;height:32px;font-size:12px;cursor:${isFirst?'default':'pointer'};color:${isFirst?'#ccc':'var(--primary)'};font-weight:900;line-height:1;"
               ${isFirst?'disabled':''}>▲</button>
             <button onclick="moveEmp('${store}','${emp.id}',1)"
-              style="background:${isLast?'#f8fafc':'#e8f0fe'};border:1.5px solid ${isLast?'#e2e8f0':'#bfdbfe'};border-radius:6px;width:28px;height:24px;font-size:11px;cursor:${isLast?'default':'pointer'};color:${isLast?'#ccc':'var(--primary)'};font-weight:900;line-height:1;"
+              style="background:${isLast?'#f8fafc':'#e8f0fe'};border:1.5px solid ${isLast?'#e2e8f0':'#bfdbfe'};border-radius:6px;width:40px;height:32px;font-size:12px;cursor:${isLast?'default':'pointer'};color:${isLast?'#ccc':'var(--primary)'};font-weight:900;line-height:1;"
               ${isLast?'disabled':''}>▼</button>
           </div>
           <button class="emp-action-btn" onclick="openAccountModal('${emp.id}','${store}')">${acc ? '編輯' : '設帳號'}</button>
-          <button class="emp-action-btn" onclick="openTransferModal('${emp.id}','${store}','${dName}')">調店</button>
-          <button class="emp-action-btn danger" onclick="toggleRetire('${emp.id}','${store}',${isRetired},'${dName}')">${isRetired ? '取消離職' : '離職'}</button>
+          <button class="emp-action-btn more" aria-label="${dName} 的其他操作" onclick="openEmpMore('${emp.id}','${store}',${isRetired},'${dName}')">⋯</button>
         </div>`;
       listEl.appendChild(row);
     });
@@ -1015,6 +1014,15 @@ async function handleRehire(accDoc, form) {
 }
 
 // ===== 離職 / 復職 =====
+// 調店、離職收在「⋯」裡，避免跟「編輯」排在一起按錯（使用者 2027-01-01）
+function openEmpMore(empId, store, isRetired, dispName) {
+  document.getElementById('empMoreTitle').textContent = dispName || empId;
+  const t = document.getElementById('empMoreTransfer'), r = document.getElementById('empMoreRetire');
+  t.onclick = () => { closeModal('empMoreModal'); openTransferModal(empId, store, dispName); };
+  r.textContent = isRetired ? '↩️ 取消離職' : '⛔ 離職';
+  r.onclick = () => { closeModal('empMoreModal'); toggleRetire(empId, store, isRetired, dispName); };
+  openModal('empMoreModal');
+}
 function toggleRetire(empId, store, isRetired, dispName) {
   const name = dispName || empId;
   if(isRetired) {
@@ -1225,8 +1233,8 @@ async function openRetiredEmpModal() {
       <div class="retired-row">
         <div style="flex:1;">
           <strong>${emp.id}</strong>
-          <span style="font-size:11px; color:var(--text-muted); margin-left:6px;">${emp.store} · ${emp.status}</span>
-          <div style="font-size:11px; color:var(--text-muted);">離職日：${emp.retireDate || '--'}</div>
+          <span style="font-size:12px; color:var(--text-muted); margin-left:6px;">${emp.store} · ${emp.status}</span>
+          <div style="font-size:12px; color:var(--text-muted);">離職日：${emp.retireDate || '--'}</div>
         </div>
         <button onclick="reinstateEmp('${emp.id}','${emp.store}')"
           style="background:#e8f5e9; color:var(--accent); border:none; border-radius:8px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer;">

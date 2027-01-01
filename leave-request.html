@@ -8,14 +8,15 @@
 <meta name="apple-mobile-web-app-title" content="莉學商行">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#1a73e8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0" data-zoom>
+<link rel="stylesheet" href="tap.css">
 <title>📅 劃休申請</title>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
 <script src="firebase-init.js"></script>
 <script src="holidays.js"></script>
-<link rel="stylesheet" href="leave-request-page.css">
+<link rel="stylesheet" href="leave-request-page.css?v=20270101u">
 </head>
 <body>
 <div id="loadingOverlay"><div class="spinner"></div><div style="font-size:14px;font-weight:600;">載入中...</div></div>
@@ -48,7 +49,7 @@
 
       <!-- 店長代劃休 -->
       <div class="form-field" id="applyForGroup" style="display:none;">
-        <label>幫誰劃休 <span style="font-weight:500;color:var(--text-muted);font-size:11px;">（員工口頭告知的休假，由店長代為登記）</span></label>
+        <label>幫誰劃休 <span style="font-weight:500;color:var(--text-muted);font-size:12px;">（員工口頭告知的休假，由店長代為登記）</span></label>
         <select id="applyFor" class="apply-for"></select>
       </div>
 
@@ -60,8 +61,8 @@
         <label>假別</label>
         <div class="type-btns">
           <button class="type-btn active-off" id="btn-type-off" onclick="selectType('off')">📝 排休</button>
-          <button class="type-btn" id="btn-type-annual" onclick="selectType('annual')">🏖️ 特休<br><small id="annual-remain-hint" style="font-size:10px;font-weight:600;color:var(--text-muted);">--天</small></button>
-          <button class="type-btn" id="btn-type-comp" onclick="selectType('comp')">🗓️ 補休<br><small id="comp-remain-hint" style="font-size:10px;font-weight:600;color:var(--text-muted);">--天</small></button>
+          <button class="type-btn" id="btn-type-annual" onclick="selectType('annual')">🏖️ 特休<br><small id="annual-remain-hint" style="font-size:11px;font-weight:600;color:var(--text-muted);">--天</small></button>
+          <button class="type-btn" id="btn-type-comp" onclick="selectType('comp')">🗓️ 補休<br><small id="comp-remain-hint" style="font-size:11px;font-weight:600;color:var(--text-muted);">--天</small></button>
         </div>
       </div>
 
@@ -117,7 +118,7 @@
 <script src="auto-schedule-core.js"></script>
 <script src="leave-rules.js"></script>
 <script src="comp-avail.js?v=20261231b"></script>
-<script src="leave-request-page.js"></script>
+<script src="leave-request-page.js?v=20270101u"></script>
 <script src="leave-shortage.js"></script>
 </body>
 </html>

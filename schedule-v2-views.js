@@ -182,7 +182,7 @@ async function renderDayView() {
   let html = `<div style="display:flex; gap:4px; overflow-x:auto; padding-bottom:8px; margin-bottom:6px;">`;
   dayNames.forEach((d, i) => {
     const on = i === dayViewDayIdx, hol = TW_HOLIDAYS_SCHED[weekDatesYmd(weekStr)[i]];
-    html += `<button id="dvDayBtn-${i}" onclick="setDayViewDay(${i})" style="position:relative; flex:1; min-width:44px; padding:7px 3px; border:none; border-radius:8px; font-size:13px; font-weight:${on?'800':'600'}; background:${on?(hol?'#d93025':'var(--primary)'):'#f1f3f4'}; color:${on?'#fff':hol?'#d93025':'var(--text-muted)'}; cursor:pointer; line-height:1.35;">${d.replace('週','')}<br><span style="font-size:10px;">${currentWeekDates[i]||''}</span></button>`;
+    html += `<button id="dvDayBtn-${i}" onclick="setDayViewDay(${i})" style="position:relative; flex:1; min-width:44px; padding:7px 3px; border:none; border-radius:8px; font-size:13px; font-weight:${on?'800':'600'}; background:${on?(hol?'#d93025':'var(--primary)'):'#f1f3f4'}; color:${on?'#fff':hol?'#d93025':'var(--text-muted)'}; cursor:pointer; line-height:1.35;">${d.replace('週','')}<br><span style="font-size:11px;">${currentWeekDates[i]||''}</span></button>`;
   });
   html += `</div><div id="dayViewStores"></div>`;
   cont.innerHTML = html;
@@ -202,7 +202,7 @@ async function renderDayView() {
   syncDayTimelineScroll();
   // 圖例
   const lg = document.createElement('div');
-  lg.style.cssText = 'font-size:11px; color:var(--text-muted); padding:2px 4px 20px; line-height:1.9;';
+  lg.style.cssText = 'font-size:12px; color:var(--text-muted); padding:2px 4px 20px; line-height:1.9;';
   const sw = (bg,fg,t) => `<span style="background:${bg}; color:${fg}; padding:0 6px; border-radius:3px; font-weight:800;">${t}</span>`;
   lg.innerHTML = '<b>覆蓋條顏色＝該時段在班人數：</b>'
     + sw('#ef4444','#fff','0 或待補') + ' ' + sw('#fbbf24','#7c2d12','1 人')
@@ -414,8 +414,8 @@ function buildDayStoreBlock(st, isHome, weekStr, dayIdx) {
   let h = `<div style="display:flex; align-items:center; gap:8px; padding:7px 10px; background:${isHome?'var(--primary)':'#f1f3f4'}; color:${isHome?'#fff':'var(--text)'};">
       <span style="font-weight:900; font-size:14px;">${st}</span>
       <span style="font-size:12px; opacity:.9;" title="今日 00:00–24:00 實際有人在店的總時數（＝覆蓋條面積，跨夜班只計今天這一段）">${people} 人 · ${fmtH(totalH)}h</span>
-      ${gaps.length ? `<span style="font-size:11px; font-weight:800; background:#fee2e2; color:#b91c1c; padding:2px 7px; border-radius:10px;">🆘 待補 ${gaps.length}（${fmtH(gapH)}h）</span>` : ''}
-      ${isHome ? '<span style="margin-left:auto; font-size:11px; font-weight:700; opacity:.85;">本店</span>' : ''}
+      ${gaps.length ? `<span style="font-size:12px; font-weight:800; background:#fee2e2; color:#b91c1c; padding:2px 7px; border-radius:10px;">🆘 待補 ${gaps.length}（${fmtH(gapH)}h）</span>` : ''}
+      ${isHome ? '<span style="margin-left:auto; font-size:12px; font-weight:700; opacity:.85;">本店</span>' : ''}
     </div>`;
 
   // ── 左右兩欄
@@ -426,7 +426,7 @@ function buildDayStoreBlock(st, isHome, weekStr, dayIdx) {
   h += `<div style="height:32px;"></div>`;   // 對齊刻度(12px)+覆蓋條(18px)+間距
   segs.forEach(s => {
     const gapUnfilled = s.isGap && !s.filled;
-    h += `<div style="height:${ROW_H}px; line-height:${ROW_H}px; font-size:11.5px; font-weight:${gapUnfilled?'800':'700'}; color:${gapUnfilled?'#b91c1c':'var(--text)'}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${s.carry==='prev'?'<span style="color:#4f46e5;">◀</span>':''}${s.name}</div>`;
+    h += `<div style="height:${ROW_H}px; line-height:${ROW_H}px; font-size:12px; font-weight:${gapUnfilled?'800':'700'}; color:${gapUnfilled?'#b91c1c':'var(--text)'}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${s.carry==='prev'?'<span style="color:#4f46e5;">◀</span>':''}${s.name}</div>`;
   });
   h += `</div>`;
 
@@ -436,7 +436,7 @@ function buildDayStoreBlock(st, isHome, weekStr, dayIdx) {
   // 因此內部一律用彈性/百分比定位，不能用絕對 px，否則桌機右半邊會留白。
   h += `<div style="min-width:${TL_W}px; width:100%;">`;
   // 刻度
-  h += `<div style="display:flex; height:12px; font-size:9.5px; color:var(--text-muted);">`;
+  h += `<div style="display:flex; height:12px; font-size:11px; color:var(--text-muted);">`;
   for(let i = 0; i < 24; i++) h += `<div style="flex:1 1 0; min-width:${HOUR_W}px; text-align:center;">${i}</div>`;
   h += `</div>`;
   // 人力覆蓋條
@@ -450,7 +450,7 @@ function buildDayStoreBlock(st, isHome, weekStr, dayIdx) {
     // 分隔線只畫在整點交界（k 為奇數＝該格結束於整點）；半小時處不畫，避免格線太密
     const isHourEnd = (k % 2 === 1);
     const border = isHourEnd ? (Math.floor(k/2) % 3 === 2 ? '1px solid rgba(0,0,0,.22)' : '1px solid rgba(0,0,0,.10)') : 'none';
-    h += `<div title="${tip}" style="flex:1 1 0; min-width:${SLOT_W}px; background:${c.bg}; border-right:${border}; font-size:9px; color:${c.fg}; text-align:center; line-height:18px; font-weight:900;">${g>0?'!':''}</div>`;
+    h += `<div title="${tip}" style="flex:1 1 0; min-width:${SLOT_W}px; background:${c.bg}; border-right:${border}; font-size:11px; color:${c.fg}; text-align:center; line-height:18px; font-weight:900;">${g>0?'!':''}</div>`;
   }
   h += `</div>`;
   // 每人一條
@@ -465,7 +465,7 @@ function buildDayStoreBlock(st, isHome, weekStr, dayIdx) {
     // 格線每 3 小時一條＝12.5%；用百分比才會跟著容器伸縮
     h += `<div style="position:relative; height:${ROW_H}px;">
         <div style="position:absolute; inset:1px 0; background:linear-gradient(to right, #eef2f7 0 1px, transparent 1px) 0 0/12.5% 100%; border-radius:3px;"></div>
-        <div title="${s.shift}" style="position:absolute; left:${leftPct}%; width:${widPct}%; top:1px; bottom:1px; background:${bg}; border-radius:4px; color:${gapUnfilled?'#b91c1c':'#fff'}; font-size:10px; font-weight:800; line-height:${ROW_H-2}px; text-align:center; overflow:hidden; white-space:nowrap;">${durH>=2.5?s.shift:''}${s.carry==='next'?' ▶':''}</div>
+        <div title="${s.shift}" style="position:absolute; left:${leftPct}%; width:${widPct}%; top:1px; bottom:1px; background:${bg}; border-radius:4px; color:${gapUnfilled?'#b91c1c':'#fff'}; font-size:11px; font-weight:800; line-height:${ROW_H-2}px; text-align:center; overflow:hidden; white-space:nowrap;">${durH>=2.5?s.shift:''}${s.carry==='next'?' ▶':''}</div>
       </div>`;
   });
   h += `</div></div></div>`;

@@ -148,9 +148,9 @@ function geoDiagHtml(){
   if(!myGeo) return '';
   return `<details style="margin-top:10px;">
     <summary style="cursor:pointer;font-size:12px;color:var(--text-muted);font-weight:700;">🔧 定位診斷資訊（打不了卡時請複製給店長）</summary>
-    <pre style="white-space:pre-wrap;word-break:break-all;font-size:11px;line-height:1.7;background:#f8fafc;border-radius:8px;padding:10px;margin-top:8px;color:#334155;">${geoDiagText().replace(/</g,'&lt;')}</pre>
+    <pre style="white-space:pre-wrap;word-break:break-all;font-size:12px;line-height:1.7;background:#f8fafc;border-radius:8px;padding:10px;margin-top:8px;color:#334155;">${geoDiagText().replace(/</g,'&lt;')}</pre>
     <button id="geoSendBtn" onclick="sendGeoIssue()" style="width:100%;padding:10px;background:#eef2ff;color:#4338ca;border:none;border-radius:8px;font-size:13px;font-weight:800;cursor:pointer;">📨 傳送給系統管理員</button>
-    <div style="font-size:11px;color:var(--text-muted);margin-top:6px;line-height:1.6;">只有你按這顆才會送出並留存紀錄；平常點開打卡頁不會通知任何人。回報後請改用「補登／修改」先完成打卡。</div>
+    <div style="font-size:12px;color:var(--text-muted);margin-top:6px;line-height:1.6;">只有你按這顆才會送出並留存紀錄；平常點開打卡頁不會通知任何人。回報後請改用「補登／修改」先完成打卡。</div>
   </details>`;
 }
 // 直接把診斷資訊送給店長（LINE），並在後端留一筆紀錄。
@@ -353,7 +353,7 @@ function render(){
   const dateLine=`${d.getMonth()+1}月${d.getDate()}日（${['日','一','二','三','四','五','六'][d.getDay()]}）`;
   let loc='';
   if(locating) loc=`<div class="locbox loc-wait">📍 定位中…</div>`;
-  else if(atStore) loc=`<div class="locbox loc-ok">📍 ${atStore}　距 ${distanceM}m　±${myGeo?myGeo.acc:'?'}m　✓ 可打卡${myGeo&&myGeo.acc>ACC_BAD?'<br><span style="font-size:11.5px;font-weight:600;">⚠️ 定位誤差偏大，建議開啟 Wi-Fi 與「精確位置」</span>':''}</div>`;
+  else if(atStore) loc=`<div class="locbox loc-ok">📍 ${atStore}　距 ${distanceM}m　±${myGeo?myGeo.acc:'?'}m　✓ 可打卡${myGeo&&myGeo.acc>ACC_BAD?'<br><span style="font-size:12px;font-weight:600;">⚠️ 定位誤差偏大，建議開啟 Wi-Fi 與「精確位置」</span>':''}</div>`;
   // 定位精度太差時，講「不在門市範圍內」會誤導——真正的問題是手機沒用到 GPS。
   // 原本那句「請至設定確認門市座標」對員工也沒用（他改不了，而且多半不是座標的問題）。
   else if(myGeo && myGeo.acc > ACC_BAD) loc=`<div class="locbox loc-bad">⚠️ 定位精度不足，無法確認你在店內${accWarnHtml()}</div>`;
@@ -400,14 +400,14 @@ function render(){
     if(!openPunch && !carriedOpenIn && !hasInToday && todayCand.length && !forgotInShift()){
       const up=todayCand.find(c=>Date.now()<=c.startMs+punchWindowMs().inAfter)||todayCand[0];
       a2Warn = (Date.now()>=up.startMs)
-        ? `<div style="background:#fce8e6;border:1.5px solid #f5a3a3;border-radius:12px;padding:11px 14px;margin-bottom:12px;display:flex;align-items:center;gap:10px;"><span style="font-size:22px;">⚠️</span><div style="flex:1;font-size:13.5px;font-weight:900;color:#c5221f;line-height:1.5;">你今天 ${up.shift} 的班已開始，還沒打上班卡！<br><span style="font-size:11.5px;font-weight:700;">請盡快打卡；若準時上班只是忘了打，打卡後再按「📝 補登／修改」申請更正</span></div></div>`
+        ? `<div style="background:#fce8e6;border:1.5px solid #f5a3a3;border-radius:12px;padding:11px 14px;margin-bottom:12px;display:flex;align-items:center;gap:10px;"><span style="font-size:22px;">⚠️</span><div style="flex:1;font-size:13.5px;font-weight:900;color:#c5221f;line-height:1.5;">你今天 ${up.shift} 的班已開始，還沒打上班卡！<br><span style="font-size:12px;font-weight:700;">請盡快打卡；若準時上班只是忘了打，打卡後再按「📝 補登／修改」申請更正</span></div></div>`
         : `<div style="background:#e8f0fe;border:1.5px solid #a8c7fa;border-radius:12px;padding:10px 14px;margin-bottom:12px;display:flex;align-items:center;gap:10px;"><span style="font-size:20px;">🕐</span><div style="flex:1;font-size:13px;font-weight:800;color:#1a56c4;line-height:1.5;">今天 ${up.shift} 上班，記得準時打卡</div></div>`;
     }
   }
   wrap.innerHTML=a2Warn+offBanner+openWarn+staleWarn+bindWarn+`<div class="card">
     <div class="today">${dateLine}</div>
     <div id="srvClock" style="text-align:center;font-size:34px;font-weight:900;letter-spacing:1px;color:var(--primary);font-variant-numeric:tabular-nums;margin:2px 0 2px;">🕐 --:--:--</div>
-    <div style="text-align:center;font-size:11px;color:var(--text-muted);margin-bottom:8px;">以伺服器時間為準</div>
+    <div style="text-align:center;font-size:12px;color:var(--text-muted);margin-bottom:8px;">以伺服器時間為準</div>
     <div class="sub">${currentUser.displayName||currentUser.empName}（${currentUser.store||''}）</div>
     ${loc}${shiftLine}${btn}${geoDiagHtml()}
     <div style="text-align:center;margin-top:10px;"><button onclick="locate()" style="background:none;border:none;color:var(--primary);font-size:13px;font-weight:700;cursor:pointer;">🔄 重新定位</button></div>
@@ -428,12 +428,12 @@ function render(){
       下班時間提醒下班打卡
     </label>
     <div id="remPushHint" style="font-size:12px;margin-top:8px;line-height:1.6;"></div>
-    <div style="font-size:11px;color:var(--text-muted);margin-top:4px;line-height:1.5;">※ 兩項<b>預設都開啟</b>，不想收到可以取消勾選。上班前分鐘數上限 30 分；已經打過卡就不提醒，未排班的日子也不提醒。</div>
+    <div style="font-size:12px;color:var(--text-muted);margin-top:4px;line-height:1.5;">※ 兩項<b>預設都開啟</b>，不想收到可以取消勾選。上班前分鐘數上限 30 分；已經打過卡就不提醒，未排班的日子也不提醒。</div>
   </div>
   ${todayPunches.length?`<div class="card"><div style="font-size:13px;font-weight:800;color:var(--text-muted);margin-bottom:8px;">今日打卡</div>${plist}</div>`:''}
   <div style="padding:2px 10px 16px;">
-    <div style="font-size:11.5px;font-weight:800;color:var(--text-muted);margin-bottom:5px;">💡 忘記打卡怎麼辦</div>
-    <ul style="margin:0;padding-left:17px;font-size:11px;color:var(--text-muted);line-height:1.85;">
+    <div style="font-size:12px;font-weight:800;color:var(--text-muted);margin-bottom:5px;">💡 忘記打卡怎麼辦</div>
+    <ul style="margin:0;padding-left:17px;font-size:12px;color:var(--text-muted);line-height:1.85;">
       <li><b>還在店裡</b>：先照常打卡（留下定位），時間要改再送修改申請</li>
       <li><b>已離店／要補別天</b>：按上方「📝 補登／修改」</li>
       <li><b>昨天忘打下班</b>：今天照常打上班卡，再補登昨天那筆</li>

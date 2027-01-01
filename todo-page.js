@@ -302,7 +302,7 @@ function openDet(id){
       ${todo.targetType==='self'?`<span class="tag priv">🔒 僅自己可見</span>`:''}
     </div>
     ${(todo.targetEmps||[]).length?`<div class="todo-persons" style="margin-bottom:8px;">👤 ${todo.targetEmps.map(n=>getDN(n)).join('、')}</div>`:''}
-    <div style="font-size:11px;color:var(--text-muted);">由 ${todo.createdByDisplay||getDN(todo.createdBy)} ${todo.createdByStore?`（${todo.createdByStore}）`:''} 建立</div>`;
+    <div style="font-size:12px;color:var(--text-muted);">由 ${todo.createdByDisplay||getDN(todo.createdBy)} ${todo.createdByStore?`（${todo.createdByStore}）`:''} 建立</div>`;
   document.getElementById('detActions').innerHTML=canManage(todo)
     ?`<button class="det-btn edit" onclick="openEdit('${id}')">✏️ 編輯</button><button class="det-btn del" onclick="delTodo('${id}')">🗑️ 刪除</button>`:'' ;
   openModal('detailModal');

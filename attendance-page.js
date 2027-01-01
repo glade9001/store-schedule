@@ -141,11 +141,11 @@ async function loadRequests(){
     reqs.map(r=>`<div style="border-top:1px dashed #f0d9b0;padding:8px 0;">
       <div style="font-size:14px;font-weight:800;">${empDisplay(r.empName)}
         <span style="color:var(--text-muted);font-weight:600;font-size:13px;">${r.targetDate} ${r.punchType} ${r.requestedTime}</span>
-        ${r.claimOnTime?`<span title="申報時間剛好落在排班開始時間附近，系統無從查證" style="font-size:11px;background:#fff7ed;color:#c0620f;border-radius:20px;padding:1px 7px;font-weight:800;">自述準時</span>`:''}
-        ${(r.afterSalaryLock||lockedYm[(r.targetDate||'').slice(0,7)])?`<span title="核准後請確認該月工時／薪資是否需要調整" style="font-size:11px;background:#fdecea;color:#b3261e;border-radius:20px;padding:1px 7px;font-weight:800;">⚠️ 薪資已送審</span>`:''}
-        <span id="rqm-${r.id}" style="font-size:11px;"></span>
-        ${(cnt[r.empName]||0)>=3?`<span title="本月補登張數" style="font-size:11px;background:#fdecea;color:#b3261e;border-radius:20px;padding:1px 7px;font-weight:800;">本月第 ${cnt[r.empName]} 張</span>`:(cnt[r.empName]||0)>1?`<span style="font-size:11px;color:var(--text-muted);font-weight:700;">本月第 ${cnt[r.empName]} 張</span>`:''}</div>
-      <div class="meta" style="margin:2px 0;">${r.reasonCode?`<span style="font-size:11px;background:#eef3fb;color:#1557b0;border-radius:20px;padding:1px 7px;font-weight:800;">${REQ_REASON_LABELS[r.reasonCode]||r.reasonCode}</span> ${r.reasonText||''}`:`原因：${r.reason||'<span style="color:#b3261e;">未填</span>'}`}${r.homeStore&&r.homeStore!==r.atStore?` · 原店 ${r.homeStore}`:''}</div>
+        ${r.claimOnTime?`<span title="申報時間剛好落在排班開始時間附近，系統無從查證" style="font-size:12px;background:#fff7ed;color:#c0620f;border-radius:20px;padding:1px 7px;font-weight:800;">自述準時</span>`:''}
+        ${(r.afterSalaryLock||lockedYm[(r.targetDate||'').slice(0,7)])?`<span title="核准後請確認該月工時／薪資是否需要調整" style="font-size:12px;background:#fdecea;color:#b3261e;border-radius:20px;padding:1px 7px;font-weight:800;">⚠️ 薪資已送審</span>`:''}
+        <span id="rqm-${r.id}" style="font-size:12px;"></span>
+        ${(cnt[r.empName]||0)>=3?`<span title="本月補登張數" style="font-size:12px;background:#fdecea;color:#b3261e;border-radius:20px;padding:1px 7px;font-weight:800;">本月第 ${cnt[r.empName]} 張</span>`:(cnt[r.empName]||0)>1?`<span style="font-size:12px;color:var(--text-muted);font-weight:700;">本月第 ${cnt[r.empName]} 張</span>`:''}</div>
+      <div class="meta" style="margin:2px 0;">${r.reasonCode?`<span style="font-size:12px;background:#eef3fb;color:#1557b0;border-radius:20px;padding:1px 7px;font-weight:800;">${REQ_REASON_LABELS[r.reasonCode]||r.reasonCode}</span> ${r.reasonText||''}`:`原因：${r.reason||'<span style="color:#b3261e;">未填</span>'}`}${r.homeStore&&r.homeStore!==r.atStore?` · 原店 ${r.homeStore}`:''}</div>
       <div style="display:flex;gap:8px;margin-top:6px;">
         <button onclick="approveReq('${r.id}')" style="flex:1;padding:8px;background:#e6f4ea;color:#137333;border:none;border-radius:8px;font-weight:800;cursor:pointer;">✅ 核准</button>
         <button onclick="rejectReq('${r.id}')" style="flex:1;padding:8px;background:#fce8e6;color:#c5221f;border:none;border-radius:8px;font-weight:800;cursor:pointer;">❌ 駁回</button>
@@ -375,7 +375,7 @@ async function applyEditPunch(){
 const isAnomRec=r=>['遲到','早退','缺卡'].includes(r.status) && !r.voided;
 // 異常分開算（使用者 2026-11-28：異常要分成缺卡跟遲到）；早退有才顯示
 const anomCounts=recs=>{ const c={缺卡:0,遲到:0,早退:0}; recs.forEach(r=>{ if(isAnomRec(r)) c[r.status]++; }); return c; };
-const anomChipsHtml=c=>['缺卡','遲到','早退'].filter(k=>c[k]).map(k=>` <span style="background:${k==='缺卡'?'var(--danger)':'#d97706'};color:#fff;border-radius:8px;padding:2px 8px;font-size:11px;font-weight:800;">${k} ${c[k]}</span>`).join('');
+const anomChipsHtml=c=>['缺卡','遲到','早退'].filter(k=>c[k]).map(k=>` <span style="background:${k==='缺卡'?'var(--danger)':'#d97706'};color:#fff;border-radius:8px;padding:2px 8px;font-size:12px;font-weight:800;">${k} ${c[k]}</span>`).join('');
 const anomSumChips=c=>`<div class="chip"><div class="chip-n" style="color:${c.缺卡?'var(--danger)':'var(--text)'}">${c.缺卡}</div><div class="chip-l">缺卡</div></div>
     <div class="chip"><div class="chip-n" style="color:${c.遲到?'#d97706':'var(--text)'}">${c.遲到}</div><div class="chip-l">遲到</div></div>`
   +(c.早退?`<div class="chip"><div class="chip-n" style="color:#d97706">${c.早退}</div><div class="chip-l">早退</div></div>`:'');
@@ -407,7 +407,7 @@ function geoNoticeCard(byEmp){
   return `<div class="card" style="background:#fffbeb;border:1px solid #fde68a;">
     <div style="font-size:13px;font-weight:900;color:#b45309;margin-bottom:6px;">📍 定位留意（僅供參考，不影響打卡）</div>
     ${list.map(([emp,e])=>`<div style="font-size:12.5px;padding:3px 0;"><a href="javascript:void(0)" onclick="gotoEmp('${String(emp).replace(/'/g,"\\'")}')" style="font-weight:800;color:var(--primary);">${empDisplay(emp)}</a>　${[e.rep?`同一座標 ${e.rep} 筆`:'',e.zero?`距門市 0m ${e.zero} 筆`:''].filter(Boolean).join('、')}</div>`).join('')}
-    <div style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.6;">同一人本月有 ${GEO_REPEAT_MIN} 筆以上座標完全相同（到小數 7 位）。常見原因是 iPhone 在室內用 Wi-Fi 定位會回傳同一點；也可能是改定位工具。可對照排班與現場狀況判斷，不需要逐筆處理。</div>
+    <div style="font-size:12px;color:var(--muted);margin-top:6px;line-height:1.6;">同一人本月有 ${GEO_REPEAT_MIN} 筆以上座標完全相同（到小數 7 位）。常見原因是 iPhone 在室內用 Wi-Fi 定位會回傳同一點；也可能是改定位工具。可對照排班與現場狀況判斷，不需要逐筆處理。</div>
   </div>`;
 }
 async function gotoEmp(emp){ curEmp=emp; await setMode('emp'); }
@@ -418,15 +418,15 @@ function punchRow(r, showEmp){
   const sc=anom?'s-bad':r.status==='警告'?'s-warn':r.status==='到場'?'s-visit':'s-ok';
   const st=r.status==='遲到'?`遲到 ${r.lateMin||''} 分`:r.status==='警告'?`遲到 ${r.lateMin||''} 分(容許內)`:r.status==='缺卡'?(r.note||'缺卡'):r.status||'';
   const time=fmtT(r.deviceTs);
-  const srcTag = r.origTs?'<span style="font-size:11px;color:#8a5cf6;font-weight:800;">·已修改</span>'
-    : r.source==='manual'?'<span style="font-size:11px;color:#8a5cf6;font-weight:800;">·補登</span>'
-    : r.source==='offline'?'<span style="font-size:11px;color:#e67e22;font-weight:800;">·📴離線</span>'
-    : r.source==='system'?'<span style="font-size:11px;color:#d93025;font-weight:800;">·系統</span>':'';
+  const srcTag = r.origTs?'<span style="font-size:12px;color:#8a5cf6;font-weight:800;">·已修改</span>'
+    : r.source==='manual'?'<span style="font-size:12px;color:#8a5cf6;font-weight:800;">·補登</span>'
+    : r.source==='offline'?'<span style="font-size:12px;color:#b45309;font-weight:800;">·📴離線</span>'
+    : r.source==='system'?'<span style="font-size:12px;color:#d93025;font-weight:800;">·系統</span>':'';
   const needRev = r.source==='offline' && r.needReview;
-  const reviewBtn = needRev?`<button onclick="approveOffline('${r.id}')" title="核可離線打卡" style="background:#e6f4ea;color:#137333;border:none;border-radius:8px;padding:5px 9px;font-weight:800;font-size:11px;cursor:pointer;margin-left:6px;">✔核可</button>`:'';
-  const editBtn=`<button onclick="openEditPunch('${r.id}')" title="修改／註銷（需填原因，保留原始紀錄）" style="background:#eef2ff;color:#4338ca;border:none;border-radius:8px;padding:5px 9px;font-weight:800;font-size:11px;cursor:pointer;margin-left:6px;">✏️</button>`;
+  const reviewBtn = needRev?`<button onclick="approveOffline('${r.id}')" title="核可離線打卡" style="background:#e6f4ea;color:#137333;border:none;border-radius:8px;padding:5px 9px;font-weight:800;font-size:12px;cursor:pointer;margin-left:6px;">✔核可</button>`:'';
+  const editBtn=`<button onclick="openEditPunch('${r.id}')" title="修改／註銷（需填原因，保留原始紀錄）" style="background:#eef2ff;color:#4338ca;border:none;border-radius:8px;padding:5px 9px;font-weight:800;font-size:12px;cursor:pointer;margin-left:6px;">✏️</button>`;
   const proxyBtn=(!r.voided && (r.status==='缺卡'||r.type==='缺卡'))
-    ? `<button onclick="openProxyPunch('${r.id}')" title="店長代為補登（會留下代補記號）" style="background:#fff7ed;color:#c0620f;border:none;border-radius:8px;padding:5px 9px;font-weight:800;font-size:11px;cursor:pointer;margin-left:6px;">🧑‍💼代補</button>` : '';
+    ? `<button onclick="openProxyPunch('${r.id}')" title="店長代為補登（會留下代補記號）" style="background:#fff7ed;color:#c0620f;border:none;border-radius:8px;padding:5px 9px;font-weight:800;font-size:12px;cursor:pointer;margin-left:6px;">🧑‍💼代補</button>` : '';
   // 底色依「要不要處理」分流（2026-08-28）：原本缺卡／遲到／早退三種共用同一個紅底，
   // 但缺卡是待辦（影響工時與薪資，要去催補登、補完就消失），遲到／早退是既成事實
   // （店長做什麼都不會讓它消失）。同色會讓整片紅字失去輕重，跟首頁那張卡是同一個道理。
@@ -451,7 +451,7 @@ function punchRow(r, showEmp){
   if(r.origStatus && r.origStatus!==r.status) h+=`<div class="meta" style="padding:0 0 6px 4px;color:#8a5cf6;">🕰️ 原判定：${r.origStatus}${r.origLateMin?` ${r.origLateMin} 分`:''}（補登後改為 ${r.status}）</div>`;
   if(r.editReason||r.voidReason) h+=`<div class="meta" style="padding:0 0 6px 4px;color:#8a5cf6;">✏️ ${voided?'註銷':'修改'}原因：${r.voidReason||r.editReason}${(r.voidedBy||r.editedBy)?`（${r.voidedBy||r.editedBy}）`:''}${(r.origTs&&!voided)?` · 原時間 ${fmtT(r.origTs)}`:''}</div>`;
   if(!voided && r.otStatus){
-    if(r.otStatus==='pending') h+=`<div style="padding:2px 0 8px 4px;font-size:12px;color:#c0620f;line-height:1.6;">📝 加班申請待審：<b>${r.otContent||'—'}</b> <button onclick="approveOt('${r.id}')" style="background:#e6f4ea;color:#137333;border:none;border-radius:8px;padding:4px 10px;font-weight:800;font-size:11px;cursor:pointer;margin-left:4px;">✔同意</button><button onclick="rejectOt('${r.id}')" style="background:#fce8e6;color:#c5221f;border:none;border-radius:8px;padding:4px 10px;font-weight:800;font-size:11px;cursor:pointer;margin-left:4px;">✕否</button></div>`;
+    if(r.otStatus==='pending') h+=`<div style="padding:2px 0 8px 4px;font-size:12px;color:#c0620f;line-height:1.6;">📝 加班申請待審：<b>${r.otContent||'—'}</b> <button onclick="approveOt('${r.id}')" style="background:#e6f4ea;color:#137333;border:none;border-radius:8px;padding:4px 10px;font-weight:800;font-size:12px;cursor:pointer;margin-left:4px;">✔同意</button><button onclick="rejectOt('${r.id}')" style="background:#fce8e6;color:#c5221f;border:none;border-radius:8px;padding:4px 10px;font-weight:800;font-size:12px;cursor:pointer;margin-left:4px;">✕否</button></div>`;
     else if(r.otStatus==='approved') h+=`<div class="meta" style="padding:0 0 6px 4px;color:#137333;font-weight:700;">✅ 加班已核准（計工時）${r.otContent?'：'+r.otContent:''}${otReviseBtn(r,'rejected')}</div>`;
     else if(r.otStatus==='rejected') h+=`<div class="meta" style="padding:0 0 6px 4px;color:#94a3b8;">❌ 加班未准${r.otReason?'：'+r.otReason:''}（不計工時）${otReviseBtn(r,'approved')}</div>`;
     else if(r.otStatus==='private') h+=`<div class="meta" style="padding:0 0 6px 4px;color:#64748b;">🅿️ 不計工時（非加班／私事）${r.otContent?`・${r.otContent}`:''}</div>`;
@@ -482,7 +482,7 @@ async function rejectOt(id){
 // 唯一辦法是進 Firebase Console 改欄位。而誤駁回是有代價的——calcHours 只有 ot==='approved' 才把
 // 超出排班的時數計入，否則封頂在排班時數，等於員工那段加班算不進薪資，店長自己還救不回來。
 // 比照修改／註銷的慣例：強制填原因、寫進 editLog，不做無痕改。（2026-08-28）
-const otReviseBtn=(r,to)=>`<button onclick="reviseOt('${r.id}','${to}')" title="改判（需填原因，留存 editLog 備查）" style="background:#eef2ff;color:#4338ca;border:none;border-radius:8px;padding:3px 9px;font-weight:800;font-size:11px;cursor:pointer;margin-left:6px;">改判為${to==='approved'?'同意':'不准'}</button>`;
+const otReviseBtn=(r,to)=>`<button onclick="reviseOt('${r.id}','${to}')" title="改判（需填原因，留存 editLog 備查）" style="background:#eef2ff;color:#4338ca;border:none;border-radius:8px;padding:3px 9px;font-weight:800;font-size:12px;cursor:pointer;margin-left:6px;">改判為${to==='approved'?'同意':'不准'}</button>`;
 async function reviseOt(id, to){
   const fromLbl = to==='approved' ? '不准' : '同意';
   const label = to==='approved' ? '改判為「同意加班」\n→ 超出排班的時數會計入工時'
@@ -679,7 +679,7 @@ async function loadGap(){
     <div class="chip"><div class="chip-n" style="color:#137333">${f(tA)}</div><div class="chip-l">有效工時(h)</div></div>
     <div class="chip"><div class="chip-n" style="color:${tA-tS<0?'var(--danger)':'var(--text)'}">${tA-tS>0?'+':''}${f(tA-tS)}</div><div class="chip-l">差異(h)</div></div>
   </div>
-  <div style="font-size:11px;color:var(--muted);margin:-4px 2px 10px;line-height:1.6;">算到昨天為止。有效工時＝排班時數封頂、核准加班才加；差異大多是整班沒打卡或缺卡沒補，補登核准後會跟著更新。</div>`;
+  <div style="font-size:12px;color:var(--muted);margin:-4px 2px 10px;line-height:1.6;">算到昨天為止。有效工時＝排班時數封頂、核准加班才加；差異大多是整班沒打卡或缺卡沒補，補登核准後會跟著更新。</div>`;
   if(!emps.length){ list.innerHTML='<div class="empty">本月尚無排班與打卡資料</div>'; return; }
   list.innerHTML=emps.map(e=>{
     const d=e.ah-e.sh, col=d<=-0.5?'var(--danger)':d>=0.5?'#137333':'var(--text)';
@@ -687,7 +687,7 @@ async function loadGap(){
       <span style="width:86px;font-weight:700;">${dayHdr(x.ds)}</span><span style="flex:1;color:var(--muted);">${x.shift}</span>
       <span style="white-space:nowrap;">${f(x.sh)}→${f(x.ah)}h</span>
       <span style="white-space:nowrap;font-weight:800;color:${x.diff<0?'var(--danger)':'#137333'};">${x.diff>0?'+':''}${f(x.diff)}</span></div>
-      <div style="font-size:11px;color:var(--muted);margin:-3px 0 4px 94px;">${x.why}</div>`).join('');
+      <div style="font-size:12px;color:var(--muted);margin:-3px 0 4px 94px;">${x.why}</div>`).join('');
     return `<div class="card"><details${e.days.length?'':' style="pointer-events:none;"'}>
       <summary style="display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;">
         <span class="emp-name" style="flex:1;margin:0;">${empDisplay(e.emp)}</span>
@@ -695,6 +695,6 @@ async function loadGap(){
         <span style="font-weight:900;color:${col};white-space:nowrap;min-width:48px;text-align:right;">${d>0?'+':''}${f(d)}h</span>
       </summary>
       ${e.days.length?`<div style="margin-top:8px;">${rows}</div>`:''}
-    </details>${e.days.length?`<div style="font-size:11px;color:var(--muted);margin-top:4px;">${e.days.length} 天有差異，點名字展開</div>`:''}</div>`;
+    </details>${e.days.length?`<div style="font-size:12px;color:var(--muted);margin-top:4px;">${e.days.length} 天有差異，點名字展開</div>`:''}</div>`;
   }).join('');
 }

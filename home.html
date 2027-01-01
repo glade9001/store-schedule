@@ -9,7 +9,8 @@
 <meta name="apple-mobile-web-app-title" content="莉學商行">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#0e2140">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0" data-zoom>
+<link rel="stylesheet" href="tap.css">
 <title>莉學商行管理系統</title>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
@@ -18,7 +19,7 @@
 <script src="firebase-init.js"></script>
 <script src="auth.js"></script>
 <script src="shift-utils.js?v=20261231b"></script>
-<link rel="stylesheet" href="home-page.css?v=20270101c">
+<link rel="stylesheet" href="home-page.css?v=20270101u">
 <link rel="stylesheet" href="home-push.css?v=20261230a">
 </head>
 <body>
@@ -40,7 +41,7 @@
         style="text-transform:uppercase; letter-spacing:3px; font-size:18px; font-weight:900; text-align:center;"
         autocomplete="username"
         oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'')">
-      <div style="font-size:11px; color:rgba(255,255,255,0.5); margin-top:6px;">格式：1個英文字母 + 5碼數字</div>
+      <div style="font-size:12px; color:rgba(255,255,255,0.5); margin-top:6px;">格式：1個英文字母 + 5碼數字</div>
     </div>
     <div class="login-field">
       <label>密碼</label>
@@ -96,7 +97,7 @@
   <div class="modal-box" style="max-width:460px;">
     <div style="font-size:40px; margin-bottom:8px;">📅</div>
     <div class="modal-title">請補齊員工到職日</div>
-    <div class="modal-sub" style="margin-bottom:14px;">以下員工的到職日<b>需要確認</b>（缺漏或為建檔日預設值），會影響<b>薪資起算月份</b>與<b>特休計算</b>。請核對／修正為<b>實際到職日</b>後儲存。<br><span style="color:#e67e22;font-size:12px;">※ 若更動日期，正職請再至「特補休管理」確認特休批次。</span></div>
+    <div class="modal-sub" style="margin-bottom:14px;">以下員工的到職日<b>需要確認</b>（缺漏或為建檔日預設值），會影響<b>薪資起算月份</b>與<b>特休計算</b>。請核對／修正為<b>實際到職日</b>後儲存。<br><span style="color:#b45309;font-size:12px;">※ 若更動日期，正職請再至「特補休管理」確認特休批次。</span></div>
     <div id="hireGateList" style="max-height:52vh; overflow-y:auto;"></div>
     <button class="save-btn" style="margin-top:16px;" onclick="saveHireDateGate()">全部儲存</button>
   </div>
@@ -267,8 +268,8 @@
 
       <div id="announceBannerWrap" style="display:none; margin-bottom:10px;">
         <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
-          <div style="font-size:11px; font-weight:800; color:var(--text-muted); letter-spacing:0.5px;">📢 公告事項</div>
-          <div style="font-size:11px; color:var(--primary); font-weight:700; cursor:pointer;" onclick="window.location.href='todo.html'">查看全部 →</div>
+          <div style="font-size:12px; font-weight:800; color:var(--text-muted); letter-spacing:0.5px;">📢 公告事項</div>
+          <div style="font-size:12px; color:var(--primary); font-weight:700; cursor:pointer;" onclick="window.location.href='todo.html'">查看全部 →</div>
         </div>
         <div id="announceBanner" style="display:flex; gap:10px; overflow-x:auto; padding-bottom:4px; -webkit-overflow-scrolling:touch; scrollbar-width:none;"></div>
       </div>
@@ -341,9 +342,9 @@
         <!-- 週次視角 -->
         <div id="homeWeekView">
           <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
-            <button id="homePrevBtn" onclick="homeChangeWeek(-1)" style="background:#f1f3f4; border:none; border-radius:8px; padding:5px 12px; font-size:13px; font-weight:700; cursor:pointer; color:var(--text);">‹</button>
-            <div style="flex:1; text-align:center; font-size:11px; font-weight:800; color:var(--primary);" id="homeWeekLabel">--</div>
-            <button id="homeNextBtn" onclick="homeChangeWeek(1)" style="background:#f1f3f4; border:none; border-radius:8px; padding:5px 12px; font-size:13px; font-weight:700; cursor:pointer; color:var(--text);">›</button>
+            <button id="homePrevBtn" class="month-nav-btn" aria-label="往前" onclick="homeChangeWeek(-1)" style="background:#f1f3f4; border:none; border-radius:8px; min-width:40px; min-height:36px; font-size:16px; font-weight:700; cursor:pointer; color:var(--text);">‹</button>
+            <div style="flex:1; text-align:center; font-size:12px; font-weight:800; color:var(--primary);" id="homeWeekLabel">--</div>
+            <button id="homeNextBtn" class="month-nav-btn" aria-label="往後" onclick="homeChangeWeek(1)" style="background:#f1f3f4; border:none; border-radius:8px; min-width:40px; min-height:36px; font-size:16px; font-weight:700; cursor:pointer; color:var(--text);">›</button>
           </div>
           <div id="homeWeekShifts">
             <div style="text-align:center; color:var(--text-muted); font-size:13px; padding:8px 0;">載入中...</div>
@@ -352,9 +353,9 @@
         <!-- 月曆視角 -->
         <div id="myCalView" style="display:none;">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-            <button id="myCalPrevBtn" onclick="myCalChangeMonth(-1)" style="background:#f1f3f4;border:none;border-radius:8px;width:32px;height:32px;font-size:16px;font-weight:700;cursor:pointer;" disabled>‹</button>
+            <button id="myCalPrevBtn" class="month-nav-btn" aria-label="往前" onclick="myCalChangeMonth(-1)" style="background:#f1f3f4;border:none;border-radius:8px;width:40px;height:36px;font-size:16px;font-weight:700;cursor:pointer;" disabled>‹</button>
             <span id="myCalMonthTitle" style="font-size:13px;font-weight:900;"></span>
-            <button id="myCalNextBtn" onclick="myCalChangeMonth(1)" style="background:#f1f3f4;border:none;border-radius:8px;width:32px;height:32px;font-size:16px;font-weight:700;cursor:pointer;" disabled>›</button>
+            <button id="myCalNextBtn" class="month-nav-btn" aria-label="往後" onclick="myCalChangeMonth(1)" style="background:#f1f3f4;border:none;border-radius:8px;width:40px;height:36px;font-size:16px;font-weight:700;cursor:pointer;" disabled>›</button>
           </div>
           <div class="my-cal-grid" id="myCalGrid"></div>
         </div>
@@ -366,8 +367,8 @@
         <div class="section-header">
           <div class="section-title">🔔 待處理事項</div>
           <div style="display:flex; align-items:center; gap:10px;">
-            <span id="pendingCount" style="font-size:11px; color:var(--text-muted); font-weight:700;"></span>
-            <div class="section-more" onclick="window.location.href='todo.html'" style="font-size:11px; color:var(--primary);">代辦清單 →</div>
+            <span id="pendingCount" style="font-size:12px; color:var(--text-muted); font-weight:700;"></span>
+            <div class="section-more" onclick="window.location.href='todo.html'" style="font-size:12px; color:var(--primary);">代辦清單 →</div>
           </div>
         </div>
         <div id="pendingList"></div>
@@ -434,27 +435,27 @@
       <div class="role-preview-btn" onclick="setPreviewRole('employee')" id="rpBtn-employee">
         <div style="font-size:28px;">👤</div>
         <div style="font-size:14px; font-weight:800; margin-top:6px;">員工</div>
-        <div style="font-size:11px; color:var(--text-muted);">查看班表、申請</div>
+        <div style="font-size:12px; color:var(--text-muted);">查看班表、申請</div>
       </div>
       <div class="role-preview-btn" onclick="setPreviewRole('manager')" id="rpBtn-manager">
         <div style="font-size:28px;">🏪</div>
         <div style="font-size:14px; font-weight:800; margin-top:6px;">店長</div>
-        <div style="font-size:11px; color:var(--text-muted);">排班、員工管理</div>
+        <div style="font-size:12px; color:var(--text-muted);">排班、員工管理</div>
       </div>
       <div class="role-preview-btn" onclick="setPreviewRole('owner')" id="rpBtn-owner">
         <div style="font-size:28px;">👑</div>
         <div style="font-size:14px; font-weight:800; margin-top:6px;">加盟主</div>
-        <div style="font-size:11px; color:var(--text-muted);">全門市管理</div>
+        <div style="font-size:12px; color:var(--text-muted);">全門市管理</div>
       </div>
       <div class="role-preview-btn" onclick="setPreviewRole('admin')" id="rpBtn-admin">
         <div style="font-size:28px;">⚙️</div>
         <div style="font-size:14px; font-weight:800; margin-top:6px;">系統管理員</div>
-        <div style="font-size:11px; color:var(--text-muted);">最高權限</div>
+        <div style="font-size:12px; color:var(--text-muted);">最高權限</div>
       </div>
       <div class="role-preview-btn" onclick="setPreviewRole('prestart')" id="rpBtn-prestart" style="grid-column:1 / -1;">
         <div style="font-size:28px;">🌱</div>
         <div style="font-size:14px; font-weight:800; margin-top:6px;">到職前新人</div>
-        <div style="font-size:11px; color:var(--text-muted);">反灰的功能、可先劃休</div>
+        <div style="font-size:12px; color:var(--text-muted);">反灰的功能、可先劃休</div>
       </div>
     </div>
 
@@ -510,16 +511,16 @@
 <script src="home-gb.js?v=20261015a"></script>
 <script src="leave-rules.js"></script>
 <script src="labor-budget.js"></script>
-<script src="home-ds.js"></script>
+<script src="home-ds.js?v=20270101u"></script>
 <script src="comp-avail.js?v=20261231b"></script>
 <script src="home-page.js"></script>
 <script src="home-login.js"></script>
 <script src="home-checks.js?v=20270101c"></script>
 <script src="holidays.js"></script>
-<script src="home-schedule.js?v=20270101c"></script>
-<script src="home-calendar.js"></script>
+<script src="home-schedule.js?v=20270101u"></script>
+<script src="home-calendar.js?v=20270101u"></script>
 <script src="shelf-check-core.js"></script>
-<script src="home-pending.js?v=20270101c"></script>
+<script src="home-pending.js?v=20270101u"></script>
 <script src="home-preview.js"></script>
 <!-- ⚠️ home-nav.js 與 home-page.css 版本號要一起改：GitHub Pages 每個檔各自快取 10 分鐘，「新程式＋舊樣式」選單會變一欄（2026-12-30） -->
 <script src="home-nav.js?v=20270101c"></script>

@@ -308,8 +308,8 @@ async function loadPendingItems() {
             const urgent = days!==null && days<=2;
             return `<div onclick="window.location.href='todo.html'" style="flex-shrink:0;min-width:200px;max-width:260px;background:${urgent?'#fff3e0':'white'};border:1.5px solid ${urgent?'var(--warn)':'var(--border)'};border-radius:12px;padding:10px 12px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,0.06);">
               <div style="font-size:13px;font-weight:700;line-height:1.4;margin-bottom:4px;">${t.title}</div>
-              ${t.note?`<div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;">${t.note}</div>`:''}
-              ${dlText?`<div style="font-size:10px;font-weight:700;color:${urgent?'var(--warn)':'var(--text-muted)'};">📅 ${dlText}</div>`:''}
+              ${t.note?`<div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">${t.note}</div>`:''}
+              ${dlText?`<div style="font-size:11px;font-weight:700;color:${urgent?'var(--warn)':'var(--text-muted)'};">📅 ${dlText}</div>`:''}
             </div>`;
           }).join('');
         } else {
@@ -479,9 +479,9 @@ async function openRetiredEmpModal() {
         <div style="width:36px;height:36px;border-radius:10px;background:#f1f3f4;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;color:var(--text-muted);">${emp.id[0]}</div>
         <div style="flex:1;">
           <div style="font-size:14px;font-weight:700;color:var(--text-muted);">${emp.id}
-            <span style="font-size:11px;${tagStyle}padding:1px 6px;border-radius:4px;">${tagText}</span>
+            <span style="font-size:12px;${tagStyle}padding:1px 6px;border-radius:4px;">${tagText}</span>
           </div>
-          <div style="font-size:11px;color:var(--text-muted);">${emp.role||''}</div>
+          <div style="font-size:12px;color:var(--text-muted);">${emp.role||''}</div>
         </div>
         ${canManageEmployee() && isRetired ? `
         <button onclick="reinstateEmp('${emp.id}','${store}')"

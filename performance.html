@@ -7,8 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="莉學商行">
 <link rel="apple-touch-icon" href="icon-180.png">
-<meta name="theme-color" content="#e67e22">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#c2560a">
+<meta name="viewport" content="width=device-width, initial-scale=1.0" data-zoom>
+<link rel="stylesheet" href="tap.css">
 <title>📊 經營績效專區</title>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
@@ -16,10 +17,10 @@
 <script src="firebase-init.js"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
-:root{--primary:#e67e22;--primary-dark:#c0620f;--accent:#34a853;--danger:#d93025;--warn:#f9ab00;
+:root{--primary:#c2560a;--primary-dark:#a84a08;--accent:#34a853;--danger:#d93025;--warn:#c2560a;
   --bg:#f4f6fb;--text:#1e293b;--text-muted:#64748b;--border:#e2e8f0;--header-h:56px;--radius:14px;}
 html,body{height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;color:var(--text);}
-#loadingOverlay{display:flex;position:fixed;inset:0;background:linear-gradient(135deg,#e67e22,#c0620f);z-index:99999;flex-direction:column;justify-content:center;align-items:center;color:#fff;transition:opacity .4s;}
+#loadingOverlay{display:flex;position:fixed;inset:0;background:linear-gradient(135deg,#c2560a,#a84a08);z-index:99999;flex-direction:column;justify-content:center;align-items:center;color:#fff;transition:opacity .4s;}
 #loadingOverlay.hidden{opacity:0;pointer-events:none;}
 .spinner{width:40px;height:40px;border:4px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite;margin-bottom:16px;}
 @keyframes spin{to{transform:rotate(360deg);}}
@@ -75,31 +76,31 @@ html,body{height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang 
 .rt-fold[open]>summary{margin-bottom:10px;}
 .rt{border-collapse:collapse;min-width:440px;font-size:12px;}
 .rt th,.rt td{padding:5px 8px;white-space:nowrap;border-bottom:1px solid #eef1f4;}
-.rt th{font-size:11px;font-weight:800;color:#64748b;background:#f8fafc;position:sticky;top:0;}
+.rt th{font-size:12px;font-weight:800;color:#64748b;background:#f8fafc;position:sticky;top:0;}
 .rt .rt-t{text-align:left;font-weight:700;color:#334155;position:sticky;left:0;background:#fff;z-index:1;}
 .rt th.rt-t{background:#f8fafc;z-index:2;}
 .rt .rt-v{text-align:right;font-variant-numeric:tabular-nums;}
 .rt .rt-em{color:#cbd5e1;}
-.rt .rt-cov{font-size:9px;font-weight:600;color:#94a3b8;}
-.rt .rt-g td{color:#fff;font-weight:800;font-size:11.5px;padding:4px 8px;}
+.rt .rt-cov{font-size:11px;font-weight:600;color:#94a3b8;}
+.rt .rt-g td{color:#fff;font-weight:800;font-size:12px;padding:4px 8px;}
 .rt .rt-g td,.rt .rt-d .rt-t{white-space:nowrap;}
-.rt .rt-d td{font-size:11px;color:#94a3b8;border-bottom:1px solid #f4f6f9;}
+.rt .rt-d td{font-size:12px;color:#94a3b8;border-bottom:1px solid #f4f6f9;}
 .rt .rt-d .rt-t{color:#94a3b8;font-weight:600;}
 .chart-card{background:#fff;border-radius:14px;box-shadow:0 1px 4px rgba(0,0,0,.06);padding:14px;margin-bottom:14px;}
 .chart-title{font-size:14px;font-weight:800;margin-bottom:8px;}
 .kpi-row{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;}
 .kpi{flex:1;min-width:90px;background:#fff;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.06);padding:12px 10px;}
-.kpi-label{font-size:11px;color:var(--text-muted);font-weight:700;}
+.kpi-label{font-size:12px;color:var(--text-muted);font-weight:700;}
 .kpi-val{font-size:18px;font-weight:900;margin-top:2px;line-height:1.2;}
-.kpi-delta{font-size:11px;margin-top:4px;font-weight:800;}
-.hl .hl-sub{font-size:11px;font-weight:700;color:var(--text-muted);margin-left:4px;}
+.kpi-delta{font-size:12px;margin-top:4px;font-weight:800;}
+.hl .hl-sub{font-size:12px;font-weight:700;color:var(--text-muted);margin-left:4px;}
 .hl-row{font-size:13px;line-height:1.6;padding:5px 0;border-top:1px solid #f1f5f9;display:flex;gap:6px;}
 .chart-title+.hl-row{border-top:none;}
 .hl-ic{flex:0 0 auto;}
 .more-fold .chart-card{box-shadow:none;border:1px solid #eef1f4;margin-bottom:10px;}
 #discBox .kpi{box-shadow:none;background:#f8fafc;}
 #discBox .kpi-row{display:grid;grid-template-columns:1fr 1fr;}
-.pf-legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;font-weight:700;color:#475569;margin:-2px 0 4px;}
+.pf-legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;font-weight:700;color:#475569;margin:-2px 0 4px;}
 .pf-legend span{display:inline-flex;align-items:center;gap:5px;}
 .pf-legend i{display:inline-block;width:18px;height:0;}
 .pf-legend b{display:inline-block;width:10px;height:10px;border-radius:2px;}
@@ -136,7 +137,7 @@ html,body{height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang 
     <div class="sheet-handle"></div>
     <div style="display:flex;align-items:flex-start;gap:8px;">
       <div class="sheet-title" id="editTitle" style="flex:1;">輸入損益</div>
-      <button id="editBtn" onclick="switchToEdit()" style="display:none;background:#fff3e0;color:#c0620f;border:1.5px solid #e67e22;border-radius:9px;padding:6px 12px;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;">✏️ 編輯</button>
+      <button id="editBtn" onclick="switchToEdit()" style="display:none;background:#fff3e0;color:#c0620f;border:1.5px solid #b45309;border-radius:9px;padding:6px 12px;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;">✏️ 編輯</button>
     </div>
     <div class="sheet-sub" id="editSub"></div>
     <div id="formSection">
@@ -177,7 +178,7 @@ html,body{height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang 
 
 <script src="pnl-loss.js"></script>
 <script src="attendance-discipline.js"></script>
-<script src="performance-page.js"></script>
-<script src="store-ops-tabs.js"></script>
+<script src="performance-page.js?v=20270101u"></script>
+<script src="store-ops-tabs.js?v=20270101u"></script>
 </body>
 </html>

@@ -189,12 +189,12 @@ function renderMyCalendar(year, month, dayMap) {
         } else if(info.published) {
           const s = info.shift;
           if(info.isSupport && s) {
-            inner += `<span style="font-size:9px;color:#16a34a;font-weight:900;display:block;text-align:center;line-height:1.4;">${info.supportStore}</span>`;
+            inner += `<span style="font-size:11px;color:#16a34a;font-weight:900;display:block;text-align:center;line-height:1.4;">${info.supportStore}</span>`;
             inner += `<span class="my-cal-st su">${s.replace('-','/')}</span>`;
           } else if(info.supportMark && s) {
             // 本店有主班＋同日再去他店支援
             inner += `<span class="my-cal-st w">${s.replace('-','/')}</span>`;
-            inner += `<span style="font-size:9px;color:#16a34a;font-weight:900;display:block;text-align:center;line-height:1.4;">🆘${info.supportMark}</span>`;
+            inner += `<span style="font-size:11px;color:#16a34a;font-weight:900;display:block;text-align:center;line-height:1.4;">🆘${info.supportMark}</span>`;
           } else if(s === '指休') {
             inner += `<span class="my-cal-st or">休</span>`;
           } else if(s === '排休') {
@@ -255,12 +255,12 @@ function renderStatsArea() {
         <div class="stat-card" style="flex: 1; display: flex; flex-direction: column; align-items: center; padding: 10px 4px;">
           <div class="stat-icon">⏱️</div>
           <div class="stat-val" id="statWeekH" style="font-size:20px;">--</div>
-          <div class="stat-label" style="font-size: 11px;">本週工時 (h)</div>
+          <div class="stat-label" style="font-size: 12px;">本週工時 (h)</div>
         </div>
         <div class="stat-card" style="flex: 1; display: flex; flex-direction: column; align-items: center; padding: 10px 4px;">
           <div class="stat-icon">📆</div>
           <div class="stat-val" id="statMonthH" style="font-size:20px;">--</div>
-          <div class="stat-label" style="font-size: 11px;">本月工時 (h)</div>
+          <div class="stat-label" style="font-size: 12px;">本月工時 (h)</div>
         </div>
       </div>`;
   } else {
@@ -270,17 +270,17 @@ function renderStatsArea() {
         <div class="stat-card" onclick="window.location.href='leave.html'" style="cursor:pointer; padding: 10px 4px; display: flex; flex-direction: column; align-items: center;">
           <div class="stat-icon">🏖️</div>
           <div class="stat-val" id="statAnnualLeave" style="font-size:20px;">--</div>
-          <div class="stat-label" style="font-size: 9px;">特休 (天)</div>
+          <div class="stat-label" style="font-size: 11px;">特休 (天)</div>
         </div>
         <div class="stat-card" onclick="window.location.href='leave.html'" style="cursor:pointer; padding: 10px 4px; display: flex; flex-direction: column; align-items: center;">
           <div class="stat-icon">📆</div>
           <div class="stat-val" id="statCompLeave" style="font-size:20px;">--</div>
-          <div class="stat-label" style="font-size: 9px;">補休 (天)</div>
+          <div class="stat-label" style="font-size: 11px;">補休 (天)</div>
         </div>
         <div class="stat-card" style="padding: 10px 4px; display: flex; flex-direction: column; align-items: center;">
           <div class="stat-icon">⚡</div>
           <div class="stat-val" id="statMonthOT" style="font-size:20px;">--</div>
-          <div class="stat-label" style="font-size: 9px;">本月加班 (h)</div>
+          <div class="stat-label" style="font-size: 11px;">本月加班 (h)</div>
         </div>
       </div>`;
   }

@@ -6,7 +6,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="莉學商行">
 <meta name="theme-color" content="#1a73e8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0" data-zoom>
+<link rel="stylesheet" href="tap.css">
 <title>👥 員工帳號管理</title>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
@@ -23,7 +24,7 @@
 *,*::before,*::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
   --primary:#1a73e8; --primary-dark:#1557b0; --accent:#34a853;
-  --danger:#d93025; --warn:#f9ab00; --bg:#f0f4ff; --card:#fff;
+  --danger:#d93025; --warn:#c2560a; --bg:#f0f4ff; --card:#fff;
   --text:#1e293b; --text-muted:#64748b; --border:#e2e8f0; --radius:14px;
 }
 html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif; color: var(--text); }
@@ -56,8 +57,12 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
 .emp-info { flex: 1; min-width: 0; }
 .emp-name { font-size: 15px; font-weight: 800; }
 .emp-role { font-size: 12px; color: var(--text-muted); }
-.emp-account { font-size: 11px; color: var(--accent); font-weight: 600; margin-top: 2px; }
+.emp-account { font-size: 12px; color: var(--accent); font-weight: 600; margin-top: 2px; }
 .emp-action-btn { padding: 6px 11px; border-radius: 8px; border: 1.5px solid var(--border); background: white; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; color: var(--text); }
+.emp-action-btn { min-height: 44px; min-width: 44px; font-size: 13px !important; }
+.emp-action-btn.more { font-size: 20px !important; line-height: 1; padding: 0; }
+.more-item { display: block; width: 100%; min-height: 52px; margin-bottom: 10px; padding: 0 16px; border: 1.5px solid var(--border); border-radius: 12px; background: #fff; color: var(--text); font-size: 16px; font-weight: 700; font-family: inherit; text-align: left; cursor: pointer; }
+.more-item.danger { margin-top: 20px; color: var(--danger); border-color: #fecaca; background: #fef2f2; }
 .emp-action-btn.danger { color: var(--danger); border-color: #fecaca; background: #fef2f2; }
 .emp-actions { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
 
@@ -183,7 +188,7 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
       </select>
     </div>
     <div class="form-field">
-      <label>到職日 <span style="color:#d93025;">＊必填</span> <span style="color:var(--text-muted);font-size:10px;">（連動特補休＋薪資，決定薪資從哪個月開始）</span></label>
+      <label>到職日 <span style="color:#d93025;">＊必填</span> <span style="color:var(--text-muted);font-size:11px;">（連動特補休＋薪資，決定薪資從哪個月開始）</span></label>
       <input type="date" id="addEmpStartDate">
     </div>
     <div class="form-field">
@@ -193,14 +198,14 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
     <div class="form-field">
       <label>時薪 / 月薪 <span style="color:#d93025;">＊必填</span></label>
       <input type="number" id="addEmpWage" placeholder="工讀填時薪(如183)；正職填月薪(底薪基準)">
-      <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">⚠️ 正職詳細底薪／全勤／勞健保級距仍於「薪資」頁逐月設定</div>
+      <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">⚠️ 正職詳細底薪／全勤／勞健保級距仍於「薪資」頁逐月設定</div>
     </div>
     <div class="form-field">
       <label>帳號（身分證字母 + 後5碼）</label>
       <input type="text" id="addEmpUsername" maxlength="6" placeholder="例如：A56789"
         style="text-transform:uppercase; letter-spacing:3px; font-size:16px; font-weight:900; text-align:center;"
         oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'')">
-      <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">格式：1個英文字母 + 5碼數字</div>
+      <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">格式：1個英文字母 + 5碼數字</div>
     </div>
     <div class="form-field">
       <label>密碼（建議用生日月日，例如 0101）</label>
@@ -232,7 +237,7 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
       <input type="text" id="accountUsername" maxlength="6" placeholder="例如：A56789"
         style="text-transform:uppercase; letter-spacing:3px; font-size:18px; font-weight:900; text-align:center;"
         oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'')">
-      <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">格式：1個英文字母 + 5碼數字</div>
+      <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">格式：1個英文字母 + 5碼數字</div>
     </div>
     <div class="form-field">
       <label>顯示姓名（APP 顯示用）</label>
@@ -254,23 +259,23 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
         <select id="accountEmpName" style="width:100%; padding:12px 14px; border:1.5px solid var(--border); border-radius:10px; font-size:14px; background:#f8fafc;">
           <option value="">-- 選擇對應的排班系統員工 --</option>
         </select>
-        <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">選擇後，班表資料將以此員工名稱查詢</div>
+        <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">選擇後，班表資料將以此員工名稱查詢</div>
       </div>
       <div id="newEmpGroup" style="display:none;">
         <input type="text" id="accountNewEmpName" placeholder="排班系統中的員工名稱"
           style="width:100%; padding:12px 14px; border:1.5px solid var(--border); border-radius:10px; font-size:14px; background:#f8fafc;">
-        <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">儲存時將自動在排班系統建立同名員工（時薪預設 0，請記得補填）</div>
+        <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">儲存時將自動在排班系統建立同名員工（時薪預設 0，請記得補填）</div>
       </div>
     </div>
     <div class="form-field">
-      <label>到職日 <span style="color:var(--primary); font-size:10px;">(與特補休系統自動連動)</span></label>
+      <label>到職日 <span style="color:var(--primary); font-size:11px;">(與特補休系統自動連動)</span></label>
       <div style="display:flex; gap:8px;">
         <input type="text" id="accountStartDate" readonly placeholder="尚未設定（點擊前往設定）"
           style="width:100%; padding:12px; border:1.5px solid var(--border); border-radius:10px; font-size:14px; background:#f8fafc; cursor:pointer; color:var(--primary); font-weight:700;"
           onclick="window.location.href='leave.html'">
         <button onclick="window.location.href='leave.html'" style="background:var(--primary); color:white; border:none; border-radius:10px; padding:0 16px; font-weight:700; cursor:pointer; white-space:nowrap; font-size:13px;">前往特休系統</button>
       </div>
-      <div style="font-size:11px; color:var(--text-muted); margin-top:6px;">⚠️ 統一由「特補休管理」系統計算與控制，點選跳轉修改</div>
+      <div style="font-size:12px; color:var(--text-muted); margin-top:6px;">⚠️ 統一由「特補休管理」系統計算與控制，點選跳轉修改</div>
     </div>
     <div class="form-field">
       <label for="accountBirth">生日</label>
@@ -298,25 +303,25 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
     <div class="form-field" id="roleEffectiveDateField" style="display:none;">
       <label>職稱生效日 <span style="color:var(--text-muted); font-weight:400;">（留空則立即生效）</span></label>
       <input type="date" id="roleEffectiveDate">
-      <div id="roleEffDateHint" style="display:none;font-size:11px;color:var(--text-muted);margin-top:4px;">身份轉換<b>以整月為單位</b>（自所選月份 1 號生效）：薪資的計薪模式是整月一個旗標，沒有「前半月薪、後半時薪」的表達能力。<b>不能回溯</b>已經開始的月份。</div>
-      <div style="font-size:11px; color:#d97706; margin-top:4px;">⚠️ 設定後員工登入時自動切換，不提前更新</div>
+      <div id="roleEffDateHint" style="display:none;font-size:12px;color:var(--text-muted);margin-top:4px;">身份轉換<b>以整月為單位</b>（自所選月份 1 號生效）：薪資的計薪模式是整月一個旗標，沒有「前半月薪、後半時薪」的表達能力。<b>不能回溯</b>已經開始的月份。</div>
+      <div style="font-size:12px; color:#d97706; margin-top:4px;">⚠️ 設定後員工登入時自動切換，不提前更新</div>
     </div>
     <div class="form-field">
       <label>權限等級</label>
       <select id="accountPermission"></select>
-      <div id="accountPermHint" style="display:none; font-size:11px; color:var(--text-muted); margin-top:4px;">權限等級只有加盟主或系統管理者可以修改。</div>
+      <div id="accountPermHint" style="display:none; font-size:12px; color:var(--text-muted); margin-top:4px;">權限等級只有加盟主或系統管理者可以修改。</div>
     </div>
     <div class="form-field" id="payModeField" style="display:none;">
       <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:700;">
         <input type="checkbox" id="accountPayAsPart" style="width:18px; height:18px;" onchange="applyHourlyField()">
         薪資以工讀時薪計算
       </label>
-      <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">職務角色/排班/權限不變，僅薪資頁改用工讀時薪模式輸入與計算（例：店長但以時薪計薪）。</div>
+      <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">職務角色/排班/權限不變，僅薪資頁改用工讀時薪模式輸入與計算（例：店長但以時薪計薪）。</div>
     </div>
     <div class="form-field" id="accountHourlyField" style="display:none;">
       <label for="accountHourlyWage">轉工讀後時薪（元）</label>
       <input type="number" id="accountHourlyWage" min="1" max="1000" step="1" inputmode="numeric">
-      <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">排班預估、人事上限和薪資頁都用這個時薪；原本的月薪會保留給特補休結清試算。</div>
+      <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">排班預估、人事上限和薪資頁都用這個時薪；原本的月薪會保留給特補休結清試算。</div>
     </div>
     <button class="save-btn" onclick="saveAccountSetting()">💾 儲存帳號設定</button>
     <button class="cancel-btn" onclick="closeModal('accountModal')">取消</button>
@@ -338,7 +343,7 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
     <div class="form-field">
       <label>生效日期</label>
       <input type="date" id="transferDate" style="width:100%; padding:12px; border:1.5px solid var(--border); border-radius:10px; font-size:14px;">
-      <div style="font-size:11px; color:#d97706; margin-top:4px; font-weight:700;">💡 預設為下個月1日。薪資以整月為單位計算：生效日落在哪個月，該月整月薪資即歸新門市。</div>
+      <div style="font-size:12px; color:#d97706; margin-top:4px; font-weight:700;">💡 預設為下個月1日。薪資以整月為單位計算：生效日落在哪個月，該月整月薪資即歸新門市。</div>
     </div>
     <div class="form-field">
       <label>新門市職務</label>
@@ -364,10 +369,20 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
     <div class="form-field" style="margin-top:14px;">
       <label>離職生效日期</label>
       <input type="date" id="retireDate" style="width:100%; padding:12px; border:1.5px solid var(--border); border-radius:10px; font-size:14px;">
-      <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">排班系統從下週一起生效，其他頁面當天起生效</div>
+      <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">排班系統從下週一起生效，其他頁面當天起生效</div>
     </div>
     <button class="save-btn" onclick="confirmRetire()" style="background:var(--danger); color:white;">⛔ 確認離職</button>
     <button class="cancel-btn" onclick="closeModal('retireModal')">取消</button>
+  </div>
+</div>
+
+<!-- ===== 員工「⋯」：調店、離職 ===== -->
+<div class="modal-overlay" id="empMoreModal" role="dialog" aria-modal="true" aria-labelledby="empMoreTitle" onclick="if(event.target===this)closeModal('empMoreModal')">
+  <div class="modal-box" style="max-width:420px;">
+    <div id="empMoreTitle" style="font-size:18px;font-weight:900;margin-bottom:14px;"></div>
+    <button class="more-item" id="empMoreTransfer">🏪 調店</button>
+    <button class="more-item danger" id="empMoreRetire"></button>
+    <button class="cancel-btn" onclick="closeModal('empMoreModal')">取消</button>
   </div>
 </div>
 
@@ -413,6 +428,6 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
 <div class="toast" id="toast"></div>
 
 <script src="min-wage.js"></script>
-<script src="employee-mgmt-page.js"></script>
+<script src="employee-mgmt-page.js?v=20270101u"></script>
 </body>
 </html>

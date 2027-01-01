@@ -23,7 +23,7 @@
 .asd-table{border-collapse:collapse;width:100%;min-width:600px;font-size:12.5px;}
 /* 排班頁本身的 th 是白字、藍底、sticky（班表用），這裡要蓋掉 */
 .asd-table th{background:#f8fafc !important;color:#334155 !important;position:static !important;font-weight:800;padding:6px 4px;border-bottom:1px solid #e2e8f0;white-space:nowrap;}
-.asd-table th small,.asd-name small,.asd-sum small{display:block;font-size:10px;font-weight:600;color:#94a3b8;}
+.asd-table th small,.asd-name small,.asd-sum small{display:block;font-size:11px;font-weight:600;color:#94a3b8;}
 .asd-name{font-weight:800;padding:6px 8px;white-space:nowrap;position:sticky;left:0;background:#fff;border-right:1px solid #e2e8f0;}
 .asd-cell{text-align:center;padding:6px 3px;border-bottom:1px solid #f1f5f9;white-space:nowrap;font-weight:700;}
 .asd-cell.locked{color:#94a3b8;background:#f8fafc;font-weight:600;}
@@ -31,11 +31,11 @@
 .asd-cell.new.off{color:#64748b;}
 .asd-cell.new.zhi{color:#dc2626;}
 .asd-sum{text-align:center;font-weight:800;padding:6px 4px;white-space:nowrap;}
-.asd-meta{font-size:11px;color:#94a3b8;line-height:1.6;}
+.asd-meta{font-size:12px;color:#94a3b8;line-height:1.6;}
 .asd-gap-row td{border-top:1px dashed #fecaca;}
 .asd-name.gap{color:#b91c1c;}
 .asd-cell.new.gap{background:#fee2e2;color:#b91c1c;}
-.asd-cell small{display:block;font-size:10px;font-weight:600;}
+.asd-cell small{display:block;font-size:11px;font-weight:600;}
 .asd-gapchk{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#334155;margin-right:auto;cursor:pointer;}
 .asd-gapchk input{width:17px;height:17px;}
 .asd-cell.chg{outline:2.5px solid #7c3aed;outline-offset:-3px;}
@@ -65,11 +65,11 @@
 /* 我的技能（schedule-skill.js） */
 .sk-mine-card{background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:13px 14px;margin-bottom:14px;}
 .sk-mine-title{font-size:14px;font-weight:900;margin-bottom:8px;}
-.sk-mine-title span{font-size:11px;font-weight:800;color:#6d28d9;background:#f3e8ff;border-radius:8px;padding:1px 7px;margin-left:4px;}
+.sk-mine-title span{font-size:12px;font-weight:800;color:#6d28d9;background:#f3e8ff;border-radius:8px;padding:1px 7px;margin-left:4px;}
 .sk-mine-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
 .sk-mine{display:flex;justify-content:space-between;align-items:center;gap:6px;border:1.5px solid #e2e8f0;border-radius:10px;padding:9px 11px;font-size:13px;font-weight:700;color:#334155;}
 .sk-mine b{color:#64748b;white-space:nowrap;}
 .sk-mine.ok{background:#e6f4ea;border-color:#81c995;} .sk-mine.ok b{color:#137333;}
 .sk-mine.learn{background:#fef3c7;border-color:#fcd34d;} .sk-mine.learn b{color:#92400e;}
 /* 排班頁名字下面：這個人會的工作 */
-.sk-can{display:block;font-size:10px;font-weight:700;color:#0088aa;line-height:1.3;}
+.sk-can{display:block;font-size:11px;font-weight:700;color:#0088aa;line-height:1.3;}

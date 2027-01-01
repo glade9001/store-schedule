@@ -359,7 +359,7 @@
     destroyCharts();
     const r = ST.range || (ST.range = defaultRange());
     if (!ST.data || ST.key !== r.start + '|' + r.end) {
-      el.innerHTML = rangeBar() + `<div class="card"><div class="empty">讀取人事資料中…<div id="hrProg" style="margin-top:6px;font-size:12px;"></div><div style="font-size:11.5px;margin-top:6px;">要讀幾個月的薪資與班表，第一次約需數秒；切回總覽再回來不用再等</div></div></div>`;
+      el.innerHTML = rangeBar() + `<div class="card"><div class="empty">讀取人事資料中…<div id="hrProg" style="margin-top:6px;font-size:12px;"></div><div style="font-size:12px;margin-top:6px;">要讀幾個月的薪資與班表，第一次約需數秒；切回總覽再回來不用再等</div></div></div>`;
       ensureLoaded(); return;
     }
     const D = ST.data, fs = scopeStores();
@@ -456,9 +456,9 @@
       options: cOpts(v => v + ' 萬', { scales: { x: { stacked: true, grid: { display: false }, ticks: { font: { size: 10 } } }, y: { stacked: true, ticks: { callback: v => v + '萬', font: { size: 10 } }, grid: { color: '#f1f5f9' } } } }) }, 210);
     const tbl = `<div class="scroll"><table class="tbl"><thead><tr><th>門市</th><th>月份</th><th>應發薪資</th><th>其中結算特補休</th><th>公司負擔</th><th>被支援</th><th>支援別人</th><th>含負擔合計</th></tr></thead><tbody>${
       rows.map(r => `<tr><td>${r.store}</td><td>${ymLabel(r.ym)}</td><td>$${comma(r.gross)}</td><td>${r.enc ? '$' + comma(r.enc) : '—'}</td><td>$${comma(r.er)}</td><td>${r.sIn ? '<span style="color:#c5221f">+$' + comma(r.sIn) + '</span>' : '—'}</td><td>${r.sOut ? '<span style="color:#137333">−$' + comma(r.sOut) + '</span>' : '—'}</td><td><b>$${comma(r.total)}</b></td></tr>`).join('')}</tbody></table></div>
-      <div style="font-size:11px;color:var(--muted);margin-top:6px;">含負擔合計＝應發薪資＋被支援－支援別人＋公司負擔（勞健保、勞退）。</div>`;
+      <div style="font-size:12px;color:var(--muted);margin-top:6px;">含負擔合計＝應發薪資＋被支援－支援別人＋公司負擔（勞健保、勞退）。</div>`;
     const wks = Object.values(D.weeklyTrend || {}).filter(w => w.sortKey <= Date.now()).sort((a, b) => a.sortKey - b.sortKey);
-    const wtbl = wks.length ? `<div class="scroll"><table class="tbl"><thead><tr><th>週</th>${fs.map(s => `<th>${s}</th>`).join('')}</tr></thead><tbody>${wks.map(w => `<tr><td>${w.label}${Date.now() - w.sortKey < 7 * 86400000 ? ' <span style="font-size:10.5px;color:var(--muted);">進行中</span>' : ''}</td>${fs.map(s => `<td>${w.byStore[s] != null ? w.byStore[s] : '—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div><div style="font-size:11px;color:var(--muted);margin-top:6px;">實體工時（h）＝自有＋受支援－外派</div>` : '<div class="empty">無資料</div>';
+    const wtbl = wks.length ? `<div class="scroll"><table class="tbl"><thead><tr><th>週</th>${fs.map(s => `<th>${s}</th>`).join('')}</tr></thead><tbody>${wks.map(w => `<tr><td>${w.label}${Date.now() - w.sortKey < 7 * 86400000 ? ' <span style="font-size:12px;color:var(--muted);">進行中</span>' : ''}</td>${fs.map(s => `<td>${w.byStore[s] != null ? w.byStore[s] : '—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div><div style="font-size:12px;color:var(--muted);margin-top:6px;">實體工時（h）＝自有＋受支援－外派</div>` : '<div class="empty">無資料</div>';
     return kpi + encNote + `<div class="chart-card"><div class="chart-t">每月成本組成</div><div class="chart-s">單位萬元・未含跨店支援調整（見「跨店支援」）</div>${chart}</div>`
       + foldBox('costTbl', '📋 門市 × 月份明細', `${rows.length} 列`, tbl + exportBtn('cost'))
       + foldBox('weekly', '📅 各店每週工時', `${wks.length} 週`, wtbl);
@@ -511,8 +511,8 @@
       return `<div class="hr-person" onclick="HR.toggle('w:${escH(p.emp).replace(/'/g, '&#39;')}')"><div class="hr-p-top"><b>${escH(dispName(p.emp))}</b><span class="hr-p-st">${escH(p.store)}</span><span class="hr-p-arr">${open ? '▾' : '›'}</span></div><div class="hr-tags">${tags}</div>
         ${open ? `<div class="hr-lines">${p.lines.sort((a, b) => b.sev - a.sev).map(l => `<div>${escH(l.line)}</div>`).join('')}</div>` : ''}</div>`;
     }).join('');
-    return `<div class="card"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;"><span style="font-size:13px;font-weight:900;">${list.length} 人</span><span style="font-size:11.5px;color:var(--muted);">點人看是哪幾週、哪幾天</span>${exportBtn('watch')}</div>${rows}
-      <div style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.7;">標籤：加班 ≥40h 黃、≥46h 紅（§32）、≥54h 嚴重；單週 ≥48h 黃、≥60h 紅；連上 7 天（§36）；應發薪資比上月波動 ≥20%；排班時知情放行的勞基法軟擋。</div></div>`;
+    return `<div class="card"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;"><span style="font-size:13px;font-weight:900;">${list.length} 人</span><span style="font-size:12px;color:var(--muted);">點人看是哪幾週、哪幾天</span>${exportBtn('watch')}</div>${rows}
+      <div style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.7;">標籤：加班 ≥40h 黃、≥46h 紅（§32）、≥54h 嚴重；單週 ≥48h 黃、≥60h 紅；連上 7 天（§36）；應發薪資比上月波動 ≥20%；排班時知情放行的勞基法軟擋。</div></div>`;
   }
 
   // ---- 跨店支援 ----
@@ -525,9 +525,9 @@
     const mx = Math.max(1, ...fl.map(f => f.amt));
     const flowHtml = fl.map(f => `<div class="hbar"><span class="nm" style="min-width:96px;">${f.from} → ${f.to}</span><span class="trk"><i class="fil" style="left:0;width:${Math.max(3, f.amt / mx * 100)}%;background:${COL[f.from] || '#64748b'};"></i></span><span class="v" style="min-width:110px;">${Math.round(f.hours * 10) / 10}h・$${comma(f.amt)}</span></div>`).join('');
     const net = fs.map(s => { const r = rows.filter(x => x.store === s); const i = r.reduce((a, x) => a + x.sIn, 0), o = r.reduce((a, x) => a + x.sOut, 0); return { s, i, o, net: i - o }; });
-    const netHtml = net.map(x => `<div class="todo-line"><span>${x.s}<span style="font-size:11.5px;color:var(--muted);font-weight:600;margin-left:6px;">被支援 $${comma(x.i)}・支援別人 $${comma(x.o)}</span></span><span class="todo-cnt ${x.net > 0 ? 'sev-red' : x.net < 0 ? 'sev-ok' : ''}">${x.net > 0 ? '多付 +$' + comma(x.net) : x.net < 0 ? '少付 −$' + comma(-x.net) : '持平'}</span></div>`).join('');
+    const netHtml = net.map(x => `<div class="todo-line"><span>${x.s}<span style="font-size:12px;color:var(--muted);font-weight:600;margin-left:6px;">被支援 $${comma(x.i)}・支援別人 $${comma(x.o)}</span></span><span class="todo-cnt ${x.net > 0 ? 'sev-red' : x.net < 0 ? 'sev-ok' : ''}">${x.net > 0 ? '多付 +$' + comma(x.net) : x.net < 0 ? '少付 −$' + comma(-x.net) : '持平'}</span></div>`).join('');
     const det = `<div class="scroll"><table class="tbl"><thead><tr><th>月份</th><th>支援者</th><th>從</th><th>到</th><th>時數</th><th>時薪</th><th>費用</th></tr></thead><tbody>${flows.sort((a, b) => a.ym.localeCompare(b.ym) || b.amt - a.amt).map(f => `<tr><td>${ymLabel(f.ym)}</td><td>${escH(dispName(f.empName))}</td><td>${f.from}</td><td>${f.to}</td><td>${f.hours}h</td><td>$${Math.round(f.hrRate)}</td><td>$${comma(f.amt)}</td></tr>`).join('')}</tbody></table></div>
-      <div style="font-size:11px;color:var(--muted);margin-top:6px;">時薪：正職（底薪＋全勤）÷30÷8、工讀時薪；同薪資頁的跨店支援費率規則。</div>`;
+      <div style="font-size:12px;color:var(--muted);margin-top:6px;">時薪：正職（底薪＋全勤）÷30÷8、工讀時薪；同薪資頁的跨店支援費率規則。</div>`;
     return `<div class="chart-card"><div class="chart-t">支援流向</div><div class="chart-s">誰去誰那裡・時數與費用</div>${flowHtml}</div>
       <div class="card"><div class="chart-t" style="margin-bottom:4px;">各店淨額</div><div class="chart-s">被支援要付給對方的錢，扣掉自己人去支援收回的錢</div>${netHtml}</div>`
       + foldBox('supDet', '📋 逐筆明細', `${flows.length} 筆`, det + exportBtn('support'));
@@ -565,7 +565,7 @@
       <select class="hr-sel" onchange="HR.empSortBy(this.value)">${[['cost', '依成本'], ['ot', '依加班'], ['name', '依姓名']].map(([k, t]) => `<option value="${k}"${ST.empSort === k ? ' selected' : ''}>${t}</option>`).join('')}</select>${exportBtn('emps')}</div>
       ${cards || '<div class="empty">找不到</div>'}
       ${!ST.empAll && list.length > 15 ? `<button class="sc-more" onclick="HR.empMore()">看全部 ${list.length} 人</button>` : ''}
-      <div style="font-size:11px;color:var(--muted);margin-top:8px;">成本＝區間內應發薪資＋公司負擔（不含跨店支援調整）；時薪取區間最後一個月：正職（底薪＋全勤）÷30÷8、工讀時薪。</div></div>`;
+      <div style="font-size:12px;color:var(--muted);margin-top:8px;">成本＝區間內應發薪資＋公司負擔（不含跨店支援調整）；時薪取區間最後一個月：正職（底薪＋全勤）÷30÷8、工讀時薪。</div></div>`;
   }
 
   // ---- Excel（各小分頁各自匯出；SheetJS 用到時才載入）----

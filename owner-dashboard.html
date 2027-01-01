@@ -7,7 +7,8 @@
 <meta name="apple-mobile-web-app-title" content="莉學商行">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#0e2140">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0" data-zoom>
+<link rel="stylesheet" href="tap.css">
 <title>👑 加盟主決策儀表板</title>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
@@ -17,7 +18,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
-:root{--primary:#1a73e8;--primary-dark:#0e2140;--accent:#34a853;--danger:#d93025;--warn:#e67e22;
+:root{--primary:#1a73e8;--primary-dark:#0e2140;--accent:#34a853;--danger:#d93025;--warn:#c2560a;
   --bg:#f4f6fb;--text:#1e293b;--muted:#64748b;--border:#e2e8f0;--header-h:56px;}
 html,body{height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;color:var(--text);overscroll-behavior-x:none;}
 #loadingOverlay{display:flex;position:fixed;inset:0;background:#0e2140;z-index:99999;flex-direction:column;justify-content:center;align-items:center;color:#fff;transition:opacity .4s;}
@@ -32,16 +33,16 @@ html,body{height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang 
 .content{padding:14px 12px 90px;max-width:680px;margin:0 auto;}
 .sec-title{font-size:13px;font-weight:900;color:var(--text);margin:20px 4px 10px;display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
 .sec-title:first-child{margin-top:4px;}
-.sec-sub{font-size:11px;color:var(--muted);font-weight:600;margin-left:auto;}
+.sec-sub{font-size:12px;color:var(--muted);font-weight:600;margin-left:auto;}
 .card{background:#fff;border-radius:14px;box-shadow:0 1px 4px rgba(0,0,0,.06);padding:15px;margin-bottom:10px;}
 .kpi-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
 .kpi{background:#fff;border-radius:14px;box-shadow:0 1px 4px rgba(0,0,0,.06);padding:13px 15px;}
 .kpi-label{font-size:12px;color:var(--muted);font-weight:700;margin-bottom:5px;}
 .kpi-val{font-size:22px;font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums;}
-.kpi-yoy{font-size:11.5px;font-weight:800;margin-top:5px;}
+.kpi-yoy{font-size:12px;font-weight:800;margin-top:5px;}
 .up{color:#137333;}.down{color:#c5221f;}.flat{color:var(--muted);}
 .tbl{width:100%;border-collapse:collapse;font-size:12.5px;white-space:nowrap;}
-.tbl th{color:var(--muted);font-size:11px;font-weight:800;padding:5px 6px;text-align:right;border-bottom:1.5px solid var(--border);}
+.tbl th{color:var(--muted);font-size:12px;font-weight:800;padding:5px 6px;text-align:right;border-bottom:1.5px solid var(--border);}
 .tbl th:first-child{text-align:left;}
 .tbl td{padding:7px 6px;text-align:right;font-weight:700;border-bottom:1px solid #f1f5f9;}
 .tbl td:first-child{text-align:left;font-weight:900;}
@@ -52,7 +53,7 @@ html,body{height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang 
 .dim-ic{font-size:20px;width:26px;text-align:center;}
 .dim-body{flex:1;min-width:0;}
 .dim-name{font-size:13px;font-weight:800;}
-.dim-sub{font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.5;}
+.dim-sub{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.5;}
 .alert{display:flex;align-items:center;gap:9px;padding:10px 12px;border-radius:10px;margin-bottom:8px;font-size:12.5px;font-weight:700;line-height:1.5;}
 .a-red{background:#fce8e6;color:#c5221f;}
 .a-warn{background:#fff3e0;color:#c0620f;}
@@ -61,7 +62,7 @@ html,body{height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang 
 .link-ic{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:19px;}
 .link-t{flex:1;}
 .link-lbl{font-size:14px;font-weight:800;}
-.link-sub{font-size:11.5px;color:var(--muted);margin-top:2px;}
+.link-sub{font-size:12px;color:var(--muted);margin-top:2px;}
 .link-arr{color:#cbd5e1;font-size:18px;}
 .scroll{overflow-x:auto;overscroll-behavior-x:contain;}
 .empty{text-align:center;padding:24px;color:var(--muted);font-size:13px;}
@@ -78,12 +79,12 @@ html,body{height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang 
 .sc-row:last-of-type{border-bottom:none;}
 .sc-rank{width:28px;text-align:center;font-size:15px;font-weight:900;color:#64748b;flex-shrink:0;}
 .sc-name{flex:1;min-width:0;font-size:14px;font-weight:800;color:var(--text);}
-.sc-mgr{font-size:11px;font-weight:600;color:var(--muted);margin-left:6px;}
-.sc-weak{font-size:11px;font-weight:600;color:var(--muted);margin-top:2px;}
+.sc-mgr{font-size:12px;font-weight:600;color:var(--muted);margin-left:6px;}
+.sc-weak{font-size:12px;font-weight:600;color:var(--muted);margin-top:2px;}
 .sc-total{font-size:19px;font-weight:900;flex-shrink:0;font-variant-numeric:tabular-nums;}
 .sc-more{width:100%;margin-top:10px;padding:10px;border:1.5px solid var(--primary,#e67e22);background:none;color:var(--primary,#e67e22);border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;}
 .back-btn{margin:4px 0 12px;padding:8px 14px;border:none;border-radius:10px;background:#eef1f6;color:#475569;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;}
-.note{background:#eef4ff;border:1px solid #c7dafc;border-radius:10px;padding:9px 12px;font-size:11.5px;line-height:1.6;color:#1e40af;margin-top:8px;}
+.note{background:#eef4ff;border:1px solid #c7dafc;border-radius:10px;padding:9px 12px;font-size:12px;line-height:1.6;color:#1e40af;margin-top:8px;}
 .review-body h2{font-size:16px;font-weight:900;margin:14px 0 6px;}
 .review-body h3{font-size:14px;font-weight:900;margin:12px 0 5px;}
 .review-body h4{font-size:13px;font-weight:800;margin:9px 0 4px;}
@@ -96,7 +97,7 @@ html,body{height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang 
 .kpi-spark{display:block;width:100%;height:28px;margin-top:6px;}
 .chart-card{background:#fff;border-radius:14px;box-shadow:0 1px 4px rgba(0,0,0,.06);padding:13px 14px 10px;margin-bottom:10px;}
 .chart-t{font-size:13px;font-weight:900;margin-bottom:2px;}
-.chart-s{font-size:11px;color:var(--muted);font-weight:600;margin-bottom:8px;}
+.chart-s{font-size:12px;color:var(--muted);font-weight:600;margin-bottom:8px;}
 .chart-box{position:relative;height:180px;}
 .hbar{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13px;font-weight:800;}
 .hbar .nm{min-width:40px;}
@@ -105,7 +106,7 @@ html,body{height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang 
 .hbar .v{min-width:64px;text-align:right;font-variant-numeric:tabular-nums;}
 .lv-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #f1f4f8;font-size:12.5px;}
 .lv-row:first-child{border-top:none;}
-.lv-tag{font-size:10.5px;font-weight:800;border-radius:6px;padding:1px 6px;white-space:nowrap;}
+.lv-tag{font-size:12px;font-weight:800;border-radius:6px;padding:1px 6px;white-space:nowrap;}
 /* 〔總覽〕〔人事〕（2026-10-10 人事分析併入）*/
 .main-tabs{display:flex;gap:0;margin:-4px 0 12px;border-bottom:2px solid #e2e8f0;}
 .main-tabs button{flex:1;border:none;background:none;padding:10px 4px;font-size:15px;font-weight:900;color:#64748b;cursor:pointer;font-family:inherit;border-bottom:3px solid transparent;margin-bottom:-2px;}
@@ -117,16 +118,16 @@ html,body{height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang 
 .hr-tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px;padding-bottom:2px;}
 .hr-tabs button{flex:none;border:1.5px solid var(--border);background:#fff;border-radius:999px;padding:7px 12px;font-size:13px;font-weight:800;color:#475569;cursor:pointer;font-family:inherit;position:relative;}
 .hr-tabs button.on{background:#0e2140;border-color:#0e2140;color:#fff;}
-.hr-dot{display:inline-block;min-width:18px;height:18px;line-height:18px;border-radius:9px;background:#d93025;color:#fff;font-size:10.5px;margin-left:5px;padding:0 4px;}
+.hr-dot{display:inline-block;min-width:18px;height:18px;line-height:18px;border-radius:9px;background:#d93025;color:#fff;font-size:12px;margin-left:5px;padding:0 4px;}
 .hr-xls{margin-left:auto;}
 .hr-person{padding:10px 0;border-top:1px solid #f1f4f8;cursor:pointer;}
 .hr-person:first-of-type{border-top:none;}
 .hr-p-top{display:flex;align-items:baseline;gap:8px;}
 .hr-p-top b{font-size:14.5px;}
-.hr-p-st{font-size:11.5px;color:var(--muted);font-weight:600;}
+.hr-p-st{font-size:12px;color:var(--muted);font-weight:600;}
 .hr-p-arr{margin-left:auto;color:#94a3b8;}
 .hr-tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;}
-.hr-tag{font-size:11.5px;font-weight:800;border-radius:7px;padding:2px 8px;}
+.hr-tag{font-size:12px;font-weight:800;border-radius:7px;padding:2px 8px;}
 .hr-tag-r{background:#fce8e6;color:#c5221f;} .hr-tag-y{background:#fff3e0;color:#c0620f;} .hr-tag-i{background:#e8f0fe;color:#1a56c4;}
 .hr-lines{margin-top:7px;font-size:12.5px;color:#334155;line-height:1.7;background:#f8fafc;border-radius:8px;padding:7px 10px;}
 .hr-emp{padding:10px 0;border-top:1px solid #f1f4f8;}
@@ -155,7 +156,7 @@ html,body{height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang 
 .fold-b>.card{box-shadow:none;padding:0;margin:0;}
 .review-body table{border-collapse:collapse;font-size:12.5px;margin:6px 0 10px;white-space:nowrap;}
 .review-body th,.review-body td{border-bottom:1px solid #eef1f4;padding:6px 8px;text-align:right;font-variant-numeric:tabular-nums;}
-.review-body th{color:var(--muted);font-weight:800;font-size:11.5px;}
+.review-body th{color:var(--muted);font-weight:800;font-size:12px;}
 .review-body th:first-child,.review-body td:first-child{text-align:left;font-weight:800;}
 .review-body blockquote{border-left:3px solid #c7dafc;background:#f5f8ff;padding:7px 10px;margin:6px 0;font-size:12.5px;color:#334155;line-height:1.7;border-radius:0 8px 8px 0;}
 /* 儀表板導覽（owner-tour.js；同首頁教學 ht-* 的外觀） */
@@ -167,7 +168,7 @@ html,body{height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang 
 .ot-coach::before{content:"";position:absolute;left:var(--ax,24px);bottom:-6px;width:12px;height:12px;background:#fff;transform:rotate(45deg);}
 .ot-coach.up::before{top:-6px;bottom:auto;}
 .ot-coach.noarrow::before{display:none;}
-.ot-step{font-size:11px;font-weight:800;color:#1a73e8;letter-spacing:.06em;}
+.ot-step{font-size:12px;font-weight:800;color:#1a73e8;letter-spacing:.06em;}
 .ot-title{font-size:17px;font-weight:900;color:#0e2140;margin:2px 0 4px;}
 .ot-text{font-size:14px;color:#475569;line-height:1.65;}
 .ot-acts{display:flex;align-items:center;gap:8px;margin-top:12px;}
@@ -193,12 +194,12 @@ html,body{height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang 
 <script src="owner-scope.js"></script>
 <script src="shift-utils.js?v=20261231b"></script>
 <script src="salary-calc.js?v=20270101a"></script>
-<script src="owner-hr.js"></script>
+<script src="owner-hr.js?v=20270101u"></script>
 <script src="attendance-discipline.js"></script>
 <script src="auto-schedule-core.js"></script>
 <script src="labor-budget.js"></script>
 <script src="category-gp.js"></script>
-<script src="owner-dashboard-page.js"></script>
+<script src="owner-dashboard-page.js?v=20270101u"></script>
 <script src="owner-tour.js"></script>
 </body>
 </html>

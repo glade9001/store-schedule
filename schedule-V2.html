@@ -9,6 +9,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#1a73e8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="tap.css">
 <title>📅 班表管理</title>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
@@ -22,8 +23,8 @@
 <script src="leave-rules.js"></script>
 <script src="labor-budget.js"></script>
 <script src="comp-avail.js?v=20261231b"></script>
-<link rel="stylesheet" href="auto-schedule-draft.css?v=20261228c"><!-- 改樣式要一起改版本號：手機曾拿到新程式配舊樣式 -->
-<link rel="stylesheet" href="schedule-V2-page.css?v=20270101a">
+<link rel="stylesheet" href="auto-schedule-draft.css?v=20270101u"><!-- 改樣式要一起改版本號：手機曾拿到新程式配舊樣式 -->
+<link rel="stylesheet" href="schedule-V2-page.css?v=20270101u">
 </head>
 <body>
 
@@ -194,7 +195,7 @@
       <div class="form-field">
         <label>班別名稱</label>
         <input type="text" id="modalShift" oninput="autoFillHours()">
-        <div id="shiftFmtHint" style="display:none; font-size:11px; color:var(--danger); font-weight:700; margin-top:4px; line-height:1.5;"></div>
+        <div id="shiftFmtHint" style="display:none; font-size:12px; color:var(--danger); font-weight:700; margin-top:4px; line-height:1.5;"></div>
       </div>
       <div class="form-field">
         <label>工時（自動）</label>
@@ -351,12 +352,12 @@
 
 <script src="schedule-v2-page.js"></script>
 <script src="schedule-v2-leave.js"></script>
-<script src="schedule-v2-save.js"></script>
+<script src="schedule-v2-save.js?v=20270101u"></script>
 <script src="schedule-v2-emp.js?v=20270101a"></script>
-<script src="schedule-v2-views.js?v=20270101a"></script>
+<script src="schedule-v2-views.js?v=20270101u"></script>
 <script src="schedule-v2-holswap.js"></script>
-<script src="schedule-v2-table.js?v=20270101a"></script>
-<script src="schedule-v2-summary.js?v=20270101a"></script>
+<script src="schedule-v2-table.js?v=20270101u"></script>
+<script src="schedule-v2-summary.js?v=20270101u"></script>
 <script src="schedule-skill.js"></script>
 <script src="auto-schedule-draft.js"></script>
 </body>

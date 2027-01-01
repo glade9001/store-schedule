@@ -57,7 +57,7 @@
       <div style="display:flex;align-items:center;"><b style="font-size:14px;">📝 修改紀錄</b>
       <button onclick="SalaryEditLog.close()" style="margin-left:auto;border:none;background:none;font-size:13px;color:var(--text-muted);cursor:pointer;">收起</button></div>
       ${body}
-      <div style="font-size:11px;color:var(--text-muted);margin-top:6px;">2026/10/16 起才有紀錄；紀錄由系統自動寫入，任何人都不能修改。班表帶進來的時數變動，會記在當時存檔的人名下。</div></div>`;
+      <div style="font-size:12px;color:var(--text-muted);margin-top:6px;">2026/10/16 起才有紀錄；紀錄由系統自動寫入，任何人都不能修改。班表帶進來的時數變動，會記在當時存檔的人名下。</div></div>`;
   }
 
   function collapsed() {

@@ -695,17 +695,17 @@ function renderSalaryForm(emp, rec, idx, readonly) {
       const total = lEr + hEr + pEr;
       if(!total) return '';
       const row = (label, val) => val > 0
-        ? `<div style="display:flex;justify-content:space-between;font-size:11px;color:#94a3b8;padding:2px 0;">
+        ? `<div style="display:flex;justify-content:space-between;font-size:12px;color:#94a3b8;padding:2px 0;">
              <span>${label}</span><span>$${val.toLocaleString()}</span></div>` : '';
       return `<div style="margin-top:12px;padding:10px;background:#f8fafc;border-radius:8px;border:1px dashed #cbd5e1;">
-        <div style="font-size:11px;font-weight:800;color:#94a3b8;margin-bottom:6px;letter-spacing:0.3px;">公司負擔備註欄</div>
+        <div style="font-size:12px;font-weight:800;color:#94a3b8;margin-bottom:6px;letter-spacing:0.3px;">公司負擔備註欄</div>
         ${row('勞保（公司付）', lEr)}
         ${row('健保（公司付）', hEr)}
         ${row('勞退提撥（公司）', pEr)}
-        <div style="display:flex;justify-content:space-between;font-size:11px;color:#94a3b8;padding-top:6px;margin-top:4px;border-top:1px solid #e2e8f0;font-weight:800;">
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:#94a3b8;padding-top:6px;margin-top:4px;border-top:1px solid #e2e8f0;font-weight:800;">
           <span>小計</span><span>$${total.toLocaleString()}</span>
         </div>
-        <div style="margin-top:8px;font-size:10px;color:#94a3b8;line-height:1.6;background:#fff;border-radius:6px;padding:6px 8px;border:1px solid #e2e8f0;">
+        <div style="margin-top:8px;font-size:11px;color:#94a3b8;line-height:1.6;background:#fff;border-radius:6px;padding:6px 8px;border:1px solid #e2e8f0;">
           ⚠️ 注意：此區塊為「公司負擔額備註欄」，非員工扣款項目。實領薪資計算公式已排除此區金額，特此說明。
         </div>
       </div>`;
@@ -713,7 +713,7 @@ function renderSalaryForm(emp, rec, idx, readonly) {
   </div>`;
 
   return `<div class="layout-3col-scroll">${col1}${col2}${col3}</div>
-    <div style="text-align:center; font-size:11px; color:var(--text-muted); margin-top:15px; border-top:1px solid #eee; padding-top:10px;">
+    <div style="text-align:center; font-size:12px; color:var(--text-muted); margin-top:15px; border-top:1px solid #eee; padding-top:10px;">
       💡 電腦版可直接查閱，手機版請左右滑動分欄
     </div>`;
 }
@@ -794,22 +794,22 @@ function renderCalendar(empName, role) {
     if(isHourlyDay) {
       cellClass += ' leave';
       // ✅ Bug5修正：顯示「時薪另計」
-      valHtml = `<div class="cal-cell-val" style="color:#7c3aed;font-size:9px;font-weight:800;line-height:1.2;">時薪<br>另計</div>`;
+      valHtml = `<div class="cal-cell-val" style="color:#7c3aed;font-size:11px;font-weight:800;line-height:1.2;">時薪<br>另計</div>`;
     } else if(isAnnual) {
       cellStyle += 'background:#f5f3ff;border:1.5px solid #c4b5fd;';
-      valHtml = `<div class="cal-cell-val" style="color:#7c3aed;font-size:10px;font-weight:800;">特休</div>`;
+      valHtml = `<div class="cal-cell-val" style="color:#7c3aed;font-size:11px;font-weight:800;">特休</div>`;
     } else if(isComp) {
       cellStyle += 'background:#ecfeff;border:1.5px solid #a5f3fc;';
-      valHtml = `<div class="cal-cell-val" style="color:#0891b2;font-size:10px;font-weight:800;">補休</div>`;
+      valHtml = `<div class="cal-cell-val" style="color:#0891b2;font-size:11px;font-weight:800;">補休</div>`;
     } else if(isRegOff) {
       cellClass += ' leave';
-      valHtml = `<div class="cal-cell-val" style="font-size:11px;">休</div>`;
+      valHtml = `<div class="cal-cell-val" style="font-size:12px;">休</div>`;
     } else if(shift) {
       if(isOT && !isPartTime) {
         cellClass += ' ot';
         valHtml = isPartTime
           ? `<div class="cal-cell-val">${h}h</div>`
-          : `<div class="cal-cell-val" style="font-size:10px;font-weight:800;">加班</div><div style="font-size:9px;color:var(--accent);font-weight:800;">+${Math.round(otH*10)/10}h</div>`;
+          : `<div class="cal-cell-val" style="font-size:11px;font-weight:800;">加班</div><div style="font-size:11px;color:var(--accent);font-weight:800;">+${Math.round(otH*10)/10}h</div>`;
       } else {
         cellClass += ' work';
         valHtml = isPartTime
@@ -822,7 +822,7 @@ function renderCalendar(empName, role) {
     if(isHoliday && isRegOff) cellStyle += 'background:#fce8e6;';
     // ✅ Bug2修正：顯示國定假日完整名稱
     const holidayBadge = isHoliday
-      ? `<div style="font-size:8px;color:#c0392b;font-weight:800;line-height:1.2;margin-top:1px;word-break:keep-all;">${holiday}</div>`
+      ? `<div style="font-size:11px;color:#c0392b;font-weight:800;line-height:1.2;margin-top:1px;word-break:keep-all;">${holiday}</div>`
       : '';
 
     return `<div class="${cellClass}" style="${cellStyle}">

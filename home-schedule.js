@@ -285,11 +285,11 @@ async function loadMySchedule() {
         const displayShift = showSupport ? (suppRec.shift || '支援') : isOff ? '休' : (shift || '–');
 
         return `<div style="text-align:center;background:${bg};border-radius:8px;padding:5px 2px;${isToday ? 'box-shadow:0 0 0 2px var(--primary);' : ''}">
-          <div style="font-size:11px;color:${isHol ? '#d93025' : isToday ? 'var(--primary)' : 'var(--text-muted)'};font-weight:${isToday || isHol ? 800 : 500};text-align:center;">${dates[i]}</div>
-          <div style="font-size:10px;color:${isHol ? '#d93025' : 'var(--text-muted)'};text-align:center;">${day}</div>
+          <div style="font-size:12px;color:${isHol ? '#d93025' : isToday ? 'var(--primary)' : 'var(--text-muted)'};font-weight:${isToday || isHol ? 800 : 500};text-align:center;">${dates[i]}</div>
+          <div style="font-size:11px;color:${isHol ? '#d93025' : 'var(--text-muted)'};text-align:center;">${day}</div>
           <div style="font-size:13px;color:${clr};font-weight:${isEmpty && !showSupport ? 400 : 900};margin-top:2px;text-align:center;letter-spacing:-0.5px;">${displayShift}</div>
-          ${rec.note ? `<div style="font-size:9px;color:#0088aa;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;">${rec.note}</div>` : ''}
-          ${hasSupport ? `<div style="font-size:8px;color:#16a34a;font-weight:700;text-align:center;margin-top:1px;">🆘 ${suppRec._supportStore}</div>` : ''}
+          ${rec.note ? `<div style="font-size:11px;color:#0088aa;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;">${rec.note}</div>` : ''}
+          ${hasSupport ? `<div style="font-size:11px;color:#16a34a;font-weight:700;text-align:center;margin-top:1px;">🆘 ${suppRec._supportStore}</div>` : ''}
         </div>`;
       }).join('') + `</div>`;
 

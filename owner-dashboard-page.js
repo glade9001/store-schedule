@@ -194,7 +194,7 @@ function renderGroupCharts(m){
   // 括號＝佔經營報酬 %：經營報酬是跟總部分完之後的錢，三店毛利率、分配比例不同也能直接比（人事吃掉的＝100% − 這個）
   const sur=STORES.map(s=>{ const v=surAmOf(s,m), r=rewAmOf(s,m); return {s, v, sh:(v!=null&&r)?v/r*100:null}; });
   const mx=Math.max(1,...sur.filter(x=>x.v!=null).map(x=>Math.abs(x.v)));
-  const bars=sur.sort((a,b)=>(b.v??-1e12)-(a.v??-1e12)).map(x=>`<div class="hbar" style="cursor:pointer;" onclick="OwnerScope.set('${x.s}')"><span class="nm">${x.s}</span><span class="trk">${x.v==null?'':`<i class="fil" style="left:0;width:${Math.max(3,Math.abs(x.v)/mx*100)}%;background:${x.v>=0?'#34a853':'#d93025'};"></i>`}</span><span class="v" style="color:${x.v==null?'#94a3b8':x.v>=0?'#137333':'#c5221f'}">${x.v==null?'無資料':(x.v>0?'+':'')+wan(Math.round(x.v))+(x.sh!=null?`<span style="font-weight:600;font-size:11px;">（${Math.round(x.sh)}%）</span>`:'')}</span></div>`).join('');
+  const bars=sur.sort((a,b)=>(b.v??-1e12)-(a.v??-1e12)).map(x=>`<div class="hbar" style="cursor:pointer;" onclick="OwnerScope.set('${x.s}')"><span class="nm">${x.s}</span><span class="trk">${x.v==null?'':`<i class="fil" style="left:0;width:${Math.max(3,Math.abs(x.v)/mx*100)}%;background:${x.v>=0?'#34a853':'#d93025'};"></i>`}</span><span class="v" style="color:${x.v==null?'#94a3b8':x.v>=0?'#137333':'#c5221f'}">${x.v==null?'無資料':(x.v>0?'+':'')+wan(Math.round(x.v))+(x.sh!=null?`<span style="font-weight:600;font-size:12px;">（${Math.round(x.sh)}%）</span>`:'')}</span></div>`).join('');
   const rms=monthsUpTo(m,12).filter(x=>STORES.some(s=>pnlOf(s,x)&&perfOf(s,x)));
   const rate=rms.length?queueChart('chRate',{ type:'line', data:{ labels:rms.map(mLabel), datasets:STORES.map(s=>({ label:s, data:rms.map(x=>{ const pn=pnlOf(s,x), pf=perfOf(s,x); return (pn&&pf&&n(pn.netSales))?Math.round(n(pf.laborCost)/n(pn.netSales)*1000)/10:null; }), borderColor:STORE_COLORS[s]||'#888', backgroundColor:STORE_COLORS[s]||'#888', borderWidth:2, pointRadius:2, tension:.3 })) }, options:chartOpts(v=>v+'%') }):'<div class="empty">尚無人事資料</div>';
   return `<div class="chart-card"><div class="chart-t">📈 營業淨額走勢</div><div class="chart-s">近 12 個月・單位萬元</div>${net}</div>
@@ -217,11 +217,11 @@ function renderStoreCharts(m,s,extra){
       { label:'合理下限', data:se.map(()=>lo), borderColor:'rgba(52,168,83,.25)', pointRadius:0, borderWidth:1, fill:false },
       { label:'每工時成本', data:se.map(x=>x.cph), borderColor:'#1a73e8', backgroundColor:'#1a73e8', borderWidth:2.5, pointRadius:3, tension:.3 } ] },
       options:chartOpts(v=>'$'+v,{ plugins:{ legend:{display:false}, tooltip:{callbacks:{label:c=>`${c.dataset.label}：$${c.parsed.y}`}} } }) });
-    cph+=`<div style="font-size:11px;color:var(--muted);margin-top:4px;">淺綠帶＝過去幾個月平均 ±10%（$${money(lo)}–$${money(hi)}）</div>`;
+    cph+=`<div style="font-size:12px;color:var(--muted);margin-top:4px;">淺綠帶＝過去幾個月平均 ±10%（$${money(lo)}–$${money(hi)}）</div>`;
   }
   const d=(extra[s]||{}).disc;
   const bar=(lbl,v,col,bg)=>`<div class="hbar"><span class="nm" style="min-width:52px;">${lbl}</span><span class="trk" style="background:${bg};">${v==null?'':`<i class="fil" style="left:0;width:${Math.min(100,Math.max(2,v))}%;background:${col};"></i>`}</span><span class="v">${v==null?'—':v+'%'}</span></div>`;
-  const disc=d?bar('缺卡率',d.missRate,'#d93025','#fce8e6')+bar('補登率',d.reqRate,'#e67e22','#fff3e0')+bar('遲到率',d.lateRate,'#e67e22','#fff3e0')+`<div style="font-size:11px;color:var(--muted);margin-top:4px;">未處理缺卡 ${d.missOpen} 張・班數 ${d.shifts}</div>`:'<div class="empty">本月尚無打卡資料</div>';
+  const disc=d?bar('缺卡率',d.missRate,'#d93025','#fce8e6')+bar('補登率',d.reqRate,'#e67e22','#fff3e0')+bar('遲到率',d.lateRate,'#e67e22','#fff3e0')+`<div style="font-size:12px;color:var(--muted);margin-top:4px;">未處理缺卡 ${d.missOpen} 張・班數 ${d.shifts}</div>`:'<div class="empty">本月尚無打卡資料</div>';
   // 損耗 vs 門市餘裕（2026-12-12）：三段損耗疊起來，線是門市餘裕；看損耗吃掉多少
   const wn=v=>v==null?null:Math.round(v/1000)/10;
   const lossCh=queueChart('chLoss',{ type:'bar', data:{ labels:ms.map(mLabel), datasets:[
@@ -281,14 +281,14 @@ function renderOutlook(rows){
     const cells=r.months.map(x=>{
       if(x.est==null) return '<td>—</td>';
       const k=x.keep, col=k==null?'':k<0?'#c5221f':(x.tgt!=null&&k<x.tgt?'#a15c00':'#137333');
-      return `<td style="white-space:nowrap;"><b style="color:${col}">${k==null?'—':(k<0?'虧 ':'')+wan(Math.abs(k))}</b><div style="font-size:10.5px;color:var(--muted);">報酬 ${wan(x.est)}</div>${x.live?`<div style="font-size:10px;color:#1a73e8;">依本月 ${x.live} 天營業</div>`:''}</td>`;
+      return `<td style="white-space:nowrap;"><b style="color:${col}">${k==null?'—':(k<0?'虧 ':'')+wan(Math.abs(k))}</b><div style="font-size:12px;color:var(--muted);">報酬 ${wan(x.est)}</div>${x.live?`<div style="font-size:11px;color:#1a73e8;">依本月 ${x.live} 天營業</div>`:''}</td>`;
     }).join('');
     const tone=(r.rS<1&&r.rR>=r.rS)?'：靠毛利撐住':'';
-    return `<tr><td style="text-align:left;"><b>${esc(r.s)}</b><div style="font-size:10.5px;color:var(--muted);white-space:normal;">近 3 月比去年：營業額 ${sg(r.rS*1)}、經營報酬 ${sg(r.rR*1)}${tone}</div></td>${cells}</tr>`;
+    return `<tr><td style="text-align:left;"><b>${esc(r.s)}</b><div style="font-size:12px;color:var(--muted);white-space:normal;">近 3 月比去年：營業額 ${sg(r.rS*1)}、經營報酬 ${sg(r.rR*1)}${tone}</div></td>${cells}</tr>`;
   }).join('');
   const lab=rows.map(r=>`${r.s} ${r.labor!=null?wan(r.labor):'—'}`).join('、');
   return `<div class="scroll"><table class="tbl"><thead><tr><th style="text-align:left;">門市</th>${head}</tr></thead><tbody>${body}</tbody></table></div>
-  <div style="font-size:11.5px;color:var(--muted);line-height:1.6;margin-top:6px;">粗字＝預估加盟主實際留下（經營報酬 − 人事）。經營報酬＝去年同月（不含盤損）×近 3 個月比去年的比例（當月每日營業滿 10 天後，改用每日營業推估，跟每日營業頁同一個數字）；人事用近 3 個月平均（${lab}）。<span style="color:#c5221f;">紅＝虧</span>、<span style="color:#a15c00;">橘＝低於目標利潤率</span>。沒算盤點：盤點那個月再少約 1～3 萬。</div>`;
+  <div style="font-size:12px;color:var(--muted);line-height:1.6;margin-top:6px;">粗字＝預估加盟主實際留下（經營報酬 − 人事）。經營報酬＝去年同月（不含盤損）×近 3 個月比去年的比例（當月每日營業滿 10 天後，改用每日營業推估，跟每日營業頁同一個數字）；人事用近 3 個月平均（${lab}）。<span style="color:#c5221f;">紅＝虧</span>、<span style="color:#a15c00;">橘＝低於目標利潤率</span>。沒算盤點：盤點那個月再少約 1～3 萬。</div>`;
 }
 
 // ===== 🏷️ 類別毛利（2026-11-06 使用者選 D）：總部類別毛利表，只有拍照匯入過的門市才出現 =====
@@ -305,7 +305,7 @@ function renderCatGp(s){
   <div style="font-size:13px;line-height:1.7;">合計毛利率 <b>${(+t.gp).toFixed(2)}%</b>（比去年 ${yo(+t.yoy_gp)}）・促銷折扣 ${(+(cgRow(doc,'96')||{}).share).toFixed(1)}%・壞品 ${(+(cgRow(doc,'97')||{}).share).toFixed(1)}%</div>
   <div style="font-size:12.5px;margin-top:6px;font-weight:800;">賺錢前 3 類</div><ul style="margin:2px 0 0;padding-left:1.2em;font-size:12.5px;line-height:1.7;">${top}</ul>
   ${al?`<div style="font-size:12.5px;margin-top:6px;font-weight:800;color:#c5221f;">毛利率比去年掉 5 個百分點以上</div><ul style="margin:2px 0 0;padding-left:1.2em;font-size:12.5px;line-height:1.7;">${al}</ul>`:''}
-  <div style="font-size:11.5px;color:var(--muted);line-height:1.6;margin-top:6px;">咖啡＋促銷折扣合計貢獻（咖啡優惠記帳位置不固定，要合起來看）：${mix}。合計毛利率已扣促銷折扣與壞品，跟損益表毛利率口徑不同。資料：總部類別進貨毛利分析表 II，每月拍照匯入。</div></div>`;
+  <div style="font-size:12px;color:var(--muted);line-height:1.6;margin-top:6px;">咖啡＋促銷折扣合計貢獻（咖啡優惠記帳位置不固定，要合起來看）：${mix}。合計毛利率已扣促銷折扣與壞品，跟損益表毛利率口徑不同。資料：總部類別進貨毛利分析表 II，每月拍照匯入。</div></div>`;
 }
 // 單店成本體檢區塊 2026-12-12 拿掉（使用者：跟人事分頁、單店「每工時人事成本」圖重疊）；序列仍給單店圖表用
 // 單店成本序列（monthly 聚合優先，缺則 perfSnapshot）
@@ -351,11 +351,11 @@ function renderDiscipline(m,extra,only,bare){
   // 每欄最差的那家標紅（越高越差）；未處理缺卡 >0 一律標紅
   const worst={}; if(rows.length>1) DISC_COLS.forEach(c=>{ let w=null; rows.forEach(s=>{ const v=extra[s].disc[c.k]; if(v!=null&&v>0&&(w==null||v>extra[w].disc[c.k])) w=s; }); worst[c.k]=w; });
   const cell=(s,c)=>{ const d=extra[s].disc, bad=(c.k==='missOpen')?d.missOpen>0:worst[c.k]===s;
-    return `<td style="${bad?'color:#c5221f;font-weight:900;':''}">${c.fmt(d)}<div style="font-size:10.5px;color:var(--muted);font-weight:600;">${c.sub(d)}</div></td>`; };
+    return `<td style="${bad?'color:#c5221f;font-weight:900;':''}">${c.fmt(d)}<div style="font-size:12px;color:var(--muted);font-weight:600;">${c.sub(d)}</div></td>`; };
   const tbl=`<div class="scroll"><table class="tbl"><thead><tr><th>門市</th>${DISC_COLS.map(c=>`<th>${c.t}</th>`).join('')}</tr></thead><tbody>${rows.map(s=>`<tr><td><b>${esc(s)}</b></td>${DISC_COLS.map(c=>cell(s,c)).join('')}</tr>`).join('')}</tbody></table></div>`;
   return `${bare?'':`<div class="sec-title">🕐 出勤紀律追蹤<span class="sec-sub">${m.split('-')[0]}年${+m.split('-')[1]}月</span></div>`}
   <div class="card">${tbl}
-    <div style="font-size:11px;color:var(--muted);line-height:1.6;margin-top:8px;">缺卡率＝缺卡單÷班數（已補登的照算）；補登率＝補登申請÷班數${rows.length>1?'；紅字＝三店中最高':''}。</div>
+    <div style="font-size:12px;color:var(--muted);line-height:1.6;margin-top:8px;">缺卡率＝缺卡單÷班數（已補登的照算）；補登率＝補登申請÷班數${rows.length>1?'；紅字＝三店中最高':''}。</div>
     <div id="discTrend" style="margin-top:10px;"><button onclick="loadDisciplineTrend()" style="width:100%;padding:9px;background:#f1f5f9;border:none;border-radius:10px;font-size:13px;font-weight:800;color:var(--text);cursor:pointer;">📈 看近 6 個月趨勢</button></div>
   </div>`;
 }
@@ -498,7 +498,7 @@ function renderScorecard(m,extra,mode){
     const s=arguments[3], r=rows.find(x=>x.s===s); if(!r) return '<div class="empty">無資料</div>';
     let h=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;"><span style="font-size:13px;font-weight:800;">第 ${placeOf(s)} 名・總分 ${Math.round(total[s])}</span><button class="mini-btn" style="margin-left:auto;" onclick="openScoreHelp()">ℹ️ 指標說明</button></div>`;
     dims.forEach(d=>{ const v=d.val(r), sc=scMap[s][d.key];
-      h+=`<div class="dim-row"><div class="dim-ic">${d.ic}</div><div class="dim-body"><div class="dim-name">${d.name} <span style="font-size:10px;color:var(--muted);font-weight:800;">×${d.w}</span> ${sc!=null?`<span style="font-weight:900;color:${scColor(sc)}">${Math.round(sc)}分</span>`:''}</div><div class="dim-sub">${v!=null?d.fmt(v):'<span style="color:#cbd5e1;">資料累積中</span>'}${v!=null?' · '+d.sub(r):''}</div></div></div>`; });
+      h+=`<div class="dim-row"><div class="dim-ic">${d.ic}</div><div class="dim-body"><div class="dim-name">${d.name} <span style="font-size:11px;color:var(--muted);font-weight:800;">×${d.w}</span> ${sc!=null?`<span style="font-weight:900;color:${scColor(sc)}">${Math.round(sc)}分</span>`:''}</div><div class="dim-sub">${v!=null?d.fmt(v):'<span style="color:#cbd5e1;">資料累積中</span>'}${v!=null?' · '+d.sub(r):''}</div></div></div>`; });
     return h+`<button class="sc-more" onclick="openScoreView()">看三店完整計分卡 ›</button>`;
   }
   if(mode==='rank'){ return {ranked, total, placeOf}; }
@@ -527,7 +527,7 @@ function renderScorecard(m,extra,mode){
   let tbl=`<div class="card scroll"><table class="tbl"><thead><tr><th>門市（店長）</th>${dims.map(d=>`<th>${d.ic}</th>`).join('')}<th>總分</th><th>名次</th></tr></thead><tbody>`;
   ranked.forEach((s)=>{
     const mgr=(extra[s]&&extra[s].mgr)||''; const pl=placeOf(s);
-    tbl+=`<tr class="${pl===1?'rank1':''}"><td>${s}${mgr?`<div style="font-size:10.5px;color:var(--muted);font-weight:600;">${mgr}</div>`:''}</td>`;
+    tbl+=`<tr class="${pl===1?'rank1':''}"><td>${s}${mgr?`<div style="font-size:12px;color:var(--muted);font-weight:600;">${mgr}</div>`:''}</td>`;
     dims.forEach(d=>{ const sc=scMap[s][d.key]; tbl+=`<td style="font-weight:800;color:${scColor(sc)}">${sc!=null?Math.round(sc):'—'}</td>`; });
     tbl+=`<td style="font-weight:900;">${Math.round(total[s])}</td><td>${pl===1?'🏆':pl}</td></tr>`;
   });
@@ -539,8 +539,8 @@ function renderScorecard(m,extra,mode){
     總分＝每格分數 × 權重加總；獲利貢獻權重最高，因為<b>以加盟主賺錢為優先</b>。</div>`;
   const legend=`<div class="card" style="margin-top:-2px;margin-bottom:10px;"><div style="font-size:13px;font-weight:900;margin-bottom:4px;">📖 每一欄代表什麼</div>
     ${dims.map(d=>`<div style="display:flex;gap:9px;padding:7px 0;border-top:1px solid #f1f5f9;font-size:12.5px;line-height:1.6;">
-      <div style="font-size:16px;line-height:1.4;">${d.ic}</div><div style="flex:1;"><b>${d.name.replace(/（.*）/,'')}</b> <span style="color:#4338ca;font-weight:800;font-size:11px;">權重 ×${d.w}</span><div style="color:#475569;">${d.plain}</div></div></div>`).join('')}
-    <div style="font-size:11px;color:var(--muted);margin-top:6px;">想看每一項的滿分標準，點上面「ℹ️ 指標說明」。</div></div>`;
+      <div style="font-size:16px;line-height:1.4;">${d.ic}</div><div style="flex:1;"><b>${d.name.replace(/（.*）/,'')}</b> <span style="color:#4338ca;font-weight:800;font-size:12px;">權重 ×${d.w}</span><div style="color:#475569;">${d.plain}</div></div></div>`).join('')}
+    <div style="font-size:12px;color:var(--muted);margin-top:6px;">想看每一項的滿分標準，點上面「ℹ️ 指標說明」。</div></div>`;
 
   let detail='';
   ranked.forEach((s)=>{
@@ -550,7 +550,7 @@ function renderScorecard(m,extra,mode){
     detail+=`<details class="dim-fold"><summary><span style="width:10px;height:10px;border-radius:50%;background:${STORE_COLORS[s]||'#888'};flex-shrink:0;"></span><span style="font-size:15px;font-weight:900;">${s}</span><span style="font-size:12px;color:var(--muted);font-weight:700;">${(extra[s]&&extra[s].mgr)||''}</span><span style="margin-left:auto;font-size:12px;font-weight:800;color:var(--primary);">總分 ${Math.round(total[s])}（第 ${placeOf(s)} 名）</span></summary>`;
     dims.forEach(d=>{
       const v=d.val(r), sc=scMap[s][d.key];
-      detail+=`<div class="dim-row"><div class="dim-ic">${d.ic}</div><div class="dim-body"><div class="dim-name">${d.name} <span style="font-size:10px;color:var(--muted);font-weight:800;">×${d.w}</span> ${sc!=null?`<span style="font-weight:900;color:${scColor(sc)}">${Math.round(sc)}分</span>`:''}</div><div class="dim-sub">${v!=null?d.fmt(v):'<span style="color:#cbd5e1;">資料累積中</span>'}${v!=null?' · '+d.sub(r):''}</div></div></div>`;
+      detail+=`<div class="dim-row"><div class="dim-ic">${d.ic}</div><div class="dim-body"><div class="dim-name">${d.name} <span style="font-size:11px;color:var(--muted);font-weight:800;">×${d.w}</span> ${sc!=null?`<span style="font-weight:900;color:${scColor(sc)}">${Math.round(sc)}分</span>`:''}</div><div class="dim-sub">${v!=null?d.fmt(v):'<span style="color:#cbd5e1;">資料累積中</span>'}${v!=null?' · '+d.sub(r):''}</div></div></div>`;
     });
     detail+=`</details>`;
   });
@@ -632,9 +632,9 @@ function renderLeaveEstimate(scope){
   if(!lvPick||!months.includes(lvPick)){ const firstDue=months.find(m=>inWin.some(i=>i.due===m)); lvPick=firstDue||months[0]; }
   setTimeout(()=>renderLeaveDetail(scope),0);
   return `<div class="chart-card">${title}
-    <div style="font-size:13px;font-weight:800;margin-bottom:6px;">合計約 <span style="font-size:17px;">$${money(total)}</span><span style="font-size:11.5px;color:var(--muted);font-weight:600;">（特休 $${money(sum(inWin,'特休'))}・補休 $${money(sum(inWin,'補休'))}）</span></div>
+    <div style="font-size:13px;font-weight:800;margin-bottom:6px;">合計約 <span style="font-size:17px;">$${money(total)}</span><span style="font-size:12px;color:var(--muted);font-weight:600;">（特休 $${money(sum(inWin,'特休'))}・補休 $${money(sum(inWin,'補休'))}）</span></div>
     ${chart}${odHtml}<div id="lvDetail" style="margin-top:8px;"></div>
-    <div style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.6;">點長條看該月明細。日薪＝最近一次薪資的（底薪＋全勤）÷30；工讀以時薪×8 估。「可遞延」＝到期時可選遞延一年，金額會移到隔年。</div></div>`;
+    <div style="font-size:12px;color:var(--muted);margin-top:6px;line-height:1.6;">點長條看該月明細。日薪＝最近一次薪資的（底薪＋全勤）÷30；工讀以時薪×8 估。「可遞延」＝到期時可選遞延一年，金額會移到隔年。</div></div>`;
 }
 function renderLeaveDetail(scope){
   const el=document.getElementById('lvDetail'); if(!el||!leaveEst) return;
@@ -642,7 +642,7 @@ function renderLeaveDetail(scope){
   if(!list.length){ el.innerHTML=`<div style="font-size:12px;color:var(--muted);">${+lvPick.slice(5)}月沒有到期的特休或補休</div>`; return; }
   const showAll=el.dataset.all===lvPick, shown=showAll?list:list.slice(0,5);
   el.innerHTML=`<div style="font-size:12.5px;font-weight:900;margin-bottom:2px;">${lvPick.slice(0,4)}年${+lvPick.slice(5)}月到期・${list.length} 筆・約 $${money(list.reduce((a,i)=>a+i.amt,0))}</div>`+shown.map(i=>`<div class="lv-row">
-    <span style="font-weight:800;min-width:56px;">${esc(i.disp)}</span><span style="color:var(--muted);font-size:11.5px;">${i.store}</span>
+    <span style="font-weight:800;min-width:56px;">${esc(i.disp)}</span><span style="color:var(--muted);font-size:12px;">${i.store}</span>
     <span class="lv-tag" style="background:${i.kind==='特休'?'#e8f0fe':'#fff3e0'};color:${i.kind==='特休'?'#1a56c4':'#c0620f'};">${i.kind}${i.label?'・'+esc(i.label):''}</span>
     <span style="margin-left:auto;white-space:nowrap;">${i.days} 天${i.noWage?'':' × $'+money(i.dw)}</span>
     <b style="min-width:62px;text-align:right;">${i.noWage?'缺薪資':'$'+money(i.amt)}</b>
@@ -691,7 +691,7 @@ function renderTodo(m,al,scope){
   const order=STORES.slice().sort((a,b)=>{ const sc=s=>(al[s]||[]).reduce((t,x)=>t+(x.sev==='red'?10:1),0); return sc(b)-sc(a); });
   const rows=order.map(s=>{ const L=al[s]||[], red=L.some(x=>x.sev==='red');
     return `<div class="todo-row" onclick="OwnerScope.set('${s}')"><span class="todo-name">${s}</span><span class="todo-items">${L.length?L.map(x=>x.t).join('・'):'沒有警示'}</span><span class="todo-cnt ${!L.length?'sev-ok':red?'sev-red':'sev-warn'}">${L.length?L.length+' 項':'✓'}</span><span style="color:#94a3b8;font-size:18px;">›</span></div>`; }).join('');
-  return ttl+`<div class="card">${rows}<div style="font-size:11px;color:var(--muted);margin-top:6px;">點門市看那一家的細節</div></div>`;
+  return ttl+`<div class="card">${rows}<div style="font-size:12px;color:var(--muted);margin-top:6px;">點門市看那一家的細節</div></div>`;
 }
 function scoreSummary(m,extra,scope){
   const r=renderScorecard(m,extra,'rank');
@@ -726,7 +726,7 @@ function openScoreHelp(){
   ${wt('⚖️ 合規 / ⏰ 出勤',0.3,'風險與團隊管理，屬過程指標故低於獲益指標。')}
   ${wt('📉 費率改善',0.6,'同期效率(資料累積中)。')}
 
-  <div style="font-size:11px;color:#94a3b8;margin-top:12px;line-height:1.6;">＊分數對標固定標準：人事費率≤9%＝100 分、淨損耗率≤1%＝100 分；💰獲利貢獻的滿分門檻是<b>餘裕率 4%</b>與<b>餘裕金額 $100,000</b>（率分每 ±1%＝±12.5 分）。缺去年同期或打卡資料顯示「資料累積中」不計分。標準與權重可依加盟主偏好調整。</div>
+  <div style="font-size:12px;color:#94a3b8;margin-top:12px;line-height:1.6;">＊分數對標固定標準：人事費率≤9%＝100 分、淨損耗率≤1%＝100 分；💰獲利貢獻的滿分門檻是<b>餘裕率 4%</b>與<b>餘裕金額 $100,000</b>（率分每 ±1%＝±12.5 分）。缺去年同期或打卡資料顯示「資料累積中」不計分。標準與權重可依加盟主偏好調整。</div>
   <button onclick="closeScoreHelp()" style="width:100%;margin-top:14px;padding:11px;background:var(--primary,#e67e22);color:#fff;border:none;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer;">我了解了</button>`;
   const ov=document.createElement('div');
   ov.id='scoreHelpOverlay';
@@ -744,7 +744,7 @@ function renderReview(m, review, bare){
     <button class="mini-btn" onclick="openReviewEdit('${m}')">✏️ ${text?'編輯':'撰寫'}</button>
     ${text?`<button class="mini-btn" style="background:#e0f2fe;color:#0369a1;" onclick="openShareModal('${m}')">🔗 分享(3天)</button>`:''}
   </span>`:'';
-  const body=text?`<div class="review-body">${mdToHtml(text)}</div><div style="font-size:10.5px;color:var(--muted);margin-top:10px;">最後更新：${review.updatedByName||review.updatedBy||''} ${String(review.updatedAt||'').slice(0,16).replace('T',' ')}</div>`
+  const body=text?`<div class="review-body">${mdToHtml(text)}</div><div style="font-size:12px;color:var(--muted);margin-top:10px;">最後更新：${review.updatedByName||review.updatedBy||''} ${String(review.updatedAt||'').slice(0,16).replace('T',' ')}</div>`
     :`<div class="empty">本月檢討尚未填寫${canEdit?'（點右上「撰寫」）':''}</div>`;
   if(bare) return `${canEdit?`<div style="display:flex;margin-bottom:8px;">${btns}</div>`:''}<div class="card">${body}</div>`;
   return `<div class="sec-title">📋 本月營運檢討<span class="sec-sub">${m.split('-')[0]}年${+m.split('-')[1]}月</span>${btns}</div><div class="card">${body}</div>`;
@@ -756,7 +756,7 @@ async function openReviewEdit(m){
   ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9600;display:flex;align-items:center;justify-content:center;padding:14px;';
   ov.innerHTML=`<div style="background:#fff;border-radius:16px;max-width:560px;width:100%;max-height:92vh;overflow:auto;padding:18px;">
     <div style="font-size:16px;font-weight:900;margin-bottom:4px;">✏️ ${m} 營運檢討</div>
-    <div style="font-size:11.5px;color:#64748b;margin-bottom:10px;line-height:1.6;">支援 Markdown：<code># 大標</code>／<code>## 中標</code>／<code>### 小標</code>／<code>- 項目</code>／<code>**粗體**</code>／<code>---</code> 分隔線。可直接貼上寫好的檢討。</div>
+    <div style="font-size:12px;color:#64748b;margin-bottom:10px;line-height:1.6;">支援 Markdown：<code># 大標</code>／<code>## 中標</code>／<code>### 小標</code>／<code>- 項目</code>／<code>**粗體**</code>／<code>---</code> 分隔線。可直接貼上寫好的檢討。</div>
     <textarea id="reviewText" style="width:100%;height:46vh;padding:11px;border:1.5px solid #e2e8f0;border-radius:10px;font-size:13px;font-family:inherit;line-height:1.7;resize:vertical;">${esc(cur)}</textarea>
     <div style="display:flex;gap:8px;margin-top:12px;">
       <button onclick="closeReviewEdit()" style="flex:1;padding:11px;background:#eef1f4;border:none;border-radius:10px;font-weight:700;cursor:pointer;">取消</button>
@@ -812,7 +812,7 @@ async function openShareModal(m){
   _shareM=m;
   const items=list.map(r=>`<label style="display:flex;align-items:center;gap:9px;padding:9px 4px;border-bottom:1px solid #f1f5f9;cursor:pointer;">
     <input type="checkbox" class="shareChk" data-emp="${esc(r.emp)}" checked style="width:18px;height:18px;">
-    <span style="flex:1;font-weight:700;">${esc(r.name)} <span style="font-size:11px;color:#64748b;font-weight:600;">${r.role}·${esc(r.store)}</span></span>
+    <span style="flex:1;font-weight:700;">${esc(r.name)} <span style="font-size:12px;color:#64748b;font-weight:600;">${r.role}·${esc(r.store)}</span></span>
   </label>`).join('');
   const ov=document.createElement('div'); ov.id='shareOverlay';
   ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9600;display:flex;align-items:center;justify-content:center;padding:14px;';
@@ -929,7 +929,7 @@ function renderDailyDash(rows){
       <span style="font-size:12.5px;color:var(--muted);font-weight:700;">到 ${md(r.lastD)} 累計 ${wan(r.cum)}${r.yoy!=null?`・比去年同期 <span style="color:${r.yoy>=0?'#137333':'#c5221f'}">${pct(r.yoy)}</span>`:''}</span>
       <a href="daily-sales.html?store=${encodeURIComponent(r.s)}&ref=owner-dashboard.html" style="margin-left:auto;font-size:12px;font-weight:800;color:#1a73e8;text-decoration:none;white-space:nowrap;">看分析 ›</a></div>
     ${r.rem>0&&(r.needTgt!=null||r.needLy!=null)?`<div style="font-size:13px;display:flex;flex-wrap:wrap;gap:2px 14px;"><span>剩下 ${r.rem} 天每天要做到：</span>${[need(r.needTgt,'達標'),need(r.needLy,'比去年成長')].filter(Boolean).join('')}</div>`:''}
-  </div>`).join('')+`<div style="font-size:11px;color:var(--muted);line-height:1.6;margin-top:8px;">只列有輸入每日營業額的店。金額＝後台 PSD（含稅）；大單不進損益表的店已扣掉客單特別高的大單多出的部分；去年同期對齊星期幾。</div>`;
+  </div>`).join('')+`<div style="font-size:12px;color:var(--muted);line-height:1.6;margin-top:8px;">只列有輸入每日營業額的店。金額＝後台 PSD（含稅）；大單不進損益表的店已扣掉客單特別高的大單多出的部分；去年同期對齊星期幾。</div>`;
 }
 function lbSummary(only){
   if(!lbDash) return '計算中…';
@@ -942,7 +942,7 @@ function renderLaborBudget(only){
   if(!lbDash) return '<div class="empty">計算中…</div>';
   const ym=lbDash._ym, h=v=>Math.round(v).toLocaleString('en-US')+'h';
   const md=d=>(+d.slice(5,7))+'/'+(+d.slice(8));
-  const sub=t=>`<div style="font-size:10.5px;color:var(--muted);font-weight:600;">${t}</div>`;
+  const sub=t=>`<div style="font-size:12px;color:var(--muted);font-weight:600;">${t}</div>`;
   const rows=only.map(s=>{
     const x=lbDash[s]; if(!x) return '';
     const ev=x.ev, p=ev.plan, lt=ev.light;
@@ -956,7 +956,7 @@ function renderLaborBudget(only){
   const inp=(id,v,w)=>`<input type="number" inputmode="decimal" id="${id}" value="${v}" style="width:${w}px;padding:4px 6px;border:1px solid var(--border);border-radius:6px;text-align:right;">`;
   const edit=only.map(s=>{ const x=lbDash[s]; if(!x) return ''; return `<div class="todo-line" style="flex-wrap:wrap;gap:6px;"><span>${esc(s)}</span><span style="white-space:nowrap;">目標利潤率 ${inp('lbPct_'+esc(s),Math.round((x.loaded.ownerPct||0)*1000)/10,52)}%　其他支出 ${inp('lbOther_'+esc(s),x.loaded.otherMonthly||0,78)} <button onclick="saveLbOther('${esc(s)}')" style="padding:4px 10px;border:none;border-radius:6px;background:#1a73e8;color:#fff;font-weight:700;">存</button></span></div>`; }).join('');
   return `<div class="scroll"><table class="tbl" style="white-space:normal;"><thead><tr><th>門市</th><th>已排</th><th>整月上限</th><th>兩平 PDS</th></tr></thead><tbody>${rows}</tbody></table></div>
-  <div style="font-size:11.5px;color:var(--muted);line-height:1.7;margin:8px 2px;">
+  <div style="font-size:12px;color:var(--muted);line-height:1.7;margin:8px 2px;">
     整月上限＝經營報酬先扣掉目標利潤，剩下的人事預算換算成工讀時數。目標利潤率＝經營報酬裡要先留下來當利潤的比例。「應 ≤」是按已排天數攤的上限。<br>
     營收預估：月初用近 3 個月平均；這個月每日營業輸入滿 10 天後，改用本月實際業績推算（業績好上限放寬、變差收緊）；聯鑫週日業績有大小週，另外參考過去幾個月的走勢。<br>
     PDS＝平均每日營業額（含稅，同後台 PSD）＝損益表營業淨額 × 換算比例：${only.map(s=>{ const pi=lbDash[s]&&lbDash[s].ev.pdsInfo; if(!pi) return ''; return `${esc(s)} ${pi.ratio.toFixed(3)}（${pi.auto?pi.months.map(x=>+x.ym.slice(5)).join('、')+' 月實測':'預設，還沒有每天都輸入的完整月份'}）`; }).filter(Boolean).join('、')}。兩平＝近 3 月人事打平；達標＝照目前排法的人事，還留得下目標利潤。<br>

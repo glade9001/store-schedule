@@ -1,7 +1,7 @@
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
 :root{
   --primary:#1a73e8;--primary-dark:#1557b0;--accent:#34a853;
-  --danger:#d93025;--warn:#f9ab00;--bg:#f0f4ff;
+  --danger:#d93025;--warn:#c2560a;--bg:#f0f4ff;
   --text:#1e293b;--text-muted:#64748b;--border:#e2e8f0;--radius:14px;
 }
 html,body{min-height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;color:var(--text);}

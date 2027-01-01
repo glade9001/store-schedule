@@ -127,7 +127,7 @@ async function loadNoticeStats() {
       parts.push(`<div style="border:1.5px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:10px;">
         <div style="display:flex;align-items:center;gap:8px;">
           <div style="flex:1;font-weight:800;">${_esc(n.title)}</div>
-          <span style="font-size:11px;font-weight:800;color:${n.active ? '#137333' : 'var(--text-muted)'};">${n.active ? '跳出中' : '已停止'}</span>
+          <span style="font-size:12px;font-weight:800;color:${n.active ? '#137333' : 'var(--text-muted)'};">${n.active ? '跳出中' : '已停止'}</span>
         </div>
         <div style="margin:6px 0;"><b style="font-size:18px;color:var(--primary);">${read.length}</b> / ${roster.length} 位在職員工已讀${extra > 0 ? `<span style="color:var(--text-muted);">（另有 ${extra} 位非門市名單）</span>` : ''}</div>
         ${Object.keys(unreadByStore).length ? `<div style="font-size:12px;color:var(--text-muted);line-height:1.7;">還沒看過：${Object.entries(unreadByStore).map(([st, ns]) => `<br><b style="color:var(--text);">${_esc(st)}</b>　${ns.map(_esc).join('、')}`).join('')}</div>` : '<div style="font-size:12px;color:#137333;">✅ 全部在職員工都看過了</div>'}
@@ -194,7 +194,7 @@ async function loadAppUsageStats() {
       ${g.home.length ? `<div style="font-size:12px;color:var(--text-muted);margin-top:4px;">主畫面：${byStore(g.home)}</div>` : ''}
       ${g.browser.length ? `<div style="font-size:12px;color:var(--text-muted);margin-top:4px;">只用瀏覽器：${byStore(g.browser)}</div>` : ''}
       ${g.none.length ? `<div style="font-size:12px;color:var(--text-muted);margin-top:4px;">還沒有紀錄：${byStore(g.none)}</div>` : ''}
-      <div style="font-size:11.5px;color:var(--text-muted);margin-top:4px;">🔔＝已開推播。${since ? `從 ${new Date(since).getMonth()+1}/${new Date(since).getDate()} 重新統計：之後有打開 App 的人才會算進來（推播也是）。` : '紀錄從 2026-09-15 起，員工打開新版首頁後才會出現。'}</div>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">🔔＝已開推播。${since ? `從 ${new Date(since).getMonth()+1}/${new Date(since).getDate()} 重新統計：之後有打開 App 的人才會算進來（推播也是）。` : '紀錄從 2026-09-15 起，員工打開新版首頁後才會出現。'}</div>
     </div>${lineOffStatsHtml(lineOff, everOn)}`;
   } catch(e) {
     box.textContent = '讀取失敗：' + e.message;
@@ -237,7 +237,7 @@ async function loadCostEstimate() {
       <div>${m(c.month)} 月預估 <b style="font-size:20px;color:var(--primary);">NT$${c.projected.twd}</b><span style="color:var(--text-muted);">（到目前 NT$${c.soFar.twd}，第 ${Math.floor(c.daysElapsed)} 天）</span></div>
       <div>${m(c.prevMonth)} 月 <b>NT$${c.prev.twd}</b></div>
       <div style="font-size:12px;color:var(--text-muted);">${m(c.month)} 月組成：${parts || '都在免費額度內'}（元）</div>
-      <div style="font-size:11.5px;color:var(--text-muted);margin-top:4px;line-height:1.6;">估算：用量扣掉免費額度 × 公開定價（匯率 ${c.rate}），資料庫用較貴的美國價所以偏高；實際以 Google 帳單為準。排程每月固定約 NT$${c.projected.parts.scheduler}；資料庫每天讀取超過 5 萬次才收費（本月平均每天 ${Number(c.readsPerDay).toLocaleString()} 次）。${up ? `更新於 ${up.getMonth()+1}/${up.getDate()} ${String(up.getHours()).padStart(2,'0')}:${String(up.getMinutes()).padStart(2,'0')}` : ''}</div>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:4px;line-height:1.6;">估算：用量扣掉免費額度 × 公開定價（匯率 ${c.rate}），資料庫用較貴的美國價所以偏高；實際以 Google 帳單為準。排程每月固定約 NT$${c.projected.parts.scheduler}；資料庫每天讀取超過 5 萬次才收費（本月平均每天 ${Number(c.readsPerDay).toLocaleString()} 次）。${up ? `更新於 ${up.getMonth()+1}/${up.getDate()} ${String(up.getHours()).padStart(2,'0')}:${String(up.getMinutes()).padStart(2,'0')}` : ''}</div>
     </div>`;
   } catch(e) { box.textContent = '讀取失敗：' + e.message; }
 }
@@ -396,7 +396,7 @@ function renderClockGeo() {
         <input data-geo="${s}" data-k="lng" type="number" step="0.000001" placeholder="經度 lng" value="${g.lng!=null?g.lng:''}" style="flex:1;min-width:110px;padding:8px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;">
         <input data-geo="${s}" data-k="radiusM" type="number" placeholder="半徑m" value="${g.radiusM!=null?g.radiusM:120}" style="width:80px;padding:8px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;">
       </div>
-      <div id="geoAcc-${s}" style="font-size:11px;color:var(--text-muted);margin-top:4px;"></div>
+      <div id="geoAcc-${s}" style="font-size:12px;color:var(--text-muted);margin-top:4px;"></div>
     </div>`;
   }).join('') || '<div style="font-size:12px;color:var(--text-muted);">尚無門市</div>';
 }
@@ -622,8 +622,8 @@ function renderShiftBtnList() {
     const isDefault = DEFAULT_SHIFTS.includes(s);
     const h = storeConfig.shiftHours[s] || '';
     return `<div style="display:inline-flex;align-items:center;background:${isDefault?'#f1f3f4':'#e8f0fe'};border-radius:8px;padding:5px 8px;gap:4px;font-size:12px;font-weight:700;">
-      <span>${s}${h?` <span style="color:var(--text-muted);font-size:10px;">(${h}h)</span>`:''}</span>
-      ${isDefault ? '<span style="color:var(--text-muted);font-size:10px;">預設</span>' :
+      <span>${s}${h?` <span style="color:var(--text-muted);font-size:11px;">(${h}h)</span>`:''}</span>
+      ${isDefault ? '<span style="color:var(--text-muted);font-size:11px;">預設</span>' :
         `<span onclick="removeShiftBtn('${s}')" style="cursor:pointer;color:var(--danger);font-size:13px;font-weight:900;">✕</span>`}
     </div>`;
   }).join('');

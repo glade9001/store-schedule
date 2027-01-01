@@ -136,7 +136,7 @@ async function updateSummary(idx, emp) {
   // ✅ 特補休剩餘（背景非同步讀取，顯示在統計欄底部）
   const leaveHtmlId = `leave-sum-${idx}`;
   // 先渲染 placeholder，背景讀取後填入
-  const leavePlaceholder = `<div id="${leaveHtmlId}" style="font-size:10px;color:#94a3b8;">--</div>`;
+  const leavePlaceholder = `<div id="${leaveHtmlId}" style="font-size:11px;color:#94a3b8;">--</div>`;
   // 背景讀取（不阻塞表格渲染）；結果有快取，改格子重畫統計不會再打資料庫
   fetchLeaveSum(emp.name).then(s => {
     const el = document.getElementById(leaveHtmlId);
@@ -159,7 +159,7 @@ async function updateSummary(idx, emp) {
     const mLabel = weekMonForStats.getMonth()+1 + "月";
     const salary = Math.round(ms.h * wage);
     const salColor = salary >= 18000 ? '#d93025' : '#34a853';
-    html = `<div style="font-size:11px; line-height:1.8;">`;
+    html = `<div style="font-size:12px; line-height:1.8;">`;
     html += `<b>週時:${r10(wH)}h</b><br>`;
     html += `${mLabel}時: ${r10(ms.h)}h<br>`;
     if(wage > 0) html += `<span style="color:${salColor};">(估:$${salary.toLocaleString()})</span><br>`;
@@ -172,7 +172,7 @@ async function updateSummary(idx, emp) {
     const offColor = wOff >= 2 ? '#34a853' : '#d93025';
     const offLabel = wOff >= 2 ? '達標' : '不足';
     const otColor = ms.ot > 0 ? '#d93025' : '#64748b';
-    html = `<div style="font-size:11px; line-height:1.8;">`;
+    html = `<div style="font-size:12px; line-height:1.8;">`;
     html += `<b>週休:${wOff}天 <span style="color:${offColor};">(${offLabel})</span></b><br>`;
     html += `${mLabel}已休:${ms.off||0}天<br>`;
     html += `${mLabel}加班: <span style="color:${otColor};font-weight:${ms.ot>0?900:400};">${r10(ms.ot)}h</span><br>`;
@@ -180,7 +180,7 @@ async function updateSummary(idx, emp) {
     html += `</div>`;
 
   } else {
-    html = `<div style="font-size:11px;">本週: ${r10(wH)}h<br>${leavePlaceholder}</div>`;
+    html = `<div style="font-size:12px;">本週: ${r10(wH)}h<br>${leavePlaceholder}</div>`;
   }
   t.innerHTML = html;
 }

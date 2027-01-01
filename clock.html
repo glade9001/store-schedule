@@ -7,8 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="莉學商行">
 <link rel="apple-touch-icon" href="icon-180.png">
-<meta name="theme-color" content="#e67e22">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#c2560a">
+<meta name="viewport" content="width=device-width, initial-scale=1.0" data-zoom>
+<link rel="stylesheet" href="tap.css">
 <title>🕐 打卡</title>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
@@ -20,9 +21,9 @@
 <script src="fix-request.js"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
-:root{--primary:#e67e22;--primary-dark:#c0620f;--accent:#34a853;--danger:#d93025;--warn:#f9ab00;--bg:#f4f6fb;--text:#1e293b;--text-muted:#64748b;--border:#e2e8f0;--header-h:56px;}
+:root{--primary:#c2560a;--primary-dark:#a84a08;--accent:#34a853;--danger:#d93025;--warn:#c2560a;--bg:#f4f6fb;--text:#1e293b;--text-muted:#64748b;--border:#e2e8f0;--header-h:56px;}
 html,body{height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;color:var(--text);}
-#loadingOverlay{display:flex;position:fixed;inset:0;background:linear-gradient(135deg,#e67e22,#c0620f);z-index:99999;flex-direction:column;justify-content:center;align-items:center;color:#fff;transition:opacity .4s;}
+#loadingOverlay{display:flex;position:fixed;inset:0;background:linear-gradient(135deg,#c2560a,#a84a08);z-index:99999;flex-direction:column;justify-content:center;align-items:center;color:#fff;transition:opacity .4s;}
 #loadingOverlay.hidden{opacity:0;pointer-events:none;}
 .spinner{width:40px;height:40px;border:4px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite;margin-bottom:16px;}
 @keyframes spin{to{transform:rotate(360deg);}}
@@ -49,7 +50,7 @@ html,body{height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang 
 .ptag{font-size:12px;font-weight:900;border-radius:6px;padding:2px 8px;white-space:nowrap;}
 .tag-in{background:#e6f4ea;color:#137333;}.tag-out{background:#fce8e6;color:#c5221f;}.tag-visit{background:#e3f2fd;color:#1565c0;}
 .pstat{margin-left:auto;font-size:12px;font-weight:800;}
-.stat-ok{color:#137333;}.stat-warn{color:#f9ab00;}.stat-bad{color:#d93025;}.stat-visit{color:#1565c0;}
+.stat-ok{color:#137333;}.stat-warn{color:#b45309;}.stat-bad{color:#d93025;}.stat-visit{color:#1565c0;}
 .maint{text-align:center;padding:40px 20px;}
 .maint-icon{font-size:52px;margin-bottom:14px;}
 .maint-title{font-size:20px;font-weight:900;margin-bottom:8px;}
@@ -74,7 +75,7 @@ html,body{height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang 
     <div id="otContentRow" style="display:none;margin-bottom:12px;">
       <label style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;">加班內容／事由（必填）</label>
       <textarea id="otContent" rows="3" placeholder="例：主管交辦盤點、支援出餐尖峰…" style="width:100%;padding:10px;border:1.5px solid #e2e8f0;border-radius:10px;font-size:14px;font-family:inherit;resize:vertical;"></textarea>
-      <div style="font-size:11px;color:#94a3b8;margin-top:6px;line-height:1.5;">送出後需<b>店長審核</b>；同意才計入工時，並請店長調整排班表。</div>
+      <div style="font-size:12px;color:#94a3b8;margin-top:6px;line-height:1.5;">送出後需<b>店長審核</b>；同意才計入工時，並請店長調整排班表。</div>
     </div>
     <button id="otApplyBtn" onclick="otChooseApply()" style="width:100%;padding:12px;background:var(--primary);color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:800;cursor:pointer;margin-bottom:8px;">📝 我要申請加班</button>
     <button id="otPrivateBtn" onclick="otChoosePrivate()" style="width:100%;padding:11px;background:#f1f5f9;color:#334155;border:none;border-radius:10px;font-size:14px;font-weight:800;cursor:pointer;margin-bottom:8px;">否，僅到場／私事（不計工時）</button>
@@ -114,6 +115,6 @@ html,body{height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang 
   </div>
 </div>
 <script src="birthday.js?v=20261228e"></script>
-<script src="clock-page.js"></script>
+<script src="clock-page.js?v=20270101u"></script>
 </body>
 </html>

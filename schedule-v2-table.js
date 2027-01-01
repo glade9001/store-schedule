@@ -51,7 +51,7 @@ function buildCellButton(emp, eIdx, day, store, weekStr, isReadonly) {
   if(supportOutRec && homeHasShift) {
     // 本店有主班 + 同日去他店支援 → 主班保留可編輯，支援以唯讀標籤呈現
     const _info = `${getDisplayName(emp.name)} 當日於「${supportOutRec._store}」支援 ${supportOutRec.shift}，請至該門市班表修改或取消`.replace(/'/g,'');
-    supportBadge = `<div style="background:#e0f2fe;color:#0369a1;padding:1px 4px;border-radius:4px;font-size:10px;font-weight:800;margin-top:2px;cursor:pointer;line-height:1.3;" onclick="event.stopPropagation(); alert('${_info}')">🔵 支援${supportOutRec._store} ${supportOutRec.shift}</div>`;
+    supportBadge = `<div style="background:#e0f2fe;color:#0369a1;padding:1px 4px;border-radius:4px;font-size:11px;font-weight:800;margin-top:2px;cursor:pointer;line-height:1.3;" onclick="event.stopPropagation(); alert('${_info}')">🔵 支援${supportOutRec._store} ${supportOutRec.shift}</div>`;
   } else if(isFullDaySupport) {
     // 整日外派（無本店主班）→ 整格顯示支援（原行為）
     rec = { shift: supportOutRec.shift, location: `支援${supportOutRec._store}`, note: supportOutRec.note, actualHours: supportOutRec.actualHours, isOT: supportOutRec.isOT, supportEmp:'', approvalStatus:'', requestOff:false };
@@ -138,10 +138,10 @@ function renderTable() {
     // 員工名稱欄
     const dispName = isVirtual ? emp.name : getDisplayName(emp.name);
     let nameHtml = `<strong class="emp-cell">${dispName}</strong><span class="role-tag">${emp.role||''}</span>`;
-    if(isVirtual) nameHtml += ` <span style="color:var(--danger); font-size:11px; cursor:pointer;" onclick="deleteVirtualRow('${emp.name}')">✖</span>`;
+    if(isVirtual) nameHtml += ` <span style="color:var(--danger); font-size:12px; cursor:pointer;" onclick="deleteVirtualRow('${emp.name}')">✖</span>`;
     // ✅ transferDate 當週（未發布）：加注（已調職）
     // 離職/已調職且生效的人不會出現在班表，不需要額外標注
-    if(emp._transferThisWeek) nameHtml += ` <span style="color:#d97706; font-size:10px; font-weight:700;">(已調職)</span>`;
+    if(emp._transferThisWeek) nameHtml += ` <span style="color:#d97706; font-size:11px; font-weight:700;">(已調職)</span>`;
     const canTxt = isVirtual || !canScheduleStore(store) ? '' : skCanText(skCfgOf(store), emp.name); // 會做的工作
     if(canTxt) nameHtml += `<span class="sk-can">${canTxt}</span>`;
     tr.innerHTML = `<td>${nameHtml}</td>`;
@@ -154,7 +154,7 @@ function renderTable() {
 
     const sumTd = document.createElement('td');
     sumTd.id = `sum-${eIdx}`;
-    sumTd.style.cssText = 'font-size:11px; text-align:left; background:#f8f9fa; padding:6px 8px; font-weight:600; min-width:110px; vertical-align:top;';
+    sumTd.style.cssText = 'font-size:12px; text-align:left; background:#f8f9fa; padding:6px 8px; font-weight:600; min-width:110px; vertical-align:top;';
     tr.appendChild(sumTd);
     tbody.appendChild(tr);
     updateSummary(eIdx, emp);
@@ -230,12 +230,12 @@ function updateCellUI(btn, extraHtml='') {
   if(n) txt+=`<br><small style="color:#0088aa;">${n}</small>`;
 
   const hasConflict=(s && s!=='排休' && s!=='指休' && requestOff);
-  if(hasConflict) { btn.classList.add('conflict'); txt+=`<br><span style="background:var(--danger);color:white;padding:1px 3px;border-radius:3px;font-size:10px;">⚠️ 衝突</span>`; }
+  if(hasConflict) { btn.classList.add('conflict'); txt+=`<br><span style="background:var(--danger);color:white;padding:1px 3px;border-radius:3px;font-size:11px;">⚠️ 衝突</span>`; }
   else if(requestOff) txt+=`<br><span class="req-tag">🙋‍♀️ 排休</span>`;
   // 時薪另計：休假樣式 + 顯示時數
   if(isHourly) {
     const hVal = btn.dataset.hours || '0';
-    txt += `<br><span style="background:#f3e8ff;color:#7c3aed;padding:1px 4px;border-radius:3px;font-size:10px;font-weight:700;">時 ${hVal}h</span>`;
+    txt += `<br><span style="background:#f3e8ff;color:#7c3aed;padding:1px 4px;border-radius:3px;font-size:11px;font-weight:700;">時 ${hVal}h</span>`;
   }
 
   // ✅ 疊加 leaveRequests 劃休申請標籤（只在管理者視角 + 班別尚未填入時顯示）
@@ -282,14 +282,14 @@ function updateCellUI(btn, extraHtml='') {
           const limit = full ? (lq.fullTime ?? 2) : (lq.partTimeUnlimited ? '∞' : (lq.partTime ?? 1));
           if(pos>0) lrLabel += ` <b>順位${pos}/${limit}</b>${(limit!=='∞' && pos>limit)?'🕓候補':''}`;
         }
-        txt += `<br><span style="background:${lrBg};color:${lrColor};padding:1px 4px;border-radius:4px;font-size:10px;font-weight:700;">${lrLabel}</span>`;
+        txt += `<br><span style="background:${lrBg};color:${lrColor};padding:1px 4px;border-radius:4px;font-size:11px;font-weight:700;">${lrLabel}</span>`;
       }
     }
   }
 
   // 🟠 勞基法知情放行標記
   if(btn.dataset.lawoverrides) {
-    txt += `<br><span style="background:#fff3e0;color:#e65100;padding:1px 4px;border-radius:4px;font-size:9px;font-weight:800;" title="已知情放行（違勞基法）">🟠 已放行</span>`;
+    txt += `<br><span style="background:#fff3e0;color:#e65100;padding:1px 4px;border-radius:4px;font-size:11px;font-weight:800;" title="已知情放行（違勞基法）">🟠 已放行</span>`;
   }
 
   btn.innerHTML=txt+extraHtml;
@@ -377,7 +377,7 @@ function handleCellClick(btn, eIdx, isVirtual) {
         lrBanner.style.background = bgColor;
         lrBanner.style.border = `1px solid ${color}40`;
         lrBanner.style.color = color;
-        lrBanner.innerHTML = `<strong>${titleLine}</strong><br><span style="opacity:0.85;font-size:11px;">${noteLine}</span>`;
+        lrBanner.innerHTML = `<strong>${titleLine}</strong><br><span style="opacity:0.85;font-size:12px;">${noteLine}</span>`;
       }
     } else {
       lrBanner.style.display = 'none';
@@ -845,7 +845,7 @@ function updateWeekTotalCell() {
 
   const r10 = v => Math.round(v * 10) / 10;
   const mLabel = weekMon.getMonth() + 1;
-  td.innerHTML = `<div style="font-size:11px;line-height:1.9;font-weight:600;">
+  td.innerHTML = `<div style="font-size:12px;line-height:1.9;font-weight:600;">
     <span style="color:#1a73e8;">週總工時：${r10(weekH)}h</span><br>
     <span style="color:#34a853;">${mLabel}月人力：$${monthCost.toLocaleString()}</span>
   </div>`;

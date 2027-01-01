@@ -122,13 +122,13 @@ async function loadLogs() {
         const dow = ['日','一','二','三','四','五','六'][dateObj.getDay()];
         const createdAt = r.createdAt ? r.createdAt.substring(0,10) : '';
         logs.push({ date: r.date, msg:
-          `<span style="color:var(--text-muted);font-size:11px;">${dateLabel}(${dow})</span>　` +
+          `<span style="color:var(--text-muted);font-size:12px;">${dateLabel}(${dow})</span>　` +
           `<strong>${name}</strong>　${type}${shift}　` +
           `<span style="background:${r.status==='noted'?'#e8f5e9':r.status==='cancelled'?'#fce8e6':'#fff3e0'};` +
           `color:${r.status==='noted'?'#2e7d32':r.status==='cancelled'?'var(--danger)':'#e65100'};` +
-          `padding:1px 7px;border-radius:10px;font-size:11px;font-weight:700;">${status}</span>` +
-          (r.note ? `　<span style="font-size:11px;color:var(--text-muted);">${r.note}</span>` : '') +
-          (createdAt ? `　<span style="font-size:10px;color:#ccc;">${createdAt}申請</span>` : '')
+          `padding:1px 7px;border-radius:10px;font-size:12px;font-weight:700;">${status}</span>` +
+          (r.note ? `　<span style="font-size:12px;color:var(--text-muted);">${r.note}</span>` : '') +
+          (createdAt ? `　<span style="font-size:11px;color:#ccc;">${createdAt}申請</span>` : '')
         });
       });
     }

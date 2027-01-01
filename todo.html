@@ -8,13 +8,14 @@
 <meta name="apple-mobile-web-app-title" content="莉學商行">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#1a73e8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0" data-zoom>
+<link rel="stylesheet" href="tap.css">
 <title>🗒️ 代辦事項</title>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
 <script src="firebase-init.js"></script>
-<link rel="stylesheet" href="todo-page.css">
+<link rel="stylesheet" href="todo-page.css?v=20270101u">
 </head>
 <body>
 <div id="loadingOverlay"><div class="spinner"></div><div id="loadingText">載入中...</div></div>
@@ -84,7 +85,7 @@
         <input type="date" id="fStart">
       </div>
       <div class="form-field" id="fEndGroup" style="display:none;">
-        <label>截止日 <span style="font-size:10px;color:var(--text-muted);">（選填，隔天起自動消失）</span></label>
+        <label>截止日 <span style="font-size:11px;color:var(--text-muted);">（選填，隔天起自動消失）</span></label>
         <input type="date" id="fEnd">
       </div>
 
@@ -229,6 +230,6 @@
 <script src="todo-recur.js"></script>
 <script src="store-memo.js?v=20261013a"></script>
 <script src="todo-memo.js?v=20261010gd"></script>
-<script src="todo-page.js"></script>
+<script src="todo-page.js?v=20270101u"></script>
 </body>
 </html>

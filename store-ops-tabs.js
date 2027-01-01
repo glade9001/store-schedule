@@ -11,7 +11,7 @@
     var here = /performance\.html/.test(location.pathname) ? 'pnl' : /category-gp\.html/.test(location.pathname) ? 'gp' : 'daily';
     var ref = new URLSearchParams(location.search).get('ref');
     var q = ref ? '?ref=' + encodeURIComponent(ref) : '';
-    var on = here === 'pnl' ? '#e67e22' : '#1a73e8';   // 跟各頁標題列同色
+    var on = here === 'pnl' ? '#c2560a' : '#1a73e8';   // 跟各頁標題列同色
     var css = document.createElement('style');
     css.textContent = '#soTabs{display:flex;gap:6px;padding:8px 12px;background:#fff;border-bottom:1px solid #e5e7eb;}' +
       '#soTabs a{flex:1;text-align:center;font-weight:800;font-size:13px;padding:9px 0;white-space:nowrap;border-radius:10px;border:1.5px solid #d1d5db;color:#374151;text-decoration:none;background:#fff;}' +

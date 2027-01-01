@@ -81,3 +81,12 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
   window.addEventListener('focus', check);
 })();
+
+// ===== 可以雙指放大（2027-01-01）=====
+// 原本 21 頁鎖住縮放。解開後 iPhone 點輸入框（字小於 16px）會自動放大整頁 → 只在 iPhone 補 maximum-scale=1：
+//   Safari 仍可雙指放大，只是不會自動放大。Android 沒有這個問題，不補。
+(function () {
+  var m = document.querySelector('meta[name="viewport"][data-zoom]');
+  var ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (m && ios) m.setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=1.0');
+})();
