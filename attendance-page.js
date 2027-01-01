@@ -89,6 +89,7 @@ function tolOf(store){ const c=appConfig.clockIn||{}; const t=(c.tolByStore||{})
 function notifyOf(store){ const c=appConfig.clockIn||{}; return (c.notifyByStore||{})[store]!==false; }
 // ⚙️ 出勤設定（這家店）：只寫有改的那一項
 function openAttSet(){
+  newTagSeen('gear-att');
   document.getElementById('attSetTitle').textContent='⚙️ '+curStore+' 出勤設定';
   document.getElementById('tolInput').value=tolOf(curStore);
   document.getElementById('notifyChk').checked=notifyOf(curStore);

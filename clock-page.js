@@ -337,6 +337,7 @@ async function renderRemindPushHint(){
 }
 // ⚙️ 打卡提醒設定
 function openRemindSet(){
+  if(typeof newTagSeen==='function') newTagSeen('gear-clock');
   document.getElementById('remIn').checked=remindPref.inBefore>0;
   document.getElementById('remInMin').value=remindPref.inBefore>0?remindPref.inBefore:10;
   document.getElementById('remOut').checked=!!remindPref.outRemind;

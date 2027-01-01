@@ -71,7 +71,7 @@
         </div>
         <select id="storeSelector" class="store-select" onchange="onStoreChange()"></select>
         <div class="wk-toggle" id="wkToggle" style="display:none;" role="group" aria-label="班表大小">
-          <button type="button" data-wk="1" onclick="wkSet(true)">整週<span data-new="2027-01-01"></span></button>
+          <button type="button" data-wk="1" onclick="wkSet(true)">整週<span data-new="2027-01-01" data-new-id="week-view"></span></button>
           <button type="button" data-wk="0" onclick="wkSet(false)">放大</button>
         </div>
         <div class="sync-status" id="syncStatus">
@@ -149,7 +149,7 @@
             <div class="publish-info-time" id="publishInfoTime"></div>
           </div>
           <!-- 我的技能：點開才看內容（2027-01-01 從班表下面移上來；整間店沒人標注就不顯示） -->
-          <button type="button" class="sk-mine-btn" style="display:none;" onclick="document.getElementById('mySkillModal').classList.add('active')">我的技能<span data-new="2027-01-01"></span></button>
+          <button type="button" class="sk-mine-btn" style="display:none;" onclick="document.getElementById('mySkillModal').classList.add('active')">我的技能<span data-new="2027-01-01" data-new-id="my-skill"></span></button>
         </div>
 
         <!-- 未發布提示 -->
@@ -157,7 +157,7 @@
           <div style="font-size:40px; margin-bottom:10px;">🔒</div>
           <div style="font-size:16px; font-weight:900; margin-bottom:6px;">班表尚未發布</div>
           <div style="font-size:13px; color:var(--text-muted);">每週五 18:00 自動發布下週班表<br>或由店長手動發布</div>
-          <button type="button" class="sk-mine-btn" style="display:none;" onclick="document.getElementById('mySkillModal').classList.add('active')">我的技能<span data-new="2027-01-01"></span></button>
+          <button type="button" class="sk-mine-btn" style="display:none;" onclick="document.getElementById('mySkillModal').classList.add('active')">我的技能<span data-new="2027-01-01" data-new-id="my-skill"></span></button>
         </div>
 
         <!-- 週次切換（員工版） -->
@@ -384,7 +384,7 @@
 <script src="schedule-v2-table.js?v=20270101w"></script>
 <script src="schedule-v2-summary.js?v=20270101u"></script>
 <script src="schedule-skill.js"></script>
-<script src="new-tag.js?v=20270101w"></script>
+<script src="new-tag.js?v=20270101z"></script>
 <script src="schedule-v2-week.js?v=20270101w"></script>
 <script src="auto-schedule-draft.js"></script>
 </body>
