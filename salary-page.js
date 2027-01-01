@@ -1271,15 +1271,17 @@ function updateHeaderInfo() {
 function canEditSalary() { return ['manager','owner','admin'].includes(currentUser?.permission); }
 function canEditManagerSalary() { return ['owner','admin'].includes(currentUser?.permission); }
 function canApprove() { return ['owner','admin'].includes(currentUser?.permission); }
+// 系統管理員身兼店長：送審後畫面跟店長一樣（唯讀、沒有發布大按鈕），要發布走小字「代加盟主發布」（使用者 2027-01-01，防誤按）
+function isMainApprover() { return currentUser?.permission === 'owner'; }
 function isReadonly() {
   const s = salaryData.status || 'draft';
-  if(canApprove()) return s === 'published';
+  if(isMainApprover()) return s === 'published';
   return s !== 'draft';
 }
 // 勞健保唯讀：送審後店長不能改；發布後所有人不能改
 function isInsuranceReadonly() {
   const s = salaryData.status || 'draft';
-  if(canApprove()) return s === 'published'; // 加盟主：發布後不可改
+  if(isMainApprover()) return s === 'published'; // 加盟主：發布後不可改
   return s !== 'draft'; // 店長：送審後不可改
 }
 
@@ -2715,11 +2717,11 @@ holidayHtml = `
           ${step < 4 ? `<span style="color:${isArrowActive ? 'var(--primary)' : '#e2e8f0'};font-size:14px;margin:0 2px;">›</span>` : ''}`;
         }).join('')}
       </div>
-      ${isManager && s === 'submitted' ? `
+      ${(isManager || currentUser?.permission === 'admin') && s === 'submitted' ? `
         <div style="margin-top:8px;background:#fff3e0;border-radius:8px;padding:8px 10px;font-size:12px;color:#92400e;font-weight:700;">
           ℹ️ 已送出審核。若發現錯誤，可點「↩️ 收回修改」自行修改後重新送出，<strong>不需等待加盟主退回</strong>。
         </div>` : ''}
-      ${isOwner && s === 'submitted' ? `
+      ${isMainApprover() && s === 'submitted' ? `
         <div style="margin-top:8px;background:#e8f5e9;border-radius:8px;padding:8px 10px;font-size:12px;color:#2e7d32;font-weight:700;">
           ℹ️ 店長已送出薪資，請審核後發布。如需修改可點「✏️ 修正」，或「↩️ 退回」讓店長重填。
         </div>` : ''}
@@ -3960,6 +3962,8 @@ function updateField(empName, key, val, cardIdx) {
   updateFieldModal(empName, key, val);
 }
 
+const PUBLISH_HOLD_MS = 3000;
+let publishHoldUntil = 0, publishHoldTimer = null;
 // ===== 底部按鈕 =====
 function renderBottomAction() {
   const el = document.getElementById('bottomAction');
@@ -3980,11 +3984,18 @@ function renderBottomAction() {
       // 草稿：店長可送出
       el.innerHTML = `<button class="action-btn accent" onclick="submitSalary()">📤 送出薪資</button>`;
     } else if(s === 'submitted') {
-      if(canApprove()) {
+      const hold = publishHoldUntil - Date.now();   // 剛送出那幾秒先不能按發布，防連點
+      if(hold > 0) { clearTimeout(publishHoldTimer); publishHoldTimer = setTimeout(renderBottomAction, hold + 50); }
+      if(isMainApprover()) {
         // 加盟主：可修正儲存、審核發布、退回
         el.innerHTML = `<button class="action-btn" style="background:#e67e22;color:white;" onclick="rejectSalary()">↩️ 退回</button>
           <button class="action-btn primary" onclick="saveDraft()">✏️ 修正</button>
-          <button class="action-btn accent" onclick="publishSalary()">✅ 發布</button>${printBtn}`;
+          <button class="action-btn accent" onclick="publishSalary()"${hold > 0 ? ' disabled' : ''}>✅ 發布</button>${printBtn}`;
+      } else if(canApprove()) {
+        // 系統管理員：自己的店＝收回；別店＝退回（會通知該店店長）
+        el.innerHTML = `<span class="wait-approve">等加盟主審核</span>` + (currentStore === currentUser.store
+          ? `<button class="action-btn" style="background:#e67e22;color:white;" onclick="recallSalary()">↩️ 收回修改</button>`
+          : `<button class="action-btn" style="background:#e67e22;color:white;" onclick="rejectSalary()">↩️ 退回</button>`);
       } else {
         // 店長：可收回（加盟主還沒審核前）
         el.innerHTML = `<button class="action-btn" style="background:#e67e22;color:white;" onclick="recallSalary()">↩️ 收回修改</button>`;
@@ -4001,6 +4012,8 @@ function renderBottomAction() {
     }
     el.innerHTML += `<button class="action-btn" style="background:#0891b2;color:white;flex-shrink:0;" onclick="openCostModal()">📊 人事成本</button>`;
     el.innerHTML += lrBtn;
+    if(s === 'submitted' && canApprove() && !isMainApprover())
+      el.innerHTML += `<button class="proxy-publish" onclick="publishSalary()"${publishHoldUntil > Date.now() ? ' disabled' : ''}>代加盟主發布</button>`;
   }
 }
 
@@ -4174,6 +4187,7 @@ async function submitSalary() {
   }
   if(!insTableReady('送審') || !confirmWageLow('送審')) return;
   if(!confirm(`確定送出 ${getMonthLabel(currentMonth)} 薪資？\n\n送出後若發現錯誤，可點「↩️ 收回修改」自行收回重填，\n無需等待加盟主退回。`)) return;
+  clearTimeout(autoSaveTimer);   // 剛改完欄位就送出：排隊中的自動儲存會把狀態寫回草稿
   collectRecords();
   stampPayHashes();
   showLoading('送出中...');
@@ -4188,7 +4202,8 @@ async function submitSalary() {
       submittedAt: new Date().toISOString(),
       submittedBy: currentUser.displayName || currentUser.empName
     });
-   salaryData.status = 'submitted';
+    salaryData.status = 'submitted';
+    publishHoldUntil = Date.now() + PUBLISH_HOLD_MS;
     updateStatusBadge();
     renderBottomAction();
     renderEmpList();
@@ -4198,11 +4213,31 @@ async function submitSalary() {
   hideLoading();
 }
 
+// 發布確認視窗：寫清楚哪一店、幾人、多少錢。回傳 true＝確定發布
+let _publishAnswer = null;
+function askPublish() {
+  collectRecords();
+  const recs = (salaryData.records || []).filter(r => empList.some(e => e.name === r.empName));
+  const row = (l, v) => `<div class="pub-row"><span>${l}</span><b>${v}</b></div>`;
+  document.getElementById('publishTitle').textContent = `發布${currentStore}薪資？`;
+  document.getElementById('publishBody').innerHTML = row('門市', currentStore) + row('月份', getMonthLabel(currentMonth)) + row('人數', `${recs.length} 人`)
+    + row('實發總額', `$${Math.round(recs.reduce((t, r) => t + calcTotal(r), 0)).toLocaleString()}`);
+  document.getElementById('publishGo').textContent = `發布${currentStore}薪資`;
+  answerPublish(false);
+  openModal('publishModal');
+  return new Promise(res => { _publishAnswer = res; });
+}
+function answerPublish(yes) {
+  closeModal('publishModal');
+  const f = _publishAnswer; _publishAnswer = null;
+  if(f) f(yes);
+}
 async function publishSalary() {
+  if(Date.now() < publishHoldUntil || salaryData.status !== 'submitted') return;
   if(!insTableReady('發布') || !confirmWageLow('發布')) return;
   if(!await expiryAllHandled('發布')) return;   // 送出後又發補休、或舊版頁面送出的，在這裡擋
-  if(!confirm(`確定發布 ${getMonthLabel(currentMonth)} 薪資？\n發布後員工可查看。`)) return;
-  
+  if(!await askPublish()) return;
+  clearTimeout(autoSaveTimer);
   collectRecords();
   stampPayHashes();
   showLoading('發布中...');

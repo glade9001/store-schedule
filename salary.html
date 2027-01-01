@@ -23,7 +23,7 @@
 <script src="leave-settle.js"></script>
 <script src="leave-passbook.js?v=20270101a"></script>
 <script src="pdf-export.js"></script>
-  <link rel="stylesheet" href="salary-page.css">
+  <link rel="stylesheet" href="salary-page.css?v=20270101d">
 </head>
 <body>
 <div id="loadingOverlay"><div class="spinner"></div><div id="loadingText">載入薪資系統...</div></div>
@@ -231,11 +231,25 @@ html.embed #payslipModal .modal-handle,html.embed #payslipModal button[onclick*=
   </div>
 </div>
 
+<!-- ===== 發布確認 ===== -->
+<div class="modal-overlay" id="publishModal" role="dialog" aria-modal="true" aria-labelledby="publishTitle" onclick="if(event.target===this)answerPublish(false)">
+  <div class="modal-box" style="max-width:420px;">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="publishTitle"></div>
+    <div class="modal-sub">發布後員工就看得到</div>
+    <div id="publishBody"></div>
+    <div style="display:flex;gap:10px;margin-top:16px;">
+      <button class="pub-btn" onclick="answerPublish(false)">先不要</button>
+      <button class="pub-btn go" id="publishGo" onclick="answerPublish(true)"></button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script src="ins-grades.js"></script>
 <script src="min-wage.js"></script>
-<script src="salary-page.js?v=20270101a"></script>
+<script src="salary-page.js?v=20270101d"></script>
 <script src="salary-export-panel.js"></script>
 <script src="salary-edit-log.js"></script>
 </body>
