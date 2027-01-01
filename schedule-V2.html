@@ -24,7 +24,7 @@
 <script src="labor-budget.js"></script>
 <script src="comp-avail.js?v=20261231b"></script>
 <link rel="stylesheet" href="auto-schedule-draft.css?v=20270101u"><!-- 改樣式要一起改版本號：手機曾拿到新程式配舊樣式 -->
-<link rel="stylesheet" href="schedule-V2-page.css?v=20270101w">
+<link rel="stylesheet" href="schedule-V2-page.css?v=20270101y">
 </head>
 <body>
 
@@ -144,8 +144,12 @@
 
         <!-- 發布狀態 -->
         <div class="publish-info-card" id="publishInfoCard" style="display:none;">
-          <div class="publish-info-title" id="publishInfoTitle">📅 本週班表</div>
-          <div class="publish-info-time" id="publishInfoTime"></div>
+          <div class="publish-info-main">
+            <div class="publish-info-title" id="publishInfoTitle">📅 本週班表</div>
+            <div class="publish-info-time" id="publishInfoTime"></div>
+          </div>
+          <!-- 我的技能：點開才看內容（2027-01-01 從班表下面移上來；整間店沒人標注就不顯示） -->
+          <button type="button" class="sk-mine-btn" style="display:none;" onclick="document.getElementById('mySkillModal').classList.add('active')">我的技能<span data-new="2027-01-01"></span></button>
         </div>
 
         <!-- 未發布提示 -->
@@ -153,6 +157,7 @@
           <div style="font-size:40px; margin-bottom:10px;">🔒</div>
           <div style="font-size:16px; font-weight:900; margin-bottom:6px;">班表尚未發布</div>
           <div style="font-size:13px; color:var(--text-muted);">每週五 18:00 自動發布下週班表<br>或由店長手動發布</div>
+          <button type="button" class="sk-mine-btn" style="display:none;" onclick="document.getElementById('mySkillModal').classList.add('active')">我的技能<span data-new="2027-01-01"></span></button>
         </div>
 
         <!-- 週次切換（員工版） -->
@@ -173,8 +178,7 @@
           <div id="empChangeHint" style="display:none; padding:4px 14px 12px; font-size:12px; color:var(--text-muted);"><span style="display:inline-block; width:12px; height:12px; background:#fff3b0; border:1px solid #e0c96a; border-radius:3px; vertical-align:-2px; margin-right:4px;"></span>黃底＝發布後有異動</div>
         </div>
 
-        <!-- 我的技能（schedule-skill.js；整間店沒人標注就不顯示） -->
-        <div id="mySkillCard" class="sk-mine-card" style="display:none;"></div>
+
 
       </div>
     </div>
@@ -354,6 +358,14 @@
 <!-- TOAST -->
 <div class="toast" id="toast"></div>
 
+<!-- 我的技能 -->
+<div class="modal-overlay" id="mySkillModal" onclick="if(event.target===this)this.classList.remove('active')">
+  <div class="modal-box">
+    <div class="modal-handle"></div>
+    <div id="mySkillCard"></div>
+    <button class="modal-action" onclick="document.getElementById('mySkillModal').classList.remove('active')">關閉</button>
+  </div>
+</div>
 <!-- 整週檢視：點員工名字看本週統計 -->
 <div class="modal-overlay" id="wkSumModal" onclick="if(event.target===this)this.classList.remove('active')">
   <div class="modal-box">
@@ -366,8 +378,8 @@
 <script src="schedule-v2-page.js"></script>
 <script src="schedule-v2-leave.js"></script>
 <script src="schedule-v2-save.js?v=20270101u"></script>
-<script src="schedule-v2-emp.js?v=20270101a"></script>
-<script src="schedule-v2-views.js?v=20270101w"></script>
+<script src="schedule-v2-emp.js?v=20270101y"></script>
+<script src="schedule-v2-views.js?v=20270101y"></script>
 <script src="schedule-v2-holswap.js"></script>
 <script src="schedule-v2-table.js?v=20270101w"></script>
 <script src="schedule-v2-summary.js?v=20270101u"></script>

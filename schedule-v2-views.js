@@ -68,7 +68,8 @@ async function skAutoFill() {
 async function skRenderMine() {
   const el = document.getElementById('mySkillCard');
   const html = currentUser?.store && currentUser.empName ? skMineHtml(await skLoad(currentUser.store), currentUser.empName) : '';
-  el.innerHTML = html; el.style.display = html ? 'block' : 'none';
+  el.innerHTML = html;
+  document.querySelectorAll('.sk-mine-btn').forEach(b => { b.style.display = html ? '' : 'none'; });
 }
 
 // ===== 本月工時 vs 工時上限（labor-budget.js）=====

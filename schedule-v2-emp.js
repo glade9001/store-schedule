@@ -97,7 +97,7 @@ async function loadEmpView() {
     const isVisible = published || isAutoPublished(empWeekStr);
 
     if(isVisible) {
-      infoCard.style.display = 'block';
+      infoCard.style.display = 'flex';
       notPubCard.style.display = 'none';
       imgWrap.style.display = 'block';
 

@@ -269,3 +269,11 @@ th:first-child { background: #1557b0; z-index: 12; }
 .wk-sum { font-size: 15px; font-weight: 600; }
 .wk-sum div { font-size: 15px !important; line-height: 1.9 !important; }
 .wk-can { color: var(--text-muted); border-top: 1px solid var(--border); margin-top: 8px; padding-top: 6px; }
+
+/* 員工班表：藍色卡片右邊的「我的技能」 */
+.publish-info-card { align-items: center; gap: 10px; }
+.publish-info-main { flex: 1; min-width: 0; }
+.sk-mine-btn { position: relative; flex-shrink: 0; min-height: 44px; padding: 0 14px; border: 1.5px solid rgba(255,255,255,.55); border-radius: 12px; background: rgba(255,255,255,.18); color: #fff; font-size: 14px; font-weight: 800; font-family: inherit; white-space: nowrap; cursor: pointer; }
+.sk-mine-btn .new-tag { position: absolute; top: -8px; right: -6px; margin: 0; }
+.not-published-card .sk-mine-btn { margin-top: 16px; border-color: var(--primary); background: #e8f0fe; color: var(--primary); }
+#mySkillModal .sk-mine-title { font-size: 17px; margin-bottom: 14px; }
