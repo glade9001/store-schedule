@@ -405,6 +405,7 @@ function renderOverview() {
   // 週年到職提醒（今天）
   const todayStr = today();
   empList.forEach(emp=>{
+    if(lvIsPayPartTime(emp)) return;   // 工讀（含領時薪）滿年度不提醒（使用者 2027-01-01）
     let hireDate = getHireDate(emp.name);
     if(!hireDate) return;
     const next = getNextAnniversary(hireDate);

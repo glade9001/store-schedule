@@ -162,12 +162,12 @@ async function loadPendingItems() {
             // === 2. 週年日提醒 ===
             // ⚠️ 2026-10-15：原本只在「剛好當天」提醒，那天沒人開 App 就永遠不再出現，批次只能手動新增 → 特休就漏了
             //    （查到 2 位正職 7/1 該新增的批次沒有）。正職改成：週年後 180 天內、還沒有對應批次（取得日差 31 天內）就一直提醒。
-            //    工讀維持只在當天提醒（工讀幾乎都沒建特休批次，是否要追蹤待使用者決定）。
+            //    工讀（含領時薪）不提醒（使用者 2027-01-01）。
             const isPT = lvIsPayPartTime(emp);
             const exiting = lvInExitTransition(emp);   // 辦離職／轉工讀的人不提醒補建批次（2026-11-20）
             const hasBatchNear = d => batches.some(b => b.grantDate && Math.abs((new Date(b.grantDate) - new Date(d)) / 86400000) <= 31);
-            const dueNow = d => exiting ? false : isPT ? d === todayStr
-              : (d <= todayStr && (new Date(todayStr) - new Date(d)) / 86400000 <= 180 && !hasBatchNear(d));
+            const dueNow = d => !exiting && !isPT
+              && (d <= todayStr && (new Date(todayStr) - new Date(d)) / 86400000 <= 180 && !hasBatchNear(d));
             const whenTxt = d => d === todayStr ? '今天' : `${+d.slice(5,7)}/${+d.slice(8,10)} 已`;
             // 滿6個月
             const m6Date = _dateAdd(hireDate, 6);
@@ -511,5 +511,5 @@ async function reinstateEmp(empName, store) {
 // 首頁特補休提醒的每日暫存：key 帶日期，隔天自然失效；特補休頁、薪資頁結清改了批次就呼叫 hpClearLeaveCache()
 function hpLeaveCacheKey(store) {
   const n = new Date(), d = new Date(n - n.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  return 'hpLeaveCache:' + store + ':' + d;
+  return 'hpLeaveCache:v2:' + store + ':' + d;
 }

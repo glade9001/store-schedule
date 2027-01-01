@@ -193,6 +193,9 @@ const shouldGrantThisMonth = (startDate, ym) => {
   } catch { return false; }
 };
 
+// 工讀（含領時薪）不列入「本月應發特休」提醒（使用者 2027-01-01）
+const annualRemindable = e => !e.payAsPartTime && !String(e.role || '').includes('工讀');
+
 // 特休是否已發放
 const checkAnnualGranted = (empName, batchMap, year) =>
   (batchMap[empName]||[]).filter(b=>!b.carried).some(b=>b.grantDate&&b.grantDate.startsWith(year));
@@ -609,7 +612,7 @@ function buildSummarySheet(allEmps,salaryRecMap,leaveStatMap,compStatMap,batchMa
   rows.push(['員工','門市','到職日','發放狀態']);
   let hasGrant=false;
   allEmps.forEach(emp=>{
-    if(!shouldGrantThisMonth(emp.startDate,ym)) return;
+    if(!annualRemindable(emp) || !shouldGrantThisMonth(emp.startDate,ym)) return;
     hasGrant=true;
     const granted=checkAnnualGranted(emp.name,batchMap,year);
     rows.push([emp.displayName||emp.name,emp.store,toROC(emp.startDate),granted?'✅ 已發放':'⚠️ 尚未發放']);
@@ -1090,7 +1093,7 @@ function buildPdfHtml(allEmps, salaryRecMap, leaveStatMap, compStatMap, batchMap
         label: days<=30?'🔴 緊急':days<=60?'🟠 警示':'🟡 注意' });
   });
 
-  const grantList = allEmps.filter(e => shouldGrantThisMonth(e.startDate,ym));
+  const grantList = allEmps.filter(e => annualRemindable(e) && shouldGrantThisMonth(e.startDate,ym));
   const compWarnList = allEmps.filter(e => {
     const cd = compStatMap[e.name]||{};
     return Math.max(0,n(cd.earned)-n(cd.used)) > 5;
