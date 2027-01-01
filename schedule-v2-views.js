@@ -181,8 +181,8 @@ async function renderDayView() {
   // 日選擇器
   let html = `<div style="display:flex; gap:4px; overflow-x:auto; padding-bottom:8px; margin-bottom:6px;">`;
   dayNames.forEach((d, i) => {
-    const on = i === dayViewDayIdx;
-    html += `<button id="dvDayBtn-${i}" onclick="setDayViewDay(${i})" style="position:relative; flex:1; min-width:44px; padding:7px 3px; border:none; border-radius:8px; font-size:13px; font-weight:${on?'800':'600'}; background:${on?'var(--primary)':'#f1f3f4'}; color:${on?'#fff':'var(--text-muted)'}; cursor:pointer; line-height:1.35;">${d.replace('週','')}<br><span style="font-size:10px;">${currentWeekDates[i]||''}</span></button>`;
+    const on = i === dayViewDayIdx, hol = TW_HOLIDAYS_SCHED[weekDatesYmd(weekStr)[i]];
+    html += `<button id="dvDayBtn-${i}" onclick="setDayViewDay(${i})" style="position:relative; flex:1; min-width:44px; padding:7px 3px; border:none; border-radius:8px; font-size:13px; font-weight:${on?'800':'600'}; background:${on?(hol?'#d93025':'var(--primary)'):'#f1f3f4'}; color:${on?'#fff':hol?'#d93025':'var(--text-muted)'}; cursor:pointer; line-height:1.35;">${d.replace('週','')}<br><span style="font-size:10px;">${currentWeekDates[i]||''}</span></button>`;
   });
   html += `</div><div id="dayViewStores"></div>`;
   cont.innerHTML = html;

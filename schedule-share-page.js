@@ -84,7 +84,7 @@ function shareRender() {
     changes[k] = shareFmt(c.at) + ' ' + window.getDisplayName(c.by || '');
   });
   drawScheduleCanvas(document.getElementById('shareCanvas'), st.store, wk.weekStr, st.records, emps, wk.dates,
-    st.records.concat(st.cross), { changes: changes });
+    st.records.concat(st.cross), { changes: changes, holidays: builtinHolidayMap() });
 }
 function shareSaveStore() { try { localStorage.setItem('shareStore', String(shareStore)); } catch (e) {} }
 

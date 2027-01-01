@@ -118,7 +118,8 @@ function renderTable() {
   // 更新表頭
   const hRow = document.getElementById('headerRow');
   hRow.innerHTML = '<th>員工</th>';
-  dayNames.forEach((d,i) => hRow.innerHTML += `<th><span class="date-sub">${currentWeekDates[i]}</span>${d}</th>`);
+  const _ymd = weekDatesYmd(weekStr), _hol = i => TW_HOLIDAYS_SCHED[_ymd[i]];   // 國定假日紅字（2027-01-01）
+  dayNames.forEach((d,i) => hRow.innerHTML += `<th${_hol(i) ? ` class="th-hol" title="${_hol(i)}"` : ''}><span class="date-sub">${currentWeekDates[i]}</span>${d}</th>`);
   // 計算本月應休天數提示（用週一日期推算月份，避免跨年誤算）
   const weekStr2 = document.getElementById('weekSelector').value;
   const _weekMon2 = weekStringToDate(weekStr2);

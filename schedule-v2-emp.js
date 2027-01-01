@@ -238,7 +238,7 @@ function renderEmpCanvas(store, weekStr, records, emps, allRecs) {
   const allEmpsWithVirtual = [...emps];
   virtualRows.forEach(n => { if(!allEmpsWithVirtual.find(e=>e.name===n)) allEmpsWithVirtual.push({ name:n, role:'待補' }); });
   const draw = (changes) => {
-    drawScheduleCanvas(canvas, store, weekStr, records, allEmpsWithVirtual, dates, allRecs || records, changes ? { changes } : undefined);
+    drawScheduleCanvas(canvas, store, weekStr, records, allEmpsWithVirtual, dates, allRecs || records, { changes, holidays: TW_HOLIDAYS_SCHED });
     canvas.style.maxWidth = '100%';
     canvas.style.height = 'auto';
   };

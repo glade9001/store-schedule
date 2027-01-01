@@ -255,6 +255,7 @@ async function loadMySchedule() {
     if(prevBtn) prevBtn.style.opacity = weekStr === prevWeekStr ? '0.3' : '1';
 
     const dNames = ['週一','週二','週三','週四','週五','週六','週日'];
+    const mon0 = weekStringToDateHome(weekStr), hols = builtinHolidayMap();   // 國定假日紅字（2027-01-01）
     const now = new Date();
     const todayStr = `${now.getMonth()+1}/${now.getDate()}`;
 
@@ -265,6 +266,8 @@ async function loadMySchedule() {
         const homeOff = shift === '排休' || shift === '指休';
         const isEmpty = !shift;
         const isToday = dates[i] === todayStr;
+        const hd = new Date(mon0.getFullYear(), mon0.getMonth(), mon0.getDate() + i);
+        const isHol = !!hols[`${hd.getFullYear()}-${String(hd.getMonth()+1).padStart(2,'0')}-${String(hd.getDate()).padStart(2,'0')}`];
 
         // ✅ 支援班
         const suppRec = supportRecs.find(r => r.day === day);
@@ -281,8 +284,8 @@ async function loadMySchedule() {
         const displayShift = showSupport ? (suppRec.shift || '支援') : isOff ? '休' : (shift || '–');
 
         return `<div style="text-align:center;background:${bg};border-radius:8px;padding:5px 2px;${isToday ? 'box-shadow:0 0 0 2px var(--primary);' : ''}">
-          <div style="font-size:11px;color:${isToday ? 'var(--primary)' : 'var(--text-muted)'};font-weight:${isToday ? 800 : 500};text-align:center;">${dates[i]}</div>
-          <div style="font-size:10px;color:var(--text-muted);text-align:center;">${day}</div>
+          <div style="font-size:11px;color:${isHol ? '#d93025' : isToday ? 'var(--primary)' : 'var(--text-muted)'};font-weight:${isToday || isHol ? 800 : 500};text-align:center;">${dates[i]}</div>
+          <div style="font-size:10px;color:${isHol ? '#d93025' : 'var(--text-muted)'};text-align:center;">${day}</div>
           <div style="font-size:13px;color:${clr};font-weight:${isEmpty && !showSupport ? 400 : 900};margin-top:2px;text-align:center;letter-spacing:-0.5px;">${displayShift}</div>
           ${rec.note ? `<div style="font-size:9px;color:#0088aa;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;">${rec.note}</div>` : ''}
           ${hasSupport ? `<div style="font-size:8px;color:#16a34a;font-weight:700;text-align:center;margin-top:1px;">🆘 ${suppRec._supportStore}</div>` : ''}

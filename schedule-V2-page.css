@@ -101,6 +101,7 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); font-family:
 table { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 820px; user-select: none; }
 th, td { border-right: 1px solid #e8eaed; border-bottom: 1px solid #e8eaed; padding: 6px 4px; text-align: center; vertical-align: middle; }
 th { position: sticky; top: 0; z-index: 10; background: var(--primary); color: white; font-size: 13px; font-weight: 800; }
+th.th-hol { background: #fdecea; color: #d93025; }   /* 國定假日：表頭是藍底，紅字要配淺底才看得清 */
 .date-sub { display: block; font-size: 10px; font-weight: 400; opacity: 0.8; }
 td:first-child, th:first-child { position: sticky; left: 0; z-index: 11; background: #f8f9fa; border-right: 2px solid #dadce0; min-width: 80px; max-width: 90px; }
 th:first-child { background: #1557b0; z-index: 12; }

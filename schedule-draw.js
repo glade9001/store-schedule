@@ -57,7 +57,9 @@ function _drawCellDate(weekStr, i) {
 function drawScheduleCanvas(canvas, store, weekStr, records, emps, weekDates, allStoresRecs, opts) {
   // allStoresRecs: 全部門市的記錄，用來查跨店支援
   // opts.changes（選填）：{ '姓名|週一': '10/12 14:30 某某' } → 該格黃底＋底部小字（分享頁）；值為 true → 只黃底不寫字（查看班表）
+  // opts.holidays（選填）：{ 'YYYY-MM-DD': 名稱 } → 國定假日的日期與星期用紅字（2027-01-01）；沒傳就照舊全黑（盤點、勞檢輸出）
   const changes = (opts && opts.changes) || null;
+  const holidays = (opts && opts.holidays) || {};
   const allRecs = allStoresRecs || records;
   const ctx = canvas.getContext('2d');
   const font = '"Microsoft JhengHei", "PingFang TC", sans-serif';
@@ -160,10 +162,11 @@ function drawScheduleCanvas(canvas, store, weekStr, records, emps, weekDates, al
     // ✅ 修正：加上 margin，與員工列 cx 計算一致
     const cx = margin + nameColW + i * dataColW + dataColW / 2;
     const cy = tableTop + headerH / 2;
-    ctx.fillStyle = '#000';
+    const isHol = !!holidays[_drawCellDate(weekStr, i)];
+    ctx.fillStyle = isHol ? '#d93025' : '#000';
     ctx.font = `900 24px ${font}`;
     ctx.fillText(weekDates[i], cx, cy - 14);
-    ctx.font = `normal 20px ${font}`;
+    ctx.font = `${isHol ? 'bold' : 'normal'} 20px ${font}`;
     ctx.fillText(dayNames[i], cx, cy + 18);
   }
 

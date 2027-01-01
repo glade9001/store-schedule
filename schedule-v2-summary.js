@@ -523,7 +523,7 @@ function exportImage() {
       const processedRecords = appData.records.filter(r => r.week === weekStr);
 
       const canvas = document.createElement('canvas');
-      drawScheduleCanvas(canvas, store, weekStr, processedRecords, emps, currentWeekDates, appData.allStoresRecords);
+      drawScheduleCanvas(canvas, store, weekStr, processedRecords, emps, currentWeekDates, appData.allStoresRecords, { holidays: TW_HOLIDAYS_SCHED });
 
       const img = document.getElementById('previewImg');
       img.src = canvas.toDataURL('image/jpeg', 0.95);
