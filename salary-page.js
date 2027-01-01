@@ -1595,7 +1595,7 @@ function syncInsExtra(rec) {
   const grades = insTableOf(rec)?.grades || [];
   const chosen = rec.insuranceGrade >= 0 ? grades[rec.insuranceGrade] : null;
   const base = rec.ptm.baseGradeIdx != null && rec.ptm.baseGradeIdx >= 0 ? grades[rec.ptm.baseGradeIdx] : null;
-  rec.insExtraDeduct = SalaryCalc.insExtraFor(chosen, base);
+  rec.insExtraDeduct = SalaryCalc.insExtraFor(chosen, base, !!rec.healthUninsured, rec.insManual ? null : rec.insDays);
 }
 function onPtmBaseGradeChange(empName, value) {
   const rec = getSalaryRecord(empName); if(!rec || !rec.ptm) return;
@@ -1647,13 +1647,23 @@ function insDayPlan(emp, ym) {
     : joins ? `${md(st)} 到職` : `${md(lastIns)} 最後一天（${md(emp.retireDate)} 離職）`;
   return { laborDays: days, healthFull: !leaves, why };
 }
+/** 這個級距的整月保費（一律從級距表拿，不拿紀錄上可能已經按天數打過折的數字）；找不到級距回 null */
+function insGradeFull(rec, noHealth) {
+  const g = (insTableOf(rec)?.grades || [])[rec.insuranceGrade]; if(!g) return null;
+  const h = noHealth ? 0 : +g.healthEmp || 0;
+  return { laborInsurance: +g.laborEmp || 0, healthInsurance: h, dependentInsurance: h * (+rec.dependentCount || 0),
+    laborEr: +g.laborEr || 0, healthEr: noHealth ? 0 : +g.healthEr || 0, pensionEr: +g.pension || 0 };
+}
 /** 依本月到職／離職調整保費；手動修正過就不動 */
 function applyInsProration(rec, emp) {
   if(!rec || rec.insManual) return;
   if(rec.insuranceGrade == null || rec.insuranceGrade < 0) { rec.insFull = null; rec.insDays = null; return; }
-  const full = rec.insFull || INS_FIELDS.reduce((o, k) => (o[k] = +rec[k] || 0, o), {});
+  // ⚠️ 2027-01-01：原本整月金額沿用紀錄上的數字，按天數的月份切換「健保未投保」時會把已打折的勞保再打一次折（按幾次折幾次）
+  const old = rec.insFull || rec, noHealth = !!rec.healthUninsured || !(+old.healthInsurance);
+  const full = insGradeFull(rec, noHealth) || INS_FIELDS.reduce((o, k) => (o[k] = +old[k] || 0, o), {});
+  if(noHealth) rec.healthUninsured = true;   // 上個月帶過來的紀錄曾漏掉這個標記 → 畫面寫「已投保」卻是 0 元
   const plan = insDayPlan(emp, currentMonth);
-  if(!plan) { INS_FIELDS.forEach(k => { rec[k] = full[k]; }); rec.insFull = null; rec.insDays = null; return; }
+  if(!plan) { INS_FIELDS.forEach(k => { rec[k] = full[k]; }); rec.insFull = null; rec.insDays = null; if(rec.ptm) syncInsExtra(rec); return; }
   rec.insFull = full;
   rec.insDays = { labor: plan.laborDays, healthFull: plan.healthFull, why: plan.why };
   const r = v => Math.round(v * plan.laborDays / 30);
@@ -1661,6 +1671,7 @@ function applyInsProration(rec, emp) {
   rec.healthInsurance = plan.healthFull ? full.healthInsurance : 0;
   rec.healthEr = plan.healthFull ? full.healthEr : 0;
   rec.dependentInsurance = plan.healthFull ? full.dependentInsurance : 0;
+  if(rec.ptm) syncInsExtra(rec);
 }
 /** 改了級距／健保／眷屬：畫面上的值是整月 → 整月重記一次再按天數算 */
 function reapplyInsProration(rec, empName) {
@@ -1673,7 +1684,7 @@ function insSetManual(empName, on) {
   if(on) rec.insManual = true;
   else {
     rec.insManual = false;
-    if(rec.insFull) INS_FIELDS.forEach(k => { rec[k] = rec.insFull[k]; });
+    Object.assign(rec, insGradeFull(rec, !!rec.healthUninsured) || rec.insFull || {});
     rec.insFull = null;
     applyInsProration(rec, empList.find(e => e.name === empName));
   }
@@ -1871,20 +1882,10 @@ function toggleHealthUninsured(empName, idx) {
   let rec = getSalaryRecord(empName);
   if(!rec) return;
   rec.healthUninsured = !rec.healthUninsured;
-  if(rec.healthUninsured) {
-    // 未投保：健保清零，保留雇主負擔原值供還原用
-    rec._healthErBackup   = rec.healthEr;
-    rec.healthInsurance   = 0;
-    rec.healthEr          = 0;
-    rec.dependentInsurance = 0;
-  } else {
-    // 還原：從備份或重新從級距帶入
-    const grade = (insTableOf(rec)?.grades||[])[rec.insuranceGrade] || null;
-    rec.healthInsurance = grade ? grade.healthEmp : 0;
-    rec.healthEr        = rec._healthErBackup || (grade ? grade.healthEr : 0);
-    const dc = rec.dependentCount || 0;
-    rec.dependentInsurance = rec.healthInsurance * dc;
-  }
+  // 六個金額都重新從級距表拿整月的，再按天數算（只改健保會讓已打折的勞保、勞退再打一次折）
+  const full = insGradeFull(rec, rec.healthUninsured) || {};
+  (rec.insManual ? ['healthInsurance','healthEr','dependentInsurance'] : INS_FIELDS).forEach(k => { if(full[k] != null) rec[k] = full[k]; });   // 手動修正過的勞保、勞退不動
+  delete rec._healthErBackup;
   reapplyInsProration(rec, empName);
   _rerenderModal(empName, rec);
 }

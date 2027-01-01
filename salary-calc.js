@@ -441,9 +441,11 @@ window.SalaryCalc = (function(){
   function r1d(x){ return Math.round(x * 10) / 10; }
 
   // 勞健保自願提高級距：公司因此多付的（勞保＋健保＋勞退）差額由員工負擔（合約第 6 條第 3 款）
-  function insExtraFor(chosen, base){
+  // noHealth：健保沒在公司投保 → 不算健保差額；days：{labor, healthFull} 當月按天數（沒有＝整月）
+  function insExtraFor(chosen, base, noHealth, days){
     if(!chosen || !base) return 0;
-    const er = g => n(g.laborEr) + n(g.healthEr) + n(g.pension);
+    const k = days ? n(days.labor) / 30 : 1, h = noHealth || (days && !days.healthFull) ? 0 : 1;
+    const er = g => (n(g.laborEr) + n(g.pension)) * k + n(g.healthEr) * h;
     return Math.max(0, Math.round(er(chosen) - er(base)));
   }
 
