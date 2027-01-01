@@ -328,7 +328,7 @@ window.addEventListener('pagehide', function () { if (hdOpen && hdFold) hdFold()
 (function () {
   var css = document.createElement('style');
   css.textContent =
-    '.hBoard{--tx:#12305c;--mu:#4a6183;--ln:#cfdff4;--up:#137333;--warn:#a04a00;--down:#c5221f;background:#e6effb;border:1px solid var(--ln);border-radius:18px;padding:14px;display:grid;gap:12px;color:var(--tx);margin-bottom:14px;cursor:pointer}' +
+    '.hBoard{--tx:#12305c;--mu:#4a6183;--ln:#cfdff4;--up:#137333;--warn:#a04a00;--down:#c5221f;background:#e6effb;border:1.5px solid #7d9fd0;border-radius:18px;padding:14px;display:grid;gap:12px;color:var(--tx);margin-bottom:14px;cursor:pointer}' +
     '.hBoard .up{color:var(--up)}.hBoard .warn{color:var(--warn)}.hBoard .down{color:var(--down)}' +
     '.hBoard b small{font-size:12px;font-weight:600;color:var(--mu);margin-left:3px}' +
     '.hbTitle{display:flex;align-items:center;gap:8px;min-height:28px}.hbTitle h2{margin:0;font-size:16px;font-weight:900}' +

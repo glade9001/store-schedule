@@ -61,6 +61,7 @@ echo
 
 echo "⑥-11 保費按天數 × 健保未投保"
 node tools/check/ins-days-check.js || fail=1
+node tools/check/insp-ins-check.js || fail=1
 echo
 # ⑦ 更新紀錄：設定頁直接讀 README「## 更新紀錄」底下的「### 日期」（2026-12-27：曾寫在標題上面 → 畫面兩週沒更新）
 logd=$(awk '/^## 更新紀錄/{f=1} f&&/^### [0-9]/{print substr($2,1,10); exit}' README.md)

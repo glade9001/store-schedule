@@ -545,12 +545,34 @@ function onGradeChange(keepSel) {
   if (v === '-1') { box.innerHTML = '<div class="grade-warn">未投保：勞保、健保皆為 0。</div>'; return; }
   const g = grades[parseInt(v, 10)];
   if (!g) { box.innerHTML = ''; return; }
-  const health = noHealth ? 0 : n(g.healthEmp);
+  const d = formInsDays(), f = insAmounts(g, noHealth, depCount, d);
   box.innerHTML = `
-    <div class="grade-row"><span>勞保費（個人）</span><b>$${comma(g.laborEmp)}</b></div>
-    <div class="grade-row"><span>健保費（個人）</span><b>$${comma(health)}</b>${noHealth ? ' <span class="grade-tag">未投保</span>' : ''}</div>
-    ${depCount ? `<div class="grade-row"><span>眷屬健保 ×${depCount}</span><b>$${comma(health * depCount)}</b></div>` : ''}
-    <div class="grade-row muted"><span>雇主負擔：勞保 $${comma(g.laborEr)}・健保 $${comma(noHealth ? 0 : g.healthEr)}・勞退提撥 $${comma(g.pension)}</span></div>`;
+    ${d ? `<div class="grade-row"><span>${esc(d.why)}，勞保、勞退算 ${d.labor} 天${d.healthFull ? '' : '，健保退保當月免繳'}</span></div>` : ''}
+    <div class="grade-row"><span>勞保費（個人）</span><b>$${comma(f.laborInsurance)}</b></div>
+    <div class="grade-row"><span>健保費（個人）</span><b>$${comma(f.healthInsurance)}</b>${noHealth ? ' <span class="grade-tag">未投保</span>' : ''}</div>
+    ${depCount ? `<div class="grade-row"><span>眷屬健保 ×${depCount}</span><b>$${comma(f.dependentInsurance)}</b></div>` : ''}
+    <div class="grade-row muted"><span>雇主負擔：勞保 $${comma(f.laborEr)}・健保 $${comma(f.healthEr)}・勞退提撥 $${comma(f.pensionEr)}</span></div>`;
+}
+
+/**
+ * 薪資月份月中到職／離職的保費天數（算法同薪資頁 insDayPlan；2027-01-01）：{ym, labor, healthFull, why}，整月在職回 null。
+ * 從薪資帶入的人用帶來的天數（含離職，這頁沒有離職日）；到職日改過、或手動新增的人看到職日是不是在這個月中間。
+ */
+function insDaysOf(e, hireDate) {
+  const ym = sheet.salaryMonth; if (!ym) return null;
+  if (e && e.insDays && e.insDays.ym === ym && hireDate === (e.hireDate || '')) return e.insDays;
+  if (!hireDate || hireDate.slice(0, 7) !== ym || +hireDate.slice(8) <= 1) return null;
+  return { ym, labor: Math.max(1, 30 - +hireDate.slice(8) + 1), healthFull: true, why: `${+hireDate.slice(5, 7)}/${+hireDate.slice(8)} 到職` };
+}
+/** 編輯視窗目前填的到職日 → 天數 */
+function formInsDays() {
+  return insDaysOf((sheet.employees || []).find(x => x.id === editingEmpId), document.getElementById('eHire').value || '');
+}
+/** 級距＋天數 → 六個保費金額 */
+function insAmounts(g, noHealth, depCount, d) {
+  const r = v => d ? Math.round(n(v) * d.labor / 30) : n(v), h = noHealth || (d && !d.healthFull) ? 0 : 1;
+  return { laborInsurance: r(g.laborEmp), healthInsurance: h * n(g.healthEmp), dependentInsurance: h * n(g.healthEmp) * depCount,
+    laborEr: r(g.laborEr), healthEr: h * n(g.healthEr), pensionEr: r(g.pension) };
 }
 
 /** 調整人員順序（輪班表列序／出勤表與薪資單的頁序都吃這個） */
@@ -716,6 +738,7 @@ function openEmpEdit(id) {
   document.getElementById('eAnnUsed').value = e.annualUsed == null ? '' : e.annualUsed;
   document.getElementById('eWeekH').value = e.weekHours == null ? '' : e.weekHours;
   ['eHire', 'eAnnUsed', 'eWeekH'].forEach(id => { document.getElementById(id).oninput = onAnnInput; });
+  document.getElementById('eHire').onchange = () => onGradeChange(true);   // 到職日在薪資月份中間 → 保費按天數
   document.getElementById('eRole').value = e.role || '正職';
   set('eBase', e.baseSalary); set('eAttend', e.fullAttendBonus); set('eMgmt', e.mgmtBonus);
   set('eLaborAllow', e.laborAllowance); set('ePerf', e.performance); set('eOther', e.otherBonus);
@@ -786,21 +809,13 @@ function gradeFields() {
     insuranceGrade: v === '' ? null : parseInt(v, 10),
     dependentCount: depCount, healthUninsured: noHealth,
     laborInsurance: 0, healthInsurance: 0, dependentInsurance: 0,
-    laborEr: 0, healthEr: 0, pensionEr: 0,
+    laborEr: 0, healthEr: 0, pensionEr: 0, insDays: null,
   };
   if (v === '' || v === '-1') return base;
   const g = (insTable()?.grades || [])[parseInt(v, 10)];
   if (!g) return base;
-  const health = noHealth ? 0 : n(g.healthEmp);
-  return {
-    ...base,
-    laborInsurance: n(g.laborEmp),
-    healthInsurance: health,
-    dependentInsurance: health * depCount,
-    laborEr: n(g.laborEr),
-    healthEr: noHealth ? 0 : n(g.healthEr),
-    pensionEr: n(g.pension),
-  };
+  const d = formInsDays();
+  return { ...base, ...insAmounts(g, noHealth, depCount, d), insDays: d };
 }
 
 function deleteEmp() {
@@ -1221,13 +1236,17 @@ async function salaryRecsFor(nicks) {
   return out;
 }
 /** 薪資紀錄 → 盤點人員欄位（只取盤點薪資單有的欄位） */
-function salaryToSheet(r, part) {
+function salaryToSheet(r, part, ym) {
+  // 帶到的是薪資月份那一份 → 金額與天數照帶；退一個月才找到的 → 用整月金額（上個月月中到職的折扣不可帶過來）
+  const same = ym === sheet.salaryMonth, full = r.insFull || r;
+  if (!same && r.insFull) r = { ...r, ...r.insFull };
   const v = k => n(r[k]);
   const o = {
     personalSickLeave: Math.abs(v('personalSickLeave')), laborPension: v('laborPension'), otherDeduction: v('otherDeduction'),
     insuranceGrade: r.insuranceGrade == null ? null : +r.insuranceGrade,
     dependentCount: v('dependentCount'),
-    healthUninsured: r.insuranceGrade != null && r.insuranceGrade >= 0 && v('healthInsurance') === 0,
+    healthUninsured: r.insuranceGrade != null && r.insuranceGrade >= 0 && (!!r.healthUninsured || n(full.healthInsurance) === 0),   // 退保當月健保 0 元不是「未投保」
+    insDays: same && r.insDays ? { ym, labor: n(r.insDays.labor), healthFull: !!r.insDays.healthFull, why: r.insDays.why || '' } : null,
     laborInsurance: v('laborInsurance'), healthInsurance: v('healthInsurance'), dependentInsurance: v('dependentInsurance'),
     laborEr: v('laborEr'), healthEr: v('healthEr'), pensionEr: v('pensionEr'), insYear: r.insYear || null,
   };
@@ -1266,7 +1285,7 @@ async function confirmPickEmps() {
         personalSickLeave: 0, laborPension: 0, otherDeduction: 0,
         insuranceGrade: null, dependentCount: 0, healthUninsured: false,
         laborInsurance: 0, healthInsurance: 0, dependentInsurance: 0, laborEr: 0, healthEr: 0, pensionEr: 0,
-        ...(sr ? salaryToSheet(sr.rec, part) : {}),
+        ...(sr ? salaryToSheet(sr.rec, part, sr.from.slice(-7)) : {}),
         ...(sr ? { salaryFrom: sr.from } : {}),
       });
     });
