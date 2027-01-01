@@ -64,10 +64,10 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); font-family:
   padding: 8px 12px; display: flex; align-items: center; gap: 8px;
   flex-shrink: 0; flex-wrap: wrap;
 }
-.week-nav-btns { display: flex; align-items: center; gap: 6px; }
-.week-btn { background: #f1f3f4; border: none; border-radius: 8px; padding: 7px 12px; font-size: 13px; font-weight: 700; cursor: pointer; color: var(--text); }
+.week-nav-btns { max-width: 100%; display: flex; align-items: center; gap: 6px; }
+.week-btn { background: #f1f3f4; border: none; border-radius: 8px; padding: 7px 12px; font-size: 13px; font-weight: 700; cursor: pointer; color: var(--text); white-space: nowrap; flex-shrink: 0; }
 .week-btn:active { background: var(--border); }
-.week-input { border: 1.5px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 13px; font-weight: 700; outline: none; background: #f8fafc; }
+.week-input { min-width: 0; border: 1.5px solid var(--border); border-radius: 8px; padding: 6px 8px; font-size: 13px; font-weight: 700; outline: none; background: #f8fafc; }
 .week-input:focus { border-color: var(--primary); }
 .store-select { border: 1.5px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 13px; font-weight: 700; outline: none; background: #f8fafc; }
 .sync-status { font-size: 12px; font-weight: 600; color: var(--accent); margin-left: auto; display: flex; align-items: center; gap: 4px; }
