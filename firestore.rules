@@ -479,13 +479,48 @@ service cloud.firestore {
       allow read: if coll.matches('promo_(campaigns|batches|tickets|users|plan_logs|draws|wins|instant_draws)') && promoStaffOk(resource.data.get('storeName', ''));
     }
 
+    // ── 許願・回報（2027-01-01，wish-page.js）─────────────────
+    // wishes/{id}：本人只能新增（名字、門市要跟自己的帳號一致，狀態只能是 new）、看自己的；系統管理員看全部、只能改狀態與回覆。
+    // wishShots/{同一個 id}：截圖，要跟那一則同時建立；本人與系統管理員看得到，任何人都不能改。店長、加盟主看不到別人的。
+    // ⚠️ 兩個都必須被最下面的 catch-all 排除，否則任何登入者都能讀寫。
+    function wishAdmin() { return request.auth != null && myPerm() == 'admin'; }
+    match /wishes/{id} {
+      allow read: if request.auth != null && (resource.data.uid == request.auth.uid || wishAdmin());
+      // 編號只准英數：前端萬一把 id 放進 HTML，也不能夾帶程式碼；說有截圖就一定要同一批附上
+      allow create: if request.auth != null && id.matches('^[A-Za-z0-9]{1,40}$') && wishMine(request.resource.data)
+                    && (request.resource.data.hasShot == false || existsAfter(/databases/$(database)/documents/wishShots/$(id)));
+      allow update: if wishAdmin()
+                    && changedKeys().hasOnly(['status', 'reply', 'repliedAt'])
+                    && request.resource.data.status in ['doing', 'done', 'skip']
+                    && request.resource.data.reply is string && request.resource.data.reply.size() <= 500
+                    && request.resource.data.repliedAt == request.time;
+    }
+    function wishMine(d) {
+      let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return u.get('disabled', false) != true
+        && d.keys().hasOnly(['uid', 'empName', 'store', 'kind', 'text', 'hasShot', 'status', 'createdAt'])
+        && d.uid == request.auth.uid && d.empName == u.get('empName', '') && d.store == u.get('store', '')
+        && d.kind in ['idea', 'ux', 'bug'] && d.text is string && d.text.size() > 0 && d.text.size() <= 500
+        && d.hasShot is bool && d.status == 'new' && d.createdAt == request.time;
+    }
+    match /wishShots/{id} {
+      allow read: if request.auth != null && (resource.data.uid == request.auth.uid || wishAdmin());
+      allow create: if request.auth != null
+                    && request.resource.data.keys().hasOnly(['uid', 'img']) && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.img is string && request.resource.data.img.size() <= 700000
+                    && request.resource.data.img.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')
+                    && !exists(/databases/$(database)/documents/wishes/$(id))
+                    && getAfter(/databases/$(database)/documents/wishes/$(id)).data.uid == request.auth.uid
+                    && getAfter(/databases/$(database)/documents/wishes/$(id)).data.hasShot == true;
+    }
+
     match /{coll}/{docPath=**} {
-      allow read: if request.auth != null && coll != 'inspectionSheets' && coll != 'pushSubs' && !(coll in ['employees', 'settings', 'salaryAck', 'salaryAckSig', 'featureUsage', 'empBirth', 'birthdayLog']) && coll != 'stores' && !coll.matches('gb_.*') && !coll.matches('promo_.*') && coll != 'users' && coll != 'account' && coll != 'storeMemos' && !coll.matches('city[A-Z].*') && !coll.matches('schedule(Shares|Changes)') && coll != 'salaryEditLog';
-      allow update, delete: if request.auth != null && coll != 'inspectionSheets' && coll != 'pushSubs' && !(coll in ['employees', 'settings', 'salaryAck', 'salaryAckSig', 'featureUsage', 'empBirth', 'birthdayLog']) && coll != 'stores' && !coll.matches('gb_.*') && !coll.matches('promo_.*') && coll != 'users' && coll != 'account' && coll != 'storeMemos' && !coll.matches('city[A-Z].*') && !coll.matches('schedule(Shares|Changes)') && coll != 'salaryEditLog';
+      allow read: if request.auth != null && coll != 'inspectionSheets' && coll != 'pushSubs' && !(coll in ['employees', 'settings', 'salaryAck', 'salaryAckSig', 'featureUsage', 'empBirth', 'birthdayLog', 'wishes', 'wishShots']) && coll != 'stores' && !coll.matches('gb_.*') && !coll.matches('promo_.*') && coll != 'users' && coll != 'account' && coll != 'storeMemos' && !coll.matches('city[A-Z].*') && !coll.matches('schedule(Shares|Changes)') && coll != 'salaryEditLog';
+      allow update, delete: if request.auth != null && coll != 'inspectionSheets' && coll != 'pushSubs' && !(coll in ['employees', 'settings', 'salaryAck', 'salaryAckSig', 'featureUsage', 'empBirth', 'birthdayLog', 'wishes', 'wishShots']) && coll != 'stores' && !coll.matches('gb_.*') && !coll.matches('promo_.*') && coll != 'users' && coll != 'account' && coll != 'storeMemos' && !coll.matches('city[A-Z].*') && !coll.matches('schedule(Shares|Changes)') && coll != 'salaryEditLog';
       // 打卡防偽：source=="app" 的打卡「只能」由 clockPunch callable(Admin SDK 略過規則)建立；
       //          客戶端不可直接寫入假打卡。管理者補登(source=manual)、缺卡(source=system)、其他無 source 的建立照常。
       // ⚠️ 必須用 .get('source','')：直接存取不存在的欄位會讓規則報錯而「拒絕」→ 會擋掉所有沒有 source 欄位的建立(薪資簽收/劃休/綁定…)
-      allow create: if request.auth != null && coll != 'inspectionSheets' && coll != 'pushSubs' && !(coll in ['employees', 'settings', 'salaryAck', 'salaryAckSig', 'featureUsage', 'empBirth', 'birthdayLog']) && coll != 'stores' && !coll.matches('gb_.*') && !coll.matches('promo_.*') && coll != 'users' && coll != 'account' && coll != 'storeMemos' && !coll.matches('city[A-Z].*') && !coll.matches('schedule(Shares|Changes)') && coll != 'salaryEditLog'
+      allow create: if request.auth != null && coll != 'inspectionSheets' && coll != 'pushSubs' && !(coll in ['employees', 'settings', 'salaryAck', 'salaryAckSig', 'featureUsage', 'empBirth', 'birthdayLog', 'wishes', 'wishShots']) && coll != 'stores' && !coll.matches('gb_.*') && !coll.matches('promo_.*') && coll != 'users' && coll != 'account' && coll != 'storeMemos' && !coll.matches('city[A-Z].*') && !coll.matches('schedule(Shares|Changes)') && coll != 'salaryEditLog'
                     && request.resource.data.get('source', '') != 'app';
     }
   }

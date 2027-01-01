@@ -326,6 +326,15 @@ async function loadPendingItems() {
     console.warn('代辦/公告讀取失敗:', e);
   }
 
+  // ===== 許願・回報（僅 admin）：還沒處理的件數 =====
+  try {
+    if(canSysConfig()) {
+      const ws = await withTimeout(window.db.collection('wishes').where('status', '==', 'new').get());
+      const bug = ws ? ws.docs.filter(d => d.data().kind === 'bug').length : 0;
+      if(ws && ws.size) pending.push({ type:'許願・回報', desc:`${ws.size} 則還沒處理${bug ? `・${bug} 則東西壞了` : ''}`, link:'wish.html', color: bug ? 'var(--danger)' : 'var(--primary)' });
+    }
+  } catch(e) { console.warn('許願讀取失敗:', e); }
+
   // ===== CITY手順（僅 admin）：待確認的同步變動、同步失敗、排程停擺 =====
   // 資料規則只讓 admin 讀 cityPending/cityMeta；筆數要數 cityPending 本身（cityMeta.pending 只在同步時更新）
   try {

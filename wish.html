@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" data-zoom>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>💡 許願・回報</title>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="ui-dialog.js?v=20270101zb"></script>
+<script src="firebase-init.js"></script>
+<style>
+:root { --primary:#1a73e8; --text:#1d2b3e; --muted:#5f6b7a; --border:#e2e8f0; --bg:#f2f5fa; }
+* { box-sizing:border-box; } [hidden] { display:none !important; }
+body { margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif; }
+button { font:inherit; color:inherit; cursor:pointer; touch-action:manipulation; } :focus-visible { outline:3px solid #8ab4f8; outline-offset:2px; }
+.ws-head { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:12px; background:#0e2140; color:#fff; padding:calc(8px + env(safe-area-inset-top,0px)) 16px 8px; }
+.ws-head h1 { margin:0; font-size:17px; font-weight:900; } .ws-head button { color:#fff; background:rgba(255,255,255,.14); border:0; border-radius:10px; min-height:44px; padding:0 14px; font-size:14px; font-weight:800; }
+main { max-width:640px; margin:0 auto; padding:14px 16px calc(28px + env(safe-area-inset-bottom,0px)); }
+.ws-tabs { display:flex; gap:8px; margin-bottom:12px; overflow-x:auto; } .ws-tabs button { flex-shrink:0; border:1px solid #d5deea; background:#fff; border-radius:99px; min-height:44px; padding:0 16px; font-size:14px; font-weight:800; } .ws-tabs .on { background:#1a5fc4; border-color:#1a5fc4; color:#fff; }
+.ws-card { background:#fff; border:1px solid var(--border); border-radius:16px; padding:15px; margin-bottom:12px; }
+.ws-lab { display:block; font-size:13px; font-weight:800; color:var(--muted); margin:0 0 9px; }
+.ws-kinds { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:16px; } .ws-kinds button { border:1.5px solid var(--border); background:#fff; border-radius:14px; padding:11px 2px; font-size:13px; font-weight:800; line-height:1.7; } .ws-kinds i { display:block; font-style:normal; font-size:23px; }
+.ws-kinds .on, .ws-acts .on { border-color:var(--primary); background:#e8f0fe; color:#1557b0; }
+textarea { display:block; width:100%; font:inherit; font-size:16px; line-height:1.6; color:inherit; border:1.5px solid #cbd5e1; border-radius:12px; padding:11px 12px; margin-bottom:12px; resize:vertical; background:#fff; }
+.ws-shot { width:100%; min-height:46px; border:1.5px dashed #b6c2d2; border-radius:12px; background:none; font-size:14px; font-weight:700; color:var(--muted); margin-bottom:14px; }
+.ws-main { width:100%; min-height:48px; border:0; border-radius:12px; background:var(--primary); color:#fff; font-size:16px; font-weight:900; } .ws-main:disabled { opacity:.55; }
+.ws-note { font-size:12px; color:var(--muted); line-height:1.6; text-align:center; margin:10px 0 0; }
+.ws-top { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; font-weight:700; color:var(--muted); margin-bottom:6px; }
+.ws-st { flex-shrink:0; border-radius:99px; padding:3px 10px; font-weight:800; background:#e8f0fe; color:#1557b0; } .ws-st.doing { background:#fff1e0; color:#a14a00; } .ws-st.done { background:#e6f4ea; color:#137333; } .ws-st.skip { background:#eef1f5; color:#475569; }
+.ws-text { margin:0; font-size:15px; font-weight:700; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; }
+.ws-reply { background:#f4f7fc; border-radius:10px; padding:9px 11px; margin-top:10px; font-size:13.5px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; } .ws-reply b { color:#1557b0; }
+.ws-img { border:0; background:#f4f7fc; border-radius:10px; min-height:44px; padding:0 12px; margin-top:10px; font-size:13px; font-weight:800; color:#1557b0; } .ws-pic { display:block; max-width:100%; border:1px solid var(--border); border-radius:10px; margin-top:10px; }
+.ws-acts { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:10px; } .ws-acts button { border:1.5px solid #cbd5e1; background:#fff; border-radius:11px; min-height:44px; font-size:14px; font-weight:800; } .ws-edit textarea { margin:10px 0; }
+.ws-empty { text-align:center; color:var(--muted); font-size:14px; line-height:1.8; padding:40px 12px; }
+#wsToast { position:fixed; left:50%; bottom:calc(28px + env(safe-area-inset-bottom,0px)); transform:translateX(-50%); background:#1d2b3e; color:#fff; border-radius:12px; padding:12px 18px; font-size:14px; font-weight:700; width:max-content; max-width:88vw; z-index:20; }
+</style>
+</head>
+<body>
+<div class="ws-head"><button type="button" onclick="location.href='home.html'">← 首頁</button><h1>許願・回報</h1></div>
+<main><div class="ws-tabs" id="wsTabs"></div><div id="wsBody"><div class="ws-empty">讀取中…</div></div></main>
+<div id="wsToast" role="status" hidden></div>
+<script src="wish-page.js?v=20270101a"></script>
+</body>
+</html>

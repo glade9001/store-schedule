@@ -232,7 +232,34 @@ const seedBd=async()=>{for(const u of ['emp1','mgr1'])await call('PATCH','empBir
  const f=F({date:'2030-06-15',uid:'emp1',empName:'x',store:'美德'});f.fields.openedAt={nullValue:null};await call('PATCH','birthdayLog/2030-06-15_emp1','ADMIN',f);};
 async function openGift(uid){const name=`projects/${P}/databases/(default)/documents/birthdayLog/2030-06-15_emp1`;
  const r=await fetch(B+':commit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+jwt(uid)},body:JSON.stringify({writes:[{update:{name,fields:{}},updateMask:{fieldPaths:[]},updateTransforms:[{fieldPath:'openedAt',setToServerValue:'REQUEST_TIME'}],currentDocument:{exists:true}}]})});return r.status;}
-(async()=>{await seed();await seedPromo();await seedBd();let fail=0;
+// 許願・回報（2027-01-01）：文字＋截圖同一批寫入、伺服器時間
+async function commit(uid,writes){const h={'Content-Type':'application/json'};if(uid)h.Authorization='Bearer '+jwt(uid);
+ const r=await fetch(B+':commit',{method:'POST',headers:h,body:JSON.stringify({writes:writes.map(([path,o,times,mask])=>({update:{name:`projects/${P}/databases/(default)/documents/${path}`,fields:F(o).fields},
+  ...(mask?{updateMask:{fieldPaths:mask}}:{}),...(times?{updateTransforms:times.map(f=>({fieldPath:f,setToServerValue:'REQUEST_TIME'}))}:{}),...(mask?{}:{currentDocument:{exists:false}})}))})});return r.status;}
+const WU={w1:{permission:'employee',store:'美德',empName:'甲'},w2:{permission:'employee',store:'美德',empName:'乙'},wm:{permission:'manager',store:'美德',empName:'長'},wo:{permission:'owner',store:'美德',empName:'主'},wa:{permission:'admin',store:'美德',empName:'管'},wx:{permission:'employee',store:'美德',empName:'停',disabled:true},wn:{permission:'employee'}};
+const wish=(uid,x)=>({uid,empName:(WU[uid]||{}).empName||'',store:(WU[uid]||{}).store||'',kind:'idea',text:'想要行事曆',hasShot:false,status:'new',...x});
+const shot=(uid,x)=>({uid,img:'data:image/jpeg;base64,AAAA',...x});
+async function wishCases(){for(const k in WU)await call('PATCH','users/'+k,'ADMIN',F(WU[k]));await call('PATCH','wishes/s1','ADMIN',F({...wish('w1',{hasShot:true}),createdAt:'x'}));await call('PATCH','wishShots/s1','ADMIN',F(shot('w1')));
+ const C=[],c=(d,exp,uid,...w)=>C.push([d,exp,()=>commit(uid,w)]),g=(d,exp,path,uid)=>C.push([d,exp,async()=>uid?call('GET',path,uid):(await fetch(B+'/'+path)).status]),l=(d,exp,uid,f,coll)=>C.push([d,exp,()=>q(uid,coll||'wishes',f||[])]);
+ const T1=['createdAt'],R=['repliedAt'],M=['status','reply'];
+ c('員工送出',true,'w1',['wishes/a1',wish('w1'),T1]);c('店長送出',true,'wm',['wishes/a2',wish('wm'),T1]);c('帳號沒有名字門市的人送出',true,'wn',['wishes/a3',wish('wn'),T1]);
+ c('文字＋截圖一起送',true,'w1',['wishes/a4',wish('w1',{hasShot:true}),T1],['wishShots/a4',shot('w1')]);
+ c('大張截圖（68 萬字）',true,'w1',['wishes/a5',wish('w1',{hasShot:true}),T1],['wishShots/a5',shot('w1',{img:'data:image/jpeg;base64,'+'A'.repeat(679000)})]);
+ c('編號夾帶程式碼',false,'w1',["wishes/x'),alert(1),('",wish('w1'),T1]);c('說有截圖卻沒附',false,'w1',['wishes/d1',wish('w1',{hasShot:true}),T1]);c('截圖內容夾帶標籤',false,'w1',['wishes/d2',wish('w1',{hasShot:true}),T1],['wishShots/d2',shot('w1',{img:'data:image/jpeg;base64,AA"><script>'})]);
+ c('截圖超過上限',false,'w1',['wishes/b1',wish('w1',{hasShot:true}),T1],['wishShots/b1',shot('w1',{img:'data:image/jpeg;base64,'+'A'.repeat(700000)})]);
+ c('截圖不是圖片',false,'w1',['wishes/b2',wish('w1',{hasShot:true}),T1],['wishShots/b2',shot('w1',{img:'data:text/html;base64,AAAA'})]);
+ c('未登入送出',false,null,['wishes/b3',wish('w1'),T1]);c('冒用別人的帳號',false,'w1',['wishes/b4',wish('w2'),T1]);c('冒用別人的名字',false,'w1',['wishes/b5',wish('w1',{empName:'乙'}),T1]);c('門市亂填',false,'w1',['wishes/b6',wish('w1',{store:'錦花'}),T1]);
+ c('停用的帳號送出',false,'wx',['wishes/b7',wish('wx'),T1]);c('一送出就自己標做好了',false,'w1',['wishes/b8',wish('w1',{status:'done'}),T1]);c('夾帶假回覆',false,'w1',['wishes/b9',wish('w1',{reply:'假的'}),T1]);
+ c('空白內容',false,'w1',['wishes/c1',wish('w1',{text:''}),T1]);c('內容超過 500 字',false,'w1',['wishes/c2',wish('w1',{text:'字'.repeat(501)}),T1]);c('種類亂填',false,'w1',['wishes/c3',wish('w1',{kind:'x'}),T1]);c('時間自己填',false,'w1',['wishes/c4',wish('w1',{createdAt:'x'})]);
+ c('只塞截圖沒有內容',false,'w1',['wishShots/c5',shot('w1')]);c('把截圖塞進別人那則',false,'w2',['wishShots/a1',shot('w2')]);c('替自己舊的那則補塞截圖',false,'w1',['wishShots/a1',shot('w1')]);c('截圖掛別人名字',false,'w1',['wishes/c6',wish('w1',{hasShot:true}),T1],['wishShots/c6',shot('w2')]);
+ for(const [n,u,e] of [['本人','w1',true],['同事','w2',false],['本店店長','wm',false],['加盟主','wo',false],['系統管理員','wa',true],['未登入',null,false]]){g(n+'讀內容',e,'wishes/s1',u);g(n+'讀截圖',e,'wishShots/s1',u);}
+ l('本人查自己的',true,'w1',[['uid','w1']]);l('員工查全部',false,'w1');l('員工查別人的',false,'w2',[['uid','w1']]);l('店長查全部',false,'wm');l('加盟主查全部',false,'wo');l('系統管理員查全部',true,'wa');l('系統管理員查還沒處理',true,'wa',[['status','new']]);l('員工查全部截圖',false,'w1',[],'wishShots');
+ const up=(o,t,m)=>['wishes/s1',o,t,m];
+ c('本人改狀態',false,'w1',up({status:'done',reply:'x'},R,M));c('店長回覆',false,'wm',up({status:'done',reply:'x'},R,M));c('加盟主回覆',false,'wo',up({status:'done',reply:'x'},R,M));c('本人改自己寫的字',false,'w1',up({text:'改'},null,['text']));
+ c('系統管理員改別人寫的字',false,'wa',up({text:'改',status:'done',reply:'x'},R,['text',...M]));c('系統管理員狀態亂填',false,'wa',up({status:'zzz',reply:'x'},R,M));c('系統管理員回覆沒帶時間',false,'wa',up({status:'done',reply:'x'},null,M));c('系統管理員回覆',true,'wa',up({status:'doing',reply:'好'},R,M));c('系統管理員再改成做好了',true,'wa',up({status:'done',reply:'好了'},R,M));
+ C.push(['本人刪除',false,()=>call('DELETE','wishes/s1','w1')],['本人換掉截圖',false,()=>call('PATCH','wishShots/s1','w1',F(shot('w1')))],['系統管理員換掉截圖',false,()=>call('PATCH','wishShots/s1','wa',F(shot('w1')))],['同事刪截圖',false,()=>call('DELETE','wishShots/s1','w2')]);
+ let bad=0;for(const [d,exp,f] of C){const st=await f(),pass=(st<300)===exp;if(!pass)bad++;console.log(pass?'✅':'❌','許願 '+d,'→',st<300?'允許':'拒絕',`(${st})`);}return bad;}
+(async()=>{await seed();await seedPromo();await seedBd();let fail=0;fail+=await wishCases();
  for(const [d,u,c,f,exp] of QT){const st=await q(u,c,f);const ok=st<300;const pass=ok===exp;if(!pass)fail++;console.log(pass?'✅':'❌',d,'→',ok?'允許':'拒絕',`(${st})`);}
  for(const [d,m,p,u,b,mask,exp] of T){let st;if(u===null){const r=await fetch(B+'/'+enc(p));st=r.status}else st=await call(m,p,u,b,mask);const ok=st<300||st===404; /* 404＝規則放行、只是文件不存在 */const pass=ok===exp;if(!pass)fail++;console.log(pass?'✅':'❌',d,'→',ok?'允許':'拒絕',`(${st})`);}
  for(const [d,u,exp] of [['壽星 同事替別人拆','rl1',false],['壽星 本人拆禮物','emp1',true],['壽星 本人重拆（改開啟時間）','emp1',false]]){const st=await openGift(u);const pass=(st<300)===exp;if(!pass)fail++;console.log(pass?'✅':'❌',d,'→',st);}

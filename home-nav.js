@@ -48,6 +48,8 @@ var HOME_FEATURES = [
   // 作帳人員（店長在每日營業頁指派，2026-10-11）：獨立一區「作帳人員限定」；店長以上走「營運」那一項
   { id: 'dailySalesInput', group: 'acct', icon: '🧾', label: '輸入營業額', sub: '早班日結後輸入營業額、來客數', go: 'daily-sales.html', show: function () { return !hnIsLead() && HN_DS_INPUTTER; }, kw: '營業額 來客 日結' },
   { id: 'todo',      group: 'me', icon: '✅', label: '代辦清單',   sub: '待辦事項與公告',           go: 'todo.html', kw: '待辦 公告' },
+  // 許願・回報（2027-01-01）：寫的內容只有本人和系統管理員看得到
+  { id: 'wish',      group: 'me', icon: '💡', label: '許願・回報', sub: '想要的功能、哪裡不好用', go: 'wish.html', isNew: '2027-01-01', kw: '建議 意見 壞掉 問題 回饋' },
   // 即期品檢查（2026-12-28，先限美德）：門市清單在 shelf-check-core.js shStores()
   { id: 'shelfCheck', group: 'me', icon: '🏷️', label: '即期品檢查', sub: '哪一架最久沒挑、挑完打勾', go: 'shelf-check.html', show: function () { return typeof shStores === 'function' && (hnIsOwner() || shStores().indexOf(currentUser?.store) >= 0); }, kw: '即期 效期 過期 貨架 清潔' },
   // ── 管理（店長以上）──
@@ -391,6 +393,7 @@ function closeNavDrawer() {
   if (d) { d.classList.remove('active'); d.setAttribute('aria-hidden', 'true'); }
 }
 
+function hnNewTag(f) { return f.isNew ? '<span data-new="' + f.isNew + '" data-new-id="' + f.id + '"></span>' : ''; }   // 字由 new-tag.js 補上
 function hnItemHtml(f, favs, showGroup) {
   var kind = hnFavKind(f);
   var on = kind && favs[kind].indexOf(f.id) >= 0;
@@ -403,7 +406,7 @@ function hnItemHtml(f, favs, showGroup) {
   var tierTag = f.tier ? '<span class="nd-tier">' + HN_TIER_LABEL[f.tier] + '</span>' : '';
   return '<div class="nd-item' + (f.danger ? ' danger' : '') + tierCls + (hnLocked(f.id) ? ' nd-lock' : '') + '" role="button" tabindex="0"' + (hnLocked(f.id) ? ' aria-disabled="true"' : '') + ' data-fid="' + f.id + '" onclick="hnGo(\'' + f.id + '\')" onkeydown="if(event.key===\'Enter\')hnGo(\'' + f.id + '\')">' +
     '<span class="nd-ic">' + f.icon + '</span>' +
-    '<span class="nd-text"><span class="nd-label">' + f.label + tierTag + '</span><span class="nd-sub">' + (g ? g.title + '・' : '') + f.sub + '</span></span>' +
+    '<span class="nd-text"><span class="nd-label">' + f.label + hnNewTag(f) + tierTag + '</span><span class="nd-sub">' + (g ? g.title + '・' : '') + f.sub + '</span></span>' +
     (f.href ? '<span class="nd-ext" aria-hidden="true">↗</span>' : '') + star + '</div>';
 }
 
@@ -414,7 +417,7 @@ function hnTileHtml(f, favs) {
   var on = favs[hnFavKind(f)].indexOf(f.id) >= 0;
   return '<div class="nd-item nd-tile' + (f.tier ? ' tier-' + f.tier : '') + (hnLocked(f.id) ? ' nd-lock' : '') + '" role="button" tabindex="0"' + (hnLocked(f.id) ? ' aria-disabled="true"' : '') + ' data-fid="' + f.id + '" title="' + f.sub + '" onclick="hnGo(\'' + f.id + '\')" onkeydown="if(event.key===\'Enter\')hnGo(\'' + f.id + '\')">' +
     '<span class="nd-ic">' + f.icon + (hnGroupHasPending([f]) ? '<i class="nd-pdot" aria-label="有待處理"></i>' : '') + '</span>' +
-    '<span class="nd-label">' + f.label + '</span>' +
+    '<span class="nd-label">' + f.label + hnNewTag(f) + '</span>' +
     '<button class="nd-star' + (on ? ' on' : '') + '" onclick="event.stopPropagation();hnToggleFav(\'' + f.id + '\')" aria-label="' + (on ? '從首頁移除' : '加到首頁') + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + (on ? '★' : '☆') + '</button></div>';
 }
 function hnGridHtml(items, favs) { return '<div class="nd-grid">' + items.map(function (f) { return hnTileHtml(f, favs); }).join('') + '</div>'; }
@@ -472,6 +475,7 @@ function renderNavDrawer() {
     html += rows();
   });
   body.innerHTML = html;
+  if (typeof newTagApply === 'function') newTagApply();
 }
 
 async function hnToggleFav(id) {
