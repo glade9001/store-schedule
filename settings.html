@@ -129,6 +129,14 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
         </div>
         <div class="menu-item-arrow">›</div>
       </div>
+        <div id="itemRemind" class="menu-item" onclick="window.location.href='clock.html?set=1&ref=settings'">
+          <div class="menu-item-icon" style="background:#fff3e0;">⏰</div>
+          <div class="menu-item-text">
+            <div class="menu-item-title">打卡提醒</div>
+            <div class="menu-item-sub">上班前幾分鐘提醒、下班提醒</div>
+          </div>
+          <div class="menu-item-arrow">›</div>
+        </div>
       <div id="itemA2hs" class="menu-item" style="display:none;" onclick="openA2hsGuide()">
         <div class="menu-item-icon" style="background:#e6f4ea;">📲</div>
         <div class="menu-item-text">
@@ -168,6 +176,22 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
       <div id="shareList" style="margin-top:12px; font-size:13px;">載入中...</div>
     </div>
       <div class="menu-list" style="margin-bottom:16px;">
+        <div id="itemAttSet" class="menu-item" onclick="window.location.href='attendance.html?set=1&ref=settings'">
+          <div class="menu-item-icon" style="background:#fff3e0;">⏱️</div>
+          <div class="menu-item-text">
+            <div class="menu-item-title">遲到容許與缺卡通知<span class="perm-badge perm-manager">店長</span></div>
+            <div class="menu-item-sub">幾分鐘內不算遲到、要不要判斷缺卡</div>
+          </div>
+          <div class="menu-item-arrow">›</div>
+        </div>
+        <div id="itemAutoSet" class="menu-item" onclick="window.location.href='auto-schedule.html?ref=settings.html'">
+          <div class="menu-item-icon" style="background:#ede7f6;">🤖</div>
+          <div class="menu-item-text">
+            <div class="menu-item-title">自動排班設定<span class="perm-badge perm-manager">店長</span></div>
+            <div class="menu-item-sub">每天需要幾人、每個人能上的班</div>
+          </div>
+          <div class="menu-item-arrow">›</div>
+        </div>
         <div id="itemShift" class="menu-item" onclick="openStoreConfigModal()">
           <div class="menu-item-icon" style="background:#e8f0fe;">🔧</div>
           <div class="menu-item-text">
@@ -418,6 +442,6 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
 
 <script src="home-push.js"></script>
 <script src="ins-grades.js"></script>
-<script src="settings-page.js?v=20270101u"></script>
+<script src="settings-page.js?v=20270101x"></script>
 </body>
 </html>

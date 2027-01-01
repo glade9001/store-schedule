@@ -54,7 +54,7 @@ window.onload = async () => {
   const showEl=(id,ok)=>{const el=document.getElementById(id);if(el)el.style.display=ok?'':'none';};
   // 各設定項依權限顯示（分類分組）
   showEl('itemClock', canAdmin()); showEl('itemShare', canAdmin()); showEl('itemCity', canAdmin()); showEl('itemMaint', canAdmin()); showEl('itemLineKw', false);   /* 2026-11-08 使用者：LINE 群組關鍵字回覆用不到，先隱藏（程式保留） */ showEl('itemStats', canAdmin());
-  showEl('itemShift', canManager());
+  showEl('itemShift', canManager()); showEl('itemAttSet', canManager()); showEl('itemAutoSet', canManager());
   showEl('itemInsurance', canOwner()); showEl('itemHoliday', canOwner());
   showEl('itemChangelog', true);
   // 👤 我的：所有人都有；「加入主畫面」只對還沒裝成 App 的人顯示（同 ☰ 的判斷）
@@ -62,7 +62,7 @@ window.onload = async () => {
   if(canAdmin()){ loadScheduleShares(); loadMaintenanceState(); loadClockConfig(); loadCitySummary(); loadTourStats(); loadAppUsageStats(); }
   showEl('grpCost', canOwner()); if(canOwner()) loadCostEstimate();
   // 群組標題：該類任一項可見才顯示整組
-  [['grpOps',['itemClock','itemShare','itemShift','itemCity']],['grpPayLaw',['itemInsurance','itemHoliday']],['grpSystem',['itemMaint','itemLineKw','itemStats']]]
+  [['grpOps',['itemClock','itemShare','itemAttSet','itemAutoSet','itemShift','itemCity']],['grpPayLaw',['itemInsurance','itemHoliday']],['grpSystem',['itemMaint','itemLineKw','itemStats']]]
     .forEach(([g,items])=>{ const any=items.some(id=>{const el=document.getElementById(id);return el&&el.style.display!=='none';}); showEl(g,any); });
 
   hideLoading();

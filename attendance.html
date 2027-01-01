@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#c2560a">
 <meta name="viewport" content="width=device-width, initial-scale=1.0" data-zoom>
-<link rel="stylesheet" href="tap.css">
+<link rel="stylesheet" href="tap.css?v=20270101x">
 <title>🗂️ 出勤管理</title>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
@@ -49,10 +49,23 @@ html,body{height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang 
 <body>
 <div id="loadingOverlay"><div class="spinner"></div><div id="loadingText">載入中…</div></div>
 <div class="header">
-  <button class="header-back" onclick="window.location.href='home.html'">← 首頁</button>
+  <button class="header-back" id="hdBack" onclick="window.location.href='home.html'">← 首頁</button>
   <div class="header-title">🗂️ 出勤管理</div>
+  <button class="hd-gear" id="gearBtn" style="display:none;" onclick="openAttSet()" aria-label="出勤設定">⚙️<span data-new="2027-01-01"></span></button>
 </div>
 <div class="wrap" id="wrap"></div>
+<!-- ⚙️ 出勤設定：遲到容許、打卡通知（2027-01-01 從單日頁面收進來） -->
+<div class="gear-mask" id="attSetModal" onclick="if(event.target===this)closeAttSet()">
+  <div class="gear-box">
+    <div class="gear-title" id="attSetTitle"></div>
+    <label class="gear-row">遲到容許 <input type="number" id="tolInput" min="0" max="60" inputmode="numeric"> 分鐘</label>
+    <p class="gear-note">這個時間以內顯示警告，不算遲到。</p>
+    <label class="gear-row"><input type="checkbox" id="notifyChk"> 判斷缺卡並通知</label>
+    <p class="gear-note">關閉後，這家店不判缺卡、也不發缺卡通知；打卡照常。</p>
+    <button class="gear-ok" onclick="saveAttSet()">儲存</button>
+    <button class="gear-no" onclick="closeAttSet()">取消</button>
+  </div>
+</div>
 <!-- 修改／註銷 打卡 modal -->
 <!-- 店長代補（2026-09-16）：員工沒補時，由店長代為補登，紀錄上留「代補」記號 -->
 <div id="proxyModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9000;align-items:center;justify-content:center;padding:16px;">
@@ -106,6 +119,7 @@ html,body{height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang 
     <div style="font-size:12px;color:#94a3b8;margin-top:10px;line-height:1.5;">⚖️ 依勞基法，打卡紀錄不可直接刪除。修改／註銷皆保留原始時間並記錄操作者、原因與時間備查。</div>
   </div>
 </div>
-<script src="attendance-page.js?v=20270101u"></script>
+<script src="new-tag.js?v=20270101w"></script>
+<script src="attendance-page.js?v=20270101x"></script>
 </body>
 </html>

@@ -36,8 +36,12 @@ window.onload=async()=>{
   STORES=(appConfig.stores||[]).filter(s=>s!=='人力支援');
   curStore = isAdminOwner()? (STORES[0]||currentUser.store||'') : (currentUser.store||'');
   renderBar();
+  document.getElementById('gearBtn').style.display='';
   await load();
   hideLoading();
+  const q=new URLSearchParams(location.search);
+  if(q.get('ref')==='settings'){ const b=document.getElementById('hdBack'); b.textContent='← 設定'; b.onclick=()=>{location.href='settings.html';}; }
+  if(q.get('set')==='1') openAttSet();
 };
 
 function renderBar(){
@@ -53,25 +57,13 @@ function renderBar(){
     : `<option>${curEmp||'（載入中）'}</option>`;
   const empCtrl = viewMode==='emp' ? `<select id="empSel" onchange="curEmp=this.value;load();">${empOpts}</select>` : '';
   const mbtn=(m,l)=>`<button onclick="setMode('${m}')" style="flex:1;padding:8px 4px;border:1.5px solid ${viewMode===m?'var(--primary)':'var(--border)'};background:${viewMode===m?'var(--primary)':'#fff'};color:${viewMode===m?'#fff':'var(--text)'};border-radius:9px;font-size:12.5px;font-weight:800;cursor:pointer;">${l}</button>`;
-  const tolVal = tolOf(curStore);
-  const enableToggle = '';   // 2026-09-23：單店打卡開關已移除（打卡一律開啟）
-  const settings = viewMode==='day' ? `
-  <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:13px;flex-wrap:wrap;">
-    <span style="font-weight:800;">⏱️ 遲到容許值</span>
-    <input type="number" id="tolInput" min="0" max="60" value="${tolVal}" style="width:66px;padding:8px;border:1.5px solid var(--border);border-radius:8px;font-weight:700;">
-    <span>分（含以內顯示警告但算正常）</span>
-    <button onclick="saveTol()" style="background:var(--primary);color:#fff;border:none;border-radius:8px;padding:8px 12px;font-weight:800;font-size:12px;cursor:pointer;">儲存</button>
-  </div>
-  <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:13px;cursor:pointer;flex-wrap:wrap;">
-    <input type="checkbox" id="notifyChk" ${notifyOf(curStore)?'checked':''} onchange="saveNotify(this.checked)" style="width:18px;height:18px;">
-    <span style="font-weight:800;">🔔 打卡通知</span>
-    <span style="color:var(--muted);">（關閉後本店不判缺卡、不發缺卡通知，打卡功能照常。打卡成功不另外回執；未補登的缺卡每人最多 7 天提醒一次，補完即停）</span>
-  </label>` : '';
+  // 遲到容許、打卡通知收進右上角 ⚙️（2027-01-01）；通知關著時留一行，免得忘了為什麼沒有缺卡
+  const settings = notifyOf(curStore) ? '' : `<button onclick="openAttSet()" style="display:block;width:100%;text-align:left;background:#fff7ed;border:1.5px solid #fed7aa;color:#b45309;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px;font-weight:800;cursor:pointer;">🔕 ${curStore}目前不判缺卡、不發通知</button>`;
   document.getElementById('wrap').innerHTML = `<div class="bar">
     ${storeSel}${dateCtrl}${empCtrl}
   </div>
   <div style="display:flex;gap:6px;margin-bottom:12px;">${mbtn('day','📅 單日')}${mbtn('month','⚠️ 本月異常')}${mbtn('emp','👤 員工月表')}${mbtn('gap','⚖️ 工時差異')}</div>
-  ${enableToggle}${settings}
+  ${settings}
   <div id="reqs"></div><div id="sum"></div><div id="list"><div class="empty">載入中…</div></div>`;
 }
 async function setMode(m){
@@ -95,22 +87,28 @@ function empDisplay(name){ return dispMap[name] || (storeEmps.find(x=>x.name===n
 
 function tolOf(store){ const c=appConfig.clockIn||{}; const t=(c.tolByStore||{})[store]; return t!=null?t:(c.lateToleranceMin!=null?c.lateToleranceMin:10); }
 function notifyOf(store){ const c=appConfig.clockIn||{}; return (c.notifyByStore||{})[store]!==false; }
-async function saveNotify(on){
-  showLoading('儲存中…');
-  try{
-    await window.db.collection('settings').doc('globalConfig').update({['clockIn.notifyByStore.'+curStore]: !!on});
-    appConfig.clockIn=appConfig.clockIn||{}; appConfig.clockIn.notifyByStore=appConfig.clockIn.notifyByStore||{}; appConfig.clockIn.notifyByStore[curStore]=!!on;
-    hideLoading(); alert(`✅ 已${on?'開啟':'關閉'}「${curStore}」打卡通知`);
-  }catch(e){ hideLoading(); alert('儲存失敗：'+e.message); }
+// ⚙️ 出勤設定（這家店）：只寫有改的那一項
+function openAttSet(){
+  document.getElementById('attSetTitle').textContent='⚙️ '+curStore+' 出勤設定';
+  document.getElementById('tolInput').value=tolOf(curStore);
+  document.getElementById('notifyChk').checked=notifyOf(curStore);
+  document.getElementById('attSetModal').classList.add('active');
 }
-async function saveTol(){
-  const v=parseInt(document.getElementById('tolInput').value);
-  if(isNaN(v)||v<0||v>60){ alert('請輸入 0–60 的分鐘數'); return; }
+function closeAttSet(){ document.getElementById('attSetModal').classList.remove('active'); }
+async function saveAttSet(){
+  const raw=document.getElementById('tolInput').value.trim(), v=Number(raw), on=document.getElementById('notifyChk').checked;
+  if(!raw||!Number.isInteger(v)||v<0||v>60){ alert('遲到容許請輸入 0–60 的整數'); return; }
+  const store=curStore, upd={}, tolChg=v!==tolOf(store), ntChg=on!==notifyOf(store);
+  if(tolChg) upd['clockIn.tolByStore.'+store]=v;
+  if(ntChg) upd['clockIn.notifyByStore.'+store]=on;
+  if(!tolChg&&!ntChg){ closeAttSet(); return; }
   showLoading('儲存中…');
   try{
-    await window.db.collection('settings').doc('globalConfig').update({['clockIn.tolByStore.'+curStore]: v});
-    appConfig.clockIn=appConfig.clockIn||{}; appConfig.clockIn.tolByStore=appConfig.clockIn.tolByStore||{}; appConfig.clockIn.tolByStore[curStore]=v;
-    hideLoading(); alert(`✅ 已設定「${curStore}」遲到容許值：${v} 分`);
+    await window.db.collection('settings').doc('globalConfig').update(upd);
+    const c=appConfig.clockIn=appConfig.clockIn||{};
+    if(tolChg) (c.tolByStore=c.tolByStore||{})[store]=v;
+    if(ntChg) (c.notifyByStore=c.notifyByStore||{})[store]=on;
+    closeAttSet(); renderBar(); await load(); hideLoading();
   }catch(e){ hideLoading(); alert('儲存失敗：'+e.message); }
 }
 const REQ_REASON_LABELS={forgot:'忘記打卡', device:'手機沒帶／沒電', system:'打不進去（系統）', support:'支援他店不知在哪打', noshift:'沒排班但到場', wrongtime:'打卡時間錯誤', other:'其他'};

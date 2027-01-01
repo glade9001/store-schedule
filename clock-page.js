@@ -56,6 +56,9 @@ window.onload=async()=>{
   refreshGeoPerm();   // 讀定位權限狀態，供診斷顯示
   hideLoading();
   render();
+  { const q=new URLSearchParams(location.search);
+    if(q.get('ref')==='settings'){ const b=document.getElementById('hdBack'); b.textContent='← 設定'; b.onclick=()=>{location.href='settings.html';}; }
+    if(q.get('set')==='1') openRemindSet(); }
   if(!clockTimer) clockTimer=setInterval(tickClock,1000);
   locate();
   flushOffline(); // 有離線暫存則自動補傳
@@ -324,12 +327,23 @@ async function remindPushReady(){
   }catch(e){ return false; }
 }
 async function renderRemindPushHint(){
-  const el=document.getElementById('remPushHint'); if(!el) return;
-  const on=await remindPushReady();
-  el.innerHTML = on
-    ? '<span style="color:#137333;font-weight:700;">✅ 這台手機已開啟推播，會收到提醒</span>'
-    : '<span style="color:#c2410c;font-weight:700;">⚠️ 這台手機還沒開啟推播，勾了也收不到。</span> <a href="home.html" style="color:var(--primary);font-weight:800;">回首頁 ☰ →「設定」→「通知設定」開啟</a>';
+  const on=await remindPushReady(), el=document.getElementById('remPushHint'), w=document.getElementById('remPushWarn');
+  if(el) el.innerHTML = on
+    ? '<span style="color:#137333;font-weight:700;">✅ 這台手機收得到提醒</span>'
+    : '<span style="color:#c2410c;font-weight:700;">⚠️ 這台手機還沒開推播，收不到。</span> <a href="settings.html" style="color:var(--primary);font-weight:800;">去開啟</a>';
+  // 提醒開著、手機卻沒開推播：打卡頁留一行，其他時候不佔版面
+  if(w) w.innerHTML = !on && (remindPref.inBefore>0||remindPref.outRemind)
+    ? '<div class="card" style="padding:12px 14px;font-size:13px;font-weight:700;color:#c2410c;">⚠️ 這台手機收不到打卡提醒　<a href="settings.html" style="color:var(--primary);font-weight:800;">開啟推播</a></div>' : '';
 }
+// ⚙️ 打卡提醒設定
+function openRemindSet(){
+  document.getElementById('remIn').checked=remindPref.inBefore>0;
+  document.getElementById('remInMin').value=remindPref.inBefore>0?remindPref.inBefore:10;
+  document.getElementById('remOut').checked=!!remindPref.outRemind;
+  document.getElementById('remindModal').classList.add('active');
+  renderRemindPushHint();
+}
+function closeRemindSet(){ document.getElementById('remindModal').classList.remove('active'); }
 
 // 補登／修改申請（同 my-attendance：寫 attendanceRequests、店長審核）
 // 補登表單的判斷與資料組裝在 fix-request.js（跟我的出勤共用）；這裡只管開視窗與送出後的提示
@@ -417,19 +431,7 @@ function render(){
     <button onclick="openReqModal()" style="flex:1;padding:11px;background:#fff7ed;color:#c2410c;border:1.5px solid #fed7aa;border-radius:10px;font-size:14px;font-weight:800;cursor:pointer;">📝 補登／修改</button>
   </div>
 
-  <div class="card" style="padding:14px;">
-    <div style="font-size:13px;font-weight:800;color:var(--text-muted);margin-bottom:10px;">🔔 打卡提醒（依你的排班時間推播通知）</div>
-    <label style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;margin-bottom:10px;flex-wrap:wrap;">
-      <input type="checkbox" id="remIn" ${remindPref.inBefore>0?'checked':''} onchange="saveRemindPref()" style="width:18px;height:18px;">
-      上班前 <input type="number" id="remInMin" min="1" max="30" value="${remindPref.inBefore>0?remindPref.inBefore:10}" onchange="saveRemindPref()" style="width:56px;padding:5px;border:1.5px solid var(--border);border-radius:6px;text-align:center;font-weight:800;"> 分鐘提醒上班打卡
-    </label>
-    <label style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;">
-      <input type="checkbox" id="remOut" ${remindPref.outRemind?'checked':''} onchange="saveRemindPref()" style="width:18px;height:18px;">
-      下班時間提醒下班打卡
-    </label>
-    <div id="remPushHint" style="font-size:12px;margin-top:8px;line-height:1.6;"></div>
-    <div style="font-size:12px;color:var(--text-muted);margin-top:4px;line-height:1.5;">※ 兩項<b>預設都開啟</b>，不想收到可以取消勾選。上班前分鐘數上限 30 分；已經打過卡就不提醒，未排班的日子也不提醒。</div>
-  </div>
+  <div id="remPushWarn"></div>
   ${todayPunches.length?`<div class="card"><div style="font-size:13px;font-weight:800;color:var(--text-muted);margin-bottom:8px;">今日打卡</div>${plist}</div>`:''}
   <div style="padding:2px 10px 16px;">
     <div style="font-size:12px;font-weight:800;color:var(--text-muted);margin-bottom:5px;">💡 忘記打卡怎麼辦</div>

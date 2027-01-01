@@ -2729,9 +2729,9 @@ holidayHtml = `
 
   // ===== 人工核查提醒 =====
   const warningHtml = `
-    <div style="background:linear-gradient(135deg,#fffbeb,#fef3c7);border:1.5px solid #fcd34d;border-radius:var(--radius);padding:14px 16px;margin-bottom:10px;">
-      <div style="font-size:13px;font-weight:900;color:#92400e;margin-bottom:8px;">⚠️ 薪資核對提醒</div>
-      <div style="font-size:12px;color:#78350f;line-height:1.8;">
+    <details${(salaryData.status || 'draft') === 'draft' ? ' open' : ''} style="background:linear-gradient(135deg,#fffbeb,#fef3c7);border:1.5px solid #fcd34d;border-radius:var(--radius);padding:4px 16px;margin-bottom:10px;">
+      <summary style="font-size:13px;font-weight:900;color:#92400e;padding:10px 0;cursor:pointer;">⚠️ 薪資核對提醒</summary>
+      <div style="padding-bottom:10px;font-size:12px;color:#78350f;line-height:1.8;">
         本系統依排班記錄<strong>自動計算</strong>薪資，僅供參考，以下項目請<strong>務必人工確認</strong>：<br>
         <span style="display:flex;flex-direction:column;gap:2px;margin-top:4px;">
           <span>• 加班時數是否與實際相符（系統為排班推算，非打卡記錄）</span>
@@ -2741,7 +2741,7 @@ holidayHtml = `
           <span>• ${currentMonth >= HOL_PAY_FROM ? '國定假日上班的補休，送出薪資時自動發放' : '國定假日補休是否已在排班系統完成發放'}</span>
         </span>
       </div>
-    </div>`;
+    </details>`;
 
   el.innerHTML = flowHtml + warningHtml + (holidays.length > 0 ? `
     <div style="background:white;border-radius:var(--radius);padding:14px 16px;margin-bottom:10px;box-shadow:0 2px 8px rgba(0,0,0,0.06);">

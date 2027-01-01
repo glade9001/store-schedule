@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#c2560a">
 <meta name="viewport" content="width=device-width, initial-scale=1.0" data-zoom>
-<link rel="stylesheet" href="tap.css">
+<link rel="stylesheet" href="tap.css?v=20270101x">
 <title>🕐 打卡</title>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
@@ -62,8 +62,9 @@ html,body{height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang 
 <body>
 <div id="loadingOverlay"><div class="spinner"></div><div id="loadingText">載入中…</div></div>
 <div class="header">
-  <button class="header-back" onclick="window.location.href='home.html'">← 首頁</button>
+  <button class="header-back" id="hdBack" onclick="window.location.href='home.html'">← 首頁</button>
   <div class="header-title">🕐 打卡</div>
+  <button class="hd-gear" onclick="openRemindSet()" aria-label="打卡提醒設定">⚙️<span data-new="2027-01-01"></span></button>
 </div>
 <div class="wrap" id="wrap"></div>
 <div id="toast"></div>
@@ -80,6 +81,17 @@ html,body{height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang 
     <button id="otApplyBtn" onclick="otChooseApply()" style="width:100%;padding:12px;background:var(--primary);color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:800;cursor:pointer;margin-bottom:8px;">📝 我要申請加班</button>
     <button id="otPrivateBtn" onclick="otChoosePrivate()" style="width:100%;padding:11px;background:#f1f5f9;color:#334155;border:none;border-radius:10px;font-size:14px;font-weight:800;cursor:pointer;margin-bottom:8px;">否，僅到場／私事（不計工時）</button>
     <button onclick="otCancel()" style="width:100%;padding:9px;background:none;color:#94a3b8;border:none;font-size:13px;font-weight:700;cursor:pointer;">取消打卡</button>
+  </div>
+</div>
+<!-- ⚙️ 打卡提醒（2027-01-01 從打卡頁下方收進來） -->
+<div class="gear-mask" id="remindModal" onclick="if(event.target===this)closeRemindSet()">
+  <div class="gear-box">
+    <div class="gear-title">⚙️ 打卡提醒</div>
+    <label class="gear-row"><input type="checkbox" id="remIn" onchange="saveRemindPref()"> 上班前 <input type="number" id="remInMin" min="1" max="30" inputmode="numeric" onchange="saveRemindPref()"> 分鐘提醒</label>
+    <label class="gear-row"><input type="checkbox" id="remOut" onchange="saveRemindPref()"> 下班時間提醒</label>
+    <div id="remPushHint" style="font-size:13px;margin:8px 0;line-height:1.6;"></div>
+    <p class="gear-note">已經打過卡、當天沒排班，不會提醒。</p>
+    <button class="gear-ok" onclick="closeRemindSet()">完成</button>
   </div>
 </div>
 <div id="reqModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9500;align-items:center;justify-content:center;padding:18px;">
@@ -115,6 +127,7 @@ html,body{height:100%;background:var(--bg);font-family:"Noto Sans TC","PingFang 
   </div>
 </div>
 <script src="birthday.js?v=20261228e"></script>
-<script src="clock-page.js?v=20270101u"></script>
+<script src="new-tag.js?v=20270101w"></script>
+<script src="clock-page.js?v=20270101x"></script>
 </body>
 </html>
