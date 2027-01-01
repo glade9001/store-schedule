@@ -220,7 +220,7 @@ async function dsSave() {
     dsCache = {};
     dsRecent[date] = { date, sales, customers: cust, updatedBy: who, updatedByName: whoName };
     dsRenderMiss();
-    try { localStorage.removeItem('hdc6:' + dsStoreName); } catch (e) {} // 首頁每日營業卡（home-ds.js）回去馬上重算
+    try { localStorage.removeItem('hdc7:' + dsStoreName); } catch (e) {} // 首頁每日營業卡（home-ds.js）回去馬上重算
     dsToast('✅ 已儲存 ' + dsMd(date));
     await dsPickDate(date);
     if (dsRole === 'lead') await dsRenderTab();

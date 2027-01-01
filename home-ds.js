@@ -7,7 +7,7 @@
 // 每日營業頁存檔時會清掉該店快取（daily-sales-page.js），輸入完回首頁馬上看到新數字。
 // 比照 shift-utils.js：只有 function 與 var（前綴 hd），掛在首頁不會撞名。
 var HD_TTL = 30 * 60 * 1000;
-var HD_KEY = 'hdc6:';   // 快取鍵（資料格式改版就換名字，舊快取自然失效）
+var HD_KEY = 'hdc7:';   // 快取鍵（資料格式改版就換名字，舊快取自然失效）
 var hdBusy = false;
 
 function hdUser() { try { return currentUser; } catch (e) { return null; } }
@@ -98,7 +98,7 @@ async function hdCompute(store, ym) {
   return {
     lastD: lastD, days: ds.length, raw: raw, rem: rem,
     cust: cn ? cust / cn : null, ticket: cust ? cs / cust : null, custYoy: lcn >= 5 ? curPair / lcust - 1 : null,
-    yoy: pk >= 5 ? s1 / s0 - 1 : null,
+    yoy: pk >= 5 && s0 > 0 ? s1 / s0 - 1 : null, yoyNow: s1, yoyLast: s0,   // 同樣有填的天數、都扣掉大單多出的金額
     needTgt: rem > 0 && tgt != null ? (tgt * n - cum) / rem : null,
     needLy: rem > 0 && lyOk ? (lyAll - cum) / rem : null,
     proj: proj, early: early, tgtMonth: tgt != null ? tgt * n : null, beMonth: ev && ev.beSchedPds != null ? ev.beSchedPds * n : null,
@@ -197,28 +197,41 @@ function hdVal(m) { return m.v == null ? '—' : hdEsc(m.v) + (m.u ? '<small>' +
 function hdBar(v, max, tone) { return '<div class="hbTrack ' + (tone || '') + '"><i style="width:' + Math.max(0, Math.min(100, v / max * 100)).toFixed(1) + '%"></i></div>'; }
 /** 月底達標那一格的判斷句 */
 function hdState(x, m) { return m.valTone === 'up' ? (x.rem > 0 ? '照現在走會達標' : '本月達標') : m.sub; }
-/** 收合時就看得到的三個數字 */
+/** 比去年同期（364 天前同星期，2026-10-11 起的口徑）：{t 文字, c 顏色}；資料不到 5 天回 null */
+function hdYoy(x) {
+  if (x.yoy == null) return null;
+  var p = Math.abs(x.yoy * 100).toFixed(1), up = x.yoy >= 0;
+  return p === '0.0' ? { word: '持平', arrow: '', p: p, c: '' } : { word: up ? '成長' : '衰退', arrow: up ? '▲ ' : '▼ ', p: p, c: up ? 'up' : 'down' };
+}
+/** 收合時就看得到的三個數字（2027-01-01 使用者：比去年成長／衰退比達標率直覺） */
 function hdBrief(x) {
-  var m = hdMetrics(x), L = x.light;
-  return '<div class="hbSum"><div>' + hdEsc(m[0].name === '月底會不會達標' ? '月底達標' : m[0].name) + '<b class="' + (m[0].valTone || '') + '">' + hdVal(m[0]) + '</b></div>' +
+  var m = hdMetrics(x), L = x.light, y = hdYoy(x);
+  return '<div class="hbSum"><div>' + (y ? '比去年同期<b class="' + y.c + '">' + y.arrow + y.p + '<small>%</small></b>' : hdEsc(m[0].name === '月底會不會達標' ? '月底達標' : m[0].name) + '<b class="' + (m[0].valTone || '') + '">' + hdVal(m[0]) + '</b>') + '</div>' +
     '<div>' + hdEsc(m[1].name) + '<b class="' + (m[1].tone || '') + '">' + hdEsc(m[1].v) + (m[1].u === '萬' ? '<small>萬</small>' : '') + '</b></div>' +
     '<div>工時／上限<b class="' + (L ? HD_LT[L.level] || '' : '') + '">' + (L ? hdMoney(L.hours) + '<small>/ ' + hdMoney(L.capP) + '</small>' : '—') + '</b></div></div>';
 }
-/** 單店展開：會不會達標放最大，工時、來客各一格 */
+/** 單店展開：比去年成長／衰退放最大，達標縮在下面一行（成長也可能虧錢，不能拿掉） */
 function hdDetail(x) {
-  var m = hdMetrics(x), L = x.light, judged = !x.early && x.tgtMonth && x.proj != null, yo = x.yoy == null ? '' : '（比去年 ' + (x.yoy >= 0 ? '+' : '−') + Math.abs(x.yoy * 100).toFixed(1) + '%）';
-  return '<div class="hbHero"><div class="hbLine"><span>' + hdEsc(m[0].name) + '</span><span class="' + (m[0].valTone || '') + '">' + hdEsc(hdState(x, m[0])) + '</span></div>' +
-    '<div class="hbMain"><b class="hbBig ' + (m[0].valTone || '') + '">' + hdVal(m[0]) + '</b>' + (m[1].name === m[0].name ? '' : '<span class="hbNeed">' + (x.rem > 0 && m[1].k === 'target' && x.needTgt != null ? '剩 ' + x.rem + ' 天，每天要做到' : hdEsc(m[1].name)) + '<b class="' + (m[1].tone || '') + '">' + hdVal(m[1]) + '</b></span>') + '</div>' +
-    (x.tgtMonth ? hdBar(x.raw, x.tgtMonth, judged ? m[0].valTone : '') + '<div class="hbLine sm"><span>累計 ' + hdW1(x.raw) + ' 萬' + yo + '</span><span>目標 ' + hdW1(x.tgtMonth) + ' 萬</span></div>' : '') + '</div>' +
+  var m = hdMetrics(x), L = x.light, y = hdYoy(x), judged = !x.early && x.tgtMonth && x.proj != null, h;
+  var need = x.rem > 0 && x.needTgt != null ? '<div class="hbLine"><span>剩 ' + x.rem + ' 天，每天要做到</span><b class="' + (m[1].tone || '') + '">' + hdVal(m[1]) + '</b></div>' : '';
+  if (y) {
+    var mx = Math.max(x.yoyNow, x.yoyLast) || 1, bar = function (n, v, c) { return '<div class="hbCmp"><span>' + n + '</span><i class="' + c + '" style="width:' + (v / mx * 100).toFixed(1) + '%"></i><b>' + hdW1(v) + ' 萬</b></div>'; };
+    h = '<div class="hbLine"><span>營業額比去年同期</span></div><b class="hbBig ' + y.c + '">' + y.arrow + y.word + (y.c ? ' ' + y.p + '<small>%</small>' : '') + '</b>' + bar('今年', x.yoyNow, 'now') + bar('去年', x.yoyLast, '') +
+      '<div class="hbSub2"><div class="hbLine"><span class="' + (m[0].valTone || '') + '">' + (judged ? (x.rem > 0 ? '月底達標 ' : '本月達標 ') + m[0].v + '%・' + hdEsc(hdState(x, m[0]).replace(/^照現在走/, '')) : hdEsc(m[0].name) + ' ' + hdEsc(m[0].v) + ' ' + hdEsc(m[0].u || '')) + '</span></div>' + need + '</div>';
+  } else {
+    h = '<div class="hbLine"><span>' + hdEsc(m[0].name) + '</span><span class="' + (m[0].valTone || '') + '">' + hdEsc(hdState(x, m[0])) + '</span></div><b class="hbBig ' + (m[0].valTone || '') + '">' + hdVal(m[0]) + '</b>' + (need ? '<div class="hbSub2">' + need + '</div>' : '');
+  }
+  return '<div class="hbHero">' + h + '</div>' +
     '<div class="hbTwo"><div class="hbTile">' + (L ? '工時（排到 ' + hdMd(L.lastDate) + '）<b>' + hdMoney(L.hours) + '<small>/ ' + hdMoney(L.capP) + 'h</small></b>' + hdBar(L.hours, L.capP, HD_LT[L.level]) : '工時<b>—</b>還沒排班') + '</div>' +
     '<div class="hbTile">每天來客<b>' + hdVal(m[3]) + '</b><span class="' + (m[3].tone || '') + '">' + hdEsc(m[3].sub) + '</span></div></div>';
 }
 /** 兩家以上：一家一列直接比；走勢圖點單店才看 */
 function hdTable(stores, out, sameDay) {
-  return '<table class="hbTable"><thead><tr><th>門市</th><th>月底達標</th><th>每天要</th><th>工時／上限</th><th>來客</th></tr></thead><tbody>' + stores.map(function (s) {
-    var x = out[s], m = hdMetrics(x), L = x.light, c = x.custYoy;
+  return '<table class="hbTable"><thead><tr><th>門市</th><th>比去年</th><th>每天要</th><th>工時／上限</th><th>來客</th></tr></thead><tbody>' + stores.map(function (s) {
+    var x = out[s], m = hdMetrics(x), L = x.light, c = x.custYoy, y = hdYoy(x);
     return '<tr data-st="' + hdEsc(s) + '"><th>' + hdEsc(s) + (sameDay ? '' : '<small>填到 ' + hdMd(x.lastD) + '</small>') + '</th>' +
-      '<td class="' + (m[0].valTone || '') + '">' + hdVal(m[0]) + (x.early || !x.tgtMonth ? '<small class="nl">' + (x.early ? '推估' : '營業額') + '</small>' : '') + '</td>' +
+      (y ? '<td class="' + y.c + '">' + y.arrow + y.p + '%<small class="nl ' + (m[0].valTone || '') + '">' + (x.early || !x.tgtMonth ? '' : '達標 ') + hdEsc(m[0].v) + hdEsc(m[0].u || '') + (x.early ? ' 推估' : '') + '</small></td>'
+        : '<td class="' + (m[0].valTone || '') + '">' + hdVal(m[0]) + '<small class="nl">' + (x.early ? '月底推估' : x.tgtMonth ? '月底達標' : '營業額') + '</small></td>') +
       '<td class="' + (x.needTgt != null && x.needTgt <= 0 ? 'up' : '') + '">' + (x.rem > 0 && x.needTgt != null ? (x.needTgt <= 0 ? '已達標' : hdMoney(x.needTgt)) : '—') + '</td>' +
       '<td class="' + (L ? HD_LT[L.level] || '' : '') + '">' + (L ? hdMoney(L.hours) + '<small class="nl">/ ' + hdMoney(L.capP) + '</small>' : '—') + '</td>' +
       '<td>' + (x.cust ? hdMoney(x.cust) : '—') + (c == null ? '' : '<small class="nl ' + (c >= 0 ? 'up' : 'down') + '">' + (c >= 0 ? '▲ ' : '▼ ') + Math.abs(c * 100).toFixed(1) + '%</small>') + '</td></tr>';
@@ -289,7 +302,7 @@ function hdRender(card, u, stores, ym, out) {
   }).join('') + '</div>' : '';
   var tips = xs.map(function (x, j) { return x.tip ? '<div class="hbTip">' + (multi ? '<b>' + hdEsc(shown[j]) + '</b>　' : '') + hdEsc(x.tip) + '</div>' : ''; }).join('');
   var body;
-  if (!open) body = multi ? '<div class="hbSum">' + shown.map(function (s, j) { var m = hdMetrics(xs[j])[0]; return '<div>' + hdEsc(s) + (xs[j].early ? ' 推估' : xs[j].tgtMonth ? ' 達標' : ' 營業額') + '<b class="' + (m.valTone || '') + '">' + hdVal(m) + '</b></div>'; }).join('') + '</div>' : hdBrief(xs[0]);
+  if (!open) body = multi ? '<div class="hbSum">' + shown.map(function (s, j) { var m = hdMetrics(xs[j])[0], y = hdYoy(xs[j]); return '<div>' + hdEsc(s) + (y ? ' 比去年' : xs[j].early ? ' 推估' : xs[j].tgtMonth ? ' 達標' : ' 營業額') + '<b class="' + (y ? y.c : m.valTone || '') + '">' + (y ? y.arrow + y.p + '<small>%</small>' : hdVal(m)) + '</b></div>'; }).join('') + '</div>' : hdBrief(xs[0]);
   else if (multi) body = chips + hdTable(shown, out, sameDay) + tips;
   else {
     var x0 = xs[0], foot = [];
@@ -339,16 +352,16 @@ window.addEventListener('pagehide', function () { if (hdOpen && hdFold) hdFold()
     '.hbPick button.on{color:#fff;background:#1a5fc4;border-color:#1a5fc4}' +
     '.hbHero,.hbTile{background:#fff;border-radius:14px;padding:14px}.hbTile{padding:12px;font-size:12px;color:var(--mu);min-width:0}.hbTile span{font-weight:700}' +
     '.hbLine{display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:700;color:var(--mu)}.hbLine.sm{font-size:12px;margin-top:6px}' +
-    '.hbMain{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}' +
     '.hbBig{font-size:38px;font-weight:900;line-height:1.2;font-variant-numeric:tabular-nums}.hBoard .hbBig small{font-size:18px;color:inherit}' +
-    '.hbNeed{text-align:right;font-size:12px;color:var(--mu);padding-bottom:5px}.hbNeed b{display:block;font-size:20px;font-weight:900;color:var(--tx);font-variant-numeric:tabular-nums}' +
+    '.hbBig{display:block}.hbSub2{border-top:1px solid #e3ecf8;margin-top:12px;padding-top:10px;display:grid;gap:4px}.hbLine b{color:var(--tx);font-size:15px;font-weight:900}.hbLine b.up{color:var(--up)}' +
+    '.hbCmp{display:grid;grid-template-columns:30px 1fr 64px;gap:8px;align-items:center;font-size:12px;font-weight:700;color:var(--mu);margin-top:6px}.hbCmp i{display:block;height:10px;border-radius:6px;background:#9db9e3}.hbCmp i.now{background:#1a73e8}.hbCmp b{text-align:right;color:var(--tx)}' +
     '.hbTrack{height:8px;border-radius:8px;background:#d6e3f5;overflow:hidden;margin-top:8px;color:#1a73e8}.hbTrack i{display:block;height:100%;border-radius:8px;background:currentColor}' +
     '.hbTwo{display:grid;grid-template-columns:1fr 1fr;gap:10px}.hbTile b{display:block;font-size:22px;font-weight:900;color:var(--tx);margin:2px 0;font-variant-numeric:tabular-nums}' +
     '.hbTip{background:#fff;border-left:4px solid var(--warn);border-radius:10px;padding:10px 12px;font-size:13px;font-weight:600;line-height:1.6}' +
     '.hbTable{width:100%;border-collapse:collapse;background:#fff;border-radius:14px;overflow:hidden}.hbTable th,.hbTable td{padding:10px 4px;text-align:right;vertical-align:top}' +
     '.hbTable thead th{font-size:12px;font-weight:700;color:var(--mu);white-space:nowrap;padding-bottom:4px}.hbTable tr>:first-child{text-align:left;padding-left:12px}.hbTable tr>:last-child{padding-right:12px}' +
     '.hbTable tbody tr>*{border-top:1px solid #e3ecf8}.hbTable tbody th{font-size:14px;font-weight:800}.hbTable td{font-size:16px;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}' +
-    '.hbTable small{font-size:12px;font-weight:600}.hbTable small:not(.up):not(.down){color:var(--mu)}.hbTable th small,.hbTable small.nl{display:block;font-size:11px}' +
+    '.hbTable small{font-size:12px;font-weight:600}.hbTable small:not(.up):not(.down):not(.warn){color:var(--mu)}.hbTable th small,.hbTable small.nl{display:block;font-size:11px}' +
     '.hbTrendH{display:flex;align-items:center;gap:10px;margin-bottom:4px}.hbTrendH h3{margin:0;font-size:14px;font-weight:800}' +
     '.hbLeg{margin-left:auto;display:flex;gap:12px;font-size:12px;color:var(--mu)}.hbLeg span{display:flex;align-items:center;gap:5px}' +
     '.hbLeg i{display:inline-block;width:10px;height:10px;border-radius:2px;background:#9db9e3}.hbLeg i.line{width:14px;height:3px;background:var(--warn)}.hbLeg i.ly{width:14px;height:3px;background:var(--tx)}' +
