@@ -445,9 +445,12 @@ button.pd-row { cursor:pointer; }
 
 /* 頂部深藍帶：打卡卡跨在深藍與內容區的交界上 */
 .home-hero {
+  position: relative;
   margin: -16px -16px 14px; padding: 6px 16px 0;
   background: linear-gradient(to bottom, var(--navy) 0, var(--navy) 56%, transparent 56%);
 }
+/* iPhone 下拉回彈時，深藍帶上方接同色，不露出淺色底（2027-01-01） */
+.home-hero::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 100vh; background: var(--navy); pointer-events: none; }
 .home-clock {
   display: flex; align-items: center; gap: 12px; cursor: pointer;
   background: #1a73e8; color: #fff; border-radius: 18px; padding: 15px 14px 15px 16px;
