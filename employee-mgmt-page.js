@@ -76,9 +76,9 @@ async function loadSelfHireDate() {
 function _opName() { return currentUser?.displayName || currentUser?.empName || ''; }
 
 /** 存轉正日（空字串＝取消還沒生效的轉正）。最早到職日不動，特休年資讀取時才換（leave-rules.js lvEffHire） */
-async function _saveRegular(empName, date, force) {
+async function _saveRegular(empName, date) {
   const y = String(new Date().getFullYear()), lv = await lvLeavesSnap(empName, y), d = lv.exists ? lv.data() : {}, old = d.regularDate || '';
-  if(!date && (!old || (old <= lvLocalYmd() && !force))) return;   // 已經生效的轉正，不會因為後來轉回工讀就消失
+  if(!date && (!old || old <= lvLocalYmd())) return;   // 已經生效的轉正，不會因為後來轉回工讀就消失
   const first = d.firstHireDate || d.hireDate || '', ref = window.db.collection('employees').doc(empName).collection('leaves').doc(y);
   // 今年還沒有這份文件 → 統計欄一起放 0，不然健檢會當成跟帳本對不上
   const zero = (await ref.get()).exists ? {} : { usedAnnual: 0, earnedComp: 0, usedComp: 0 };
@@ -94,31 +94,15 @@ async function _saveRegular(empName, date, force) {
 let _tlEmp = null;
 async function openTimeline(empId, dispName) {
   _tlEmp = { id: empId, name: dispName || empId };
-  const body = document.getElementById('timelineBody'), fix = document.getElementById('timelineFix');
+  const body = document.getElementById('timelineBody');
   document.getElementById('timelineTitle').textContent = `${_tlEmp.name} 的異動紀錄`;
-  body.innerHTML = '<p class="et-empty">讀取中…</p>'; fix.style.display = 'none';
+  body.innerHTML = '<p class="et-empty">讀取中…</p>';
   openModal('timelineModal');
   try {
-    const t = await etLoad(empId, (appConfig.stores || []).filter(s => s !== '人力支援'));
+    const t = await etLoad(empId, (appConfig.stores || []).filter(s => s !== '人力支援'), currentUser);
     if(_tlEmp.id !== empId) return;
-    _tlEmp.data = t;
     body.innerHTML = etHtml(t.list);
-    fix.style.display = canOwner() && (t.regular || (t.role && t.role !== '工讀')) ? '' : 'none';
-    fix.textContent = t.regular ? '修改轉正日' : t.converted ? '⚠️ 補登轉正日（特休才會從轉正日算）' : '補登轉正日';
   } catch(e) { console.warn('時間軸讀取失敗', e); body.innerHTML = '<p class="et-empty">讀取失敗，請關掉再開一次</p>'; }
-}
-async function fixRegular() {
-  const e = _tlEmp, t = e && e.data; if(!t || !canOwner()) return;
-  const guess = t.regular || ((t.list.filter(x => x.type === 'regular').pop() || {}).date) || lvLocalYmd();
-  const v = await uiPrompt(`${e.name} 的轉正日\n\n特休會改從這天算年資。${t.regular ? '清空＝取消，改回從最早到職日算。' : ''}`, guess);
-  if(v === null || v === t.regular) return;
-  if(v && (!/^\d{4}-\d{2}-\d{2}$/.test(v) || (t.first && v <= t.first))) { showToast(`⚠️ 轉正日要晚於到職日 ${t.first}`); return; }
-  if(!v && !t.regular) return;
-  if(!(await uiConfirm(`${v ? `特休年資改從 ${v} 起算？` : `特休年資改回從 ${t.first} 起算？`}\n已經建立的特休批次不會跟著改，請到「特休管理」確認天數。`, { ok: '儲存' }))) return;
-  showLoading('儲存中...');
-  try { await _saveRegular(e.id, v, true); showToast('✅ 已更新'); await openTimeline(e.id, e.name); }
-  catch(err) { showToast('❌ 儲存失敗：' + err.message); }
-  hideLoading();
 }
 
 // ===== 個人資料視圖 =====
@@ -133,18 +117,6 @@ function loadSelfView() {
   document.getElementById('selfRoleInfo').textContent = ROLE_LABELS[currentUser.role] || currentUser.role || '管理者';
   document.getElementById('selfStoreInfo').textContent = currentUser.store || '全門市（無綁定）';
   loadSelfHireDate();
-  const linkStatus = currentUser.linked
-    ? `🔗 已連動排班系統（${currentUser.empName}）`
-    : `⚠️ 未連動排班系統`;
-  const storeEl = document.getElementById('selfStoreInfo');
-  const existing = storeEl.nextElementSibling;
-  if(existing && existing.dataset.linkStatus) existing.remove();
-  const div = document.createElement('div');
-  div.dataset.linkStatus = '1';
-  div.style.cssText = `font-size:12px; color:${currentUser.linked?'var(--accent)':'var(--warn)'}; margin-top:6px; font-weight:600;`;
-  div.textContent = linkStatus;
-  storeEl.insertAdjacentElement('afterend', div);
-
   // Google 綁定狀態
   const fbUser = firebase.auth().currentUser;
   const googleProvider = fbUser?.providerData?.find(p => p.providerId === 'google.com');

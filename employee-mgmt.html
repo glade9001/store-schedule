@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-title" content="莉學商行">
 <meta name="theme-color" content="#1a73e8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0" data-zoom>
-<link rel="stylesheet" href="tap.css">
+<link rel="stylesheet" href="tap.css?v=20270101ze">
 <title>👥 員工帳號管理</title>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
@@ -16,7 +16,7 @@
 <script src="ui-dialog.js?v=20270101zb"></script>
 <script src="firebase-init.js"></script>
 <script src="leave-rules.js?v=20270101zc"></script>
-<script src="emp-timeline.js?v=20270101zc"></script>
+<script src="emp-timeline.js?v=20270101ze"></script>
 <script src="leave-settle.js"></script>
 <script src="shift-utils.js?v=20261231b"></script>
 <script src="salary-calc.js?v=20270101z"></script>
@@ -397,7 +397,6 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
     <div class="modal-handle"></div>
     <div id="timelineTitle" style="font-size:18px;font-weight:900;margin-bottom:14px;"></div>
     <div id="timelineBody"></div>
-    <button id="timelineFix" style="display:none;width:100%;min-height:44px;margin-top:14px;border:1.5px solid #e0a46a;border-radius:12px;background:#fff7ed;color:#b45309;font-size:14px;font-weight:800;cursor:pointer;" onclick="fixRegular()"></button>
     <button class="cancel-btn" onclick="closeModal('timelineModal')">關閉</button>
   </div>
 </div>
@@ -451,6 +450,6 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
 <div class="toast" id="toast"></div>
 
 <script src="min-wage.js"></script>
-<script src="employee-mgmt-page.js?v=20270101zd"></script>
+<script src="employee-mgmt-page.js?v=20270101ze"></script>
 </body>
 </html>
