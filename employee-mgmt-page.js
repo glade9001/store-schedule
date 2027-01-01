@@ -80,7 +80,9 @@ async function _saveRegular(empName, date, force) {
   const y = String(new Date().getFullYear()), lv = await lvLeavesSnap(empName, y), d = lv.exists ? lv.data() : {}, old = d.regularDate || '';
   if(!date && (!old || (old <= lvLocalYmd() && !force))) return;   // 已經生效的轉正，不會因為後來轉回工讀就消失
   const first = d.firstHireDate || d.hireDate || '', ref = window.db.collection('employees').doc(empName).collection('leaves').doc(y);
-  await ref.set({ ...(first ? { hireDate: first } : {}), regularDate: date || firebase.firestore.FieldValue.delete() }, { merge: true });
+  // 今年還沒有這份文件 → 統計欄一起放 0，不然健檢會當成跟帳本對不上
+  const zero = (await ref.get()).exists ? {} : { usedAnnual: 0, earnedComp: 0, usedComp: 0 };
+  await ref.set({ ...zero, ...(first ? { hireDate: first } : {}), regularDate: date || firebase.firestore.FieldValue.delete() }, { merge: true });
   if(!date) for(let i = 1; i <= 5; i++) {   // 去年以前存的也要清，不然會再被沿用
     const p = await ref.parent.doc(String(+y - i)).get(); if(p.exists && p.data().regularDate) await p.ref.update({ regularDate: firebase.firestore.FieldValue.delete() });
   }
