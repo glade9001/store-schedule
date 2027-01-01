@@ -181,7 +181,12 @@ function renderTable() {
   document.getElementById('tableFoot').style.display = 'table-row-group';
 }
 
+/** 畫一顆格子：先照放大版畫（順便定好顏色樣式），整週檢視再換成精簡內容（schedule-v2-week.js） */
 function updateCellUI(btn, extraHtml='') {
+  drawCellFull(btn, extraHtml);
+  if(typeof wkOn === 'function' && wkOn()) wkDrawCell(btn, extraHtml);
+}
+function drawCellFull(btn, extraHtml='') {
   const s=btn.dataset.shift, h=btn.dataset.hours, l=btn.dataset.loc, n=btn.dataset.note;
   const isOT=(btn.dataset.ot==='true'), isHourly=(btn.dataset.hourly==='true'), w=btn.dataset.warn||'';
   const supportEmp=btn.dataset.support, approvalStatus=btn.dataset.approval;
@@ -189,7 +194,7 @@ function updateCellUI(btn, extraHtml='') {
   const isVirtual=btn.dataset.emp.startsWith('🆘');
   const hVal=parseFloat(h)||0;
 
-  btn.classList.remove('unfilled','zhi-xiu','pai-xiu','shift-night','shift-morning','conflict','annual-leave','comp-leave','wish-worked');
+  btn.classList.remove('unfilled','zhi-xiu','pai-xiu','shift-night','shift-morning','conflict','annual-leave','comp-leave','wish-worked','wish-open');
 
   let txt='';
   if(isVirtual && !supportEmp && s && s!=='排休' && s!=='指休') {
@@ -269,6 +274,7 @@ function updateCellUI(btn, extraHtml='') {
           lrColor = '#b45309'; lrBg = '#fff7ed';
           btn.classList.add('wish-worked');
         } else {
+          btn.classList.add('wish-open');
           lrLabel = lr.type==='annual'?'🏖️特休申請':lr.type==='comp'?'🗓️補休申請':`📝排休許願${partTxt?`(${partTxt})`:''}`;
         }
         // 排休：顯示順位 M/N（依 createdAt 先送先贏、同角色同日）→ 店長依序裁決
@@ -849,4 +855,6 @@ function updateWeekTotalCell() {
     <span style="color:#1a73e8;">週總工時：${r10(weekH)}h</span><br>
     <span style="color:#34a853;">${mLabel}月人力：$${monthCost.toLocaleString()}</span>
   </div>`;
+  const wkT = document.getElementById('wkTotal');   // 整週檢視沒有右邊那欄，改放在每日工時下面
+  if(wkT) wkT.innerHTML = `<div class="wk-total">${td.innerHTML}</div>`;
 }

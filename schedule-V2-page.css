@@ -237,3 +237,35 @@ th:first-child { background: #1557b0; z-index: 12; }
 .lb-bar .lb-head .lb-caret { flex: 0 0 auto; opacity: .6; font-size: 12px; }
 .lb-bar .lb-detail { padding: 0 14px 9px 36px; line-height: 1.75; font-weight: 500; }
 .lb-bar .lb-detail .lb-note { font-size: 12px; opacity: .75; margin-top: 2px; }
+
+/* ===== 手機「整週」檢視（schedule-v2-week.js，2027-01-01） ===== */
+.wk-toggle { display: flex; margin-left: auto; border: 1.5px solid var(--border); border-radius: 10px; overflow: hidden; flex-shrink: 0; }
+.wk-toggle button { border: none; background: #fff; color: var(--text-muted); min-height: 40px; padding: 0 12px; font-size: 13px; font-weight: 700; font-family: inherit; white-space: nowrap; cursor: pointer; }
+.wk-toggle button[aria-pressed="true"] { background: var(--primary); color: #fff; }
+.wk-toggle + .sync-status { margin-left: 0; }
+.wk-toggle[style*="none"] + .sync-status { margin-left: auto; }
+#wkTotal .wk-total { display: none; }
+.wk #wkTotal { padding: 8px 10px !important; text-align: right; vertical-align: top; }
+.wk #wkTotal .wk-total { display: block; }
+.wk table { min-width: 0; table-layout: fixed; }
+.wk th, .wk td { padding: 2px 1px; }
+.wk th { font-size: 12px; }
+.wk th:first-child, .wk td:first-child { width: 52px; min-width: 0; max-width: none; padding: 3px 1px; }
+.wk #wkTotal { width: auto; position: static; }
+.wk #headerRow > :nth-child(9), .wk #tableBody tr > :nth-child(9), .wk #weekTotalCell { display: none; }
+.wk #tableBody td:first-child { cursor: pointer; }
+.wk #tableBody td:first-child strong { font-size: 12px; overflow-wrap: anywhere; line-height: 1.25; }
+.wk .emp-cell { text-decoration: underline dotted #94a3b8; text-underline-offset: 3px; }
+.wk .sk-can { display: none; }
+.wk .total-row td:first-child { font-size: 11px !important; text-align: center !important; }
+.wk .cell-btn { height: 46px; min-height: 46px; padding: 0; font-size: 13px; line-height: 1.2; letter-spacing: -.3px; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.wk .cell-btn.shift-morning, .wk .cell-btn.shift-night { border-left-width: 3px !important; }
+.wk-main { max-width: 100%; }
+.wk-empty { color: #94a3b8; }
+.wk-sm { font-size: 11px; line-height: 1.15; letter-spacing: -.5px; display: inline-block; }
+.wk-tag { max-width: 100%; font-size: 11px; font-weight: 800; letter-spacing: -.5px; white-space: nowrap; overflow: hidden; }
+.wk-dot { position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; border-radius: 50%; background: #0284c7; }
+.wk .note-input { font-size: 11px; padding: 3px 1px; min-height: 40px; }
+.wk-sum { font-size: 15px; font-weight: 600; }
+.wk-sum div { font-size: 15px !important; line-height: 1.9 !important; }
+.wk-can { color: var(--text-muted); border-top: 1px solid var(--border); margin-top: 8px; padding-top: 6px; }

@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#1a73e8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<link rel="stylesheet" href="tap.css">
+<link rel="stylesheet" href="tap.css?v=20270101w">
 <title>📅 班表管理</title>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
@@ -24,7 +24,7 @@
 <script src="labor-budget.js"></script>
 <script src="comp-avail.js?v=20261231b"></script>
 <link rel="stylesheet" href="auto-schedule-draft.css?v=20270101u"><!-- 改樣式要一起改版本號：手機曾拿到新程式配舊樣式 -->
-<link rel="stylesheet" href="schedule-V2-page.css?v=20270101v">
+<link rel="stylesheet" href="schedule-V2-page.css?v=20270101w">
 </head>
 <body>
 
@@ -70,6 +70,10 @@
           <button class="week-btn" onclick="fetchAllStoreData()" style="font-size:16px; padding:7px 10px;">🔄</button>
         </div>
         <select id="storeSelector" class="store-select" onchange="onStoreChange()"></select>
+        <div class="wk-toggle" id="wkToggle" style="display:none;" role="group" aria-label="班表大小">
+          <button type="button" data-wk="1" onclick="wkSet(true)">整週<span data-new="2027-01-01"></span></button>
+          <button type="button" data-wk="0" onclick="wkSet(false)">放大</button>
+        </div>
         <div class="sync-status" id="syncStatus">
           <div class="sync-dot"></div>
           <span>已同步</span>
@@ -126,7 +130,7 @@
               <td id="dt-0">0</td><td id="dt-1">0</td><td id="dt-2">0</td><td id="dt-3">0</td>
               <td id="dt-4">0</td><td id="dt-5">0</td><td id="dt-6">0</td><td id="weekTotalCell" style="min-width:110px;text-align:left;vertical-align:top;padding:4px 6px;">本週總計</td>
             </tr>
-            <tr style="height:80px;"><td colspan="9"></td></tr>
+            <tr style="height:80px;"><td colspan="9" id="wkTotal"></td></tr>
           </tfoot>
         </table>
         <!-- 手機版單日／單人檢視容器（Phase 2）-->
@@ -350,15 +354,26 @@
 <!-- TOAST -->
 <div class="toast" id="toast"></div>
 
+<!-- 整週檢視：點員工名字看本週統計 -->
+<div class="modal-overlay" id="wkSumModal" onclick="if(event.target===this)this.classList.remove('active')">
+  <div class="modal-box">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="wkSumTitle"></div>
+    <div id="wkSumBody" class="wk-sum"></div>
+    <button class="modal-action" onclick="document.getElementById('wkSumModal').classList.remove('active')">關閉</button>
+  </div>
+</div>
 <script src="schedule-v2-page.js"></script>
 <script src="schedule-v2-leave.js"></script>
 <script src="schedule-v2-save.js?v=20270101u"></script>
 <script src="schedule-v2-emp.js?v=20270101a"></script>
-<script src="schedule-v2-views.js?v=20270101u"></script>
+<script src="schedule-v2-views.js?v=20270101w"></script>
 <script src="schedule-v2-holswap.js"></script>
-<script src="schedule-v2-table.js?v=20270101u"></script>
+<script src="schedule-v2-table.js?v=20270101w"></script>
 <script src="schedule-v2-summary.js?v=20270101u"></script>
 <script src="schedule-skill.js"></script>
+<script src="new-tag.js?v=20270101w"></script>
+<script src="schedule-v2-week.js?v=20270101w"></script>
 <script src="auto-schedule-draft.js"></script>
 </body>
 </html>

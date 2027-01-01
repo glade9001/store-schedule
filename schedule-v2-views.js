@@ -501,4 +501,5 @@ function updateViewToggleUI() {
     b.style.color      = on ? '#fff' : 'var(--text-muted)';
     b.style.fontWeight = on ? '800' : '600';
   });
+  if(typeof wkApply === 'function') wkApply();   // 「整週／放大」只在經典檢視出現
 }
