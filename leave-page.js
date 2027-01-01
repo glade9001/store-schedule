@@ -604,7 +604,7 @@ function renderPassbook(empName, canEdit) {
     const cc = compDataAll[empName]?.current;
     const out = !!(cc && cc.carriedOut && cc.remaining>0);
     if(out) carryNote = `<div class="pb-carry"><span>📌 今年剩的 ${cc.remaining} 天已遞延，${+cc.year+1}/12/31 前要休完</span>${canEdit?`<button class="pb-act" onclick="undoCompCarry('${en}',${cc.year})">取消遞延</button>`:''}</div>`;
-    hint = (out ? '' : `今年 12/31 前要休完`) + (bk.comp.pending>0 ? `${out?'':'・'}其中 ${bk.comp.pending} 天國定假日還沒到` : '');
+    hint = (out ? '' : `今年 12/31 前要休完`) + (bk.comp.pending>0 ? `${out?'':'・'}其中 ${bk.comp.pending} 天國定假日補休，隔天才能用` : '');
   }
 
   if(isA) carryNote = (batchesAll[empName]||[]).filter(b=>canUndoCarry(b) && (bk.annual.batchRem[b.id]||0)>0).map(b=>

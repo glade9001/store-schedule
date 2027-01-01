@@ -134,7 +134,7 @@ function pbAnnualBook(o) {
  * @param o.usage compUsage
  * @param o.prev  comp/{去年} 文件 {earned, used, carried, settled}
  * @param o.year  '2026'
- * @return {rows, balance, pending(今年還沒到的國定假日補休天數)}
+ * @return {rows, balance, pending(今年還不能用的國定假日補休天數)}
  */
 function pbCompBook(o) {
   var y = String(o.year), today = o.today, inY = function (d) { return String(d || '').slice(0, 4) === y; };
@@ -179,9 +179,9 @@ function pbCompBook(o) {
         row = { date: d, kind: 'void', title: src.title, delta: 0, sub: '已撤銷' + (x.e.cancel.savedBy ? '（' + x.e.cancel.savedBy + '）' : ''), struck: n };
       } else {
         bal += n;
-        var fut = r.source === 'holiday' && d > today;
+        var fut = r.source === 'holiday' && d >= today;   // 過了那天才能用（同 comp-avail.js、排班頁、劃休頁；使用者 2027-01-01）
         if (fut) pending += n;
-        row = { date: d, kind: 'grant', title: src.title, delta: n, sub: src.sub + (fut ? '・當天才能用' : ''), future: fut,
+        row = { date: d, kind: 'grant', title: src.title, delta: n, sub: src.sub + (fut ? '・隔天才能用' : ''), future: fut,
           earn: { ym: r.ym, ts: r.ts || null, date: r.date, source: r.source || '', note: r.note || '', days: n } };
       }
     } else if (x.k === 'cancel') {
