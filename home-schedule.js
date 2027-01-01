@@ -48,6 +48,7 @@ async function initApp() {
   checkSalaryAck(); // 背景檢查薪資待簽收，完成後顯示橫幅
   checkPnlPending(); // 背景檢查經營績效待輸入
   checkHireDateGate(); // 店長：補齊缺到職日的員工（強制）
+  checkPayDue(); // 加盟主：每月 1～5 號，三店薪資都送審了就每天提醒審核發布
   checkPnlAnomaly(); // 店長：經營績效資料異常提醒（如營業淨額多打一位數）
   checkLeaveHint(); // 背景檢查下週劃休提醒
 

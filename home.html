@@ -18,7 +18,7 @@
 <script src="firebase-init.js"></script>
 <script src="auth.js"></script>
 <script src="shift-utils.js?v=20261231b"></script>
-<link rel="stylesheet" href="home-page.css?v=20261230a">
+<link rel="stylesheet" href="home-page.css?v=20270101c">
 <link rel="stylesheet" href="home-push.css?v=20261230a">
 </head>
 <body>
@@ -110,6 +110,18 @@
     <div class="modal-sub" style="margin-bottom:16px;">請核對以下資料是否正確，有誤請聯絡店長修改。</div>
     <div id="obcInfo" style="text-align:left; background:#f8fafc; border-radius:12px; padding:14px 16px; font-size:15px; line-height:2;"></div>
     <button class="save-btn" style="margin-top:18px;" onclick="onboardConfirmOK()">資料正確，下一步 →</button>
+  </div>
+</div>
+
+<!-- ===== 加盟主：薪資審核發布提醒（每月 1～5 號，home-checks.js checkPayDue）===== -->
+<div class="modal-overlay" id="payDueModal" role="dialog" aria-modal="true" aria-labelledby="payDueTitle">
+  <div class="modal-box" style="max-width:400px; text-align:center;">
+    <div style="font-size:40px; margin-bottom:8px;">💰</div>
+    <div class="modal-title" id="payDueTitle"></div>
+    <div class="modal-sub" style="margin-bottom:14px;">三店都已送審</div>
+    <div id="payDueBody" style="margin-bottom:16px;"></div>
+    <button class="save-btn" id="payDueGo">去審核</button>
+    <button type="button" class="pd-later" onclick="closeModal('payDueModal')">稍後再說</button>
   </div>
 </div>
 
@@ -502,15 +514,15 @@
 <script src="comp-avail.js?v=20261231b"></script>
 <script src="home-page.js"></script>
 <script src="home-login.js"></script>
-<script src="home-checks.js"></script>
+<script src="home-checks.js?v=20270101c"></script>
 <script src="holidays.js"></script>
-<script src="home-schedule.js?v=20270101a"></script>
+<script src="home-schedule.js?v=20270101c"></script>
 <script src="home-calendar.js"></script>
 <script src="shelf-check-core.js"></script>
-<script src="home-pending.js?v=20270101b"></script>
+<script src="home-pending.js?v=20270101c"></script>
 <script src="home-preview.js"></script>
 <!-- ⚠️ home-nav.js 與 home-page.css 版本號要一起改：GitHub Pages 每個檔各自快取 10 分鐘，「新程式＋舊樣式」選單會變一欄（2026-12-30） -->
-<script src="home-nav.js?v=20261230a"></script>
+<script src="home-nav.js?v=20270101c"></script>
 <script src="home-tour.js"></script>
 <script src="home-push.js?v=20261230a"></script>
 <script src="birthday.js?v=20261228e"></script>

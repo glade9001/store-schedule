@@ -15,7 +15,7 @@ async function refreshHomeLive(force) {
     await Promise.race([loadPendingItems(), new Promise(res => setTimeout(res, 15000))]);
   } catch(e) { console.warn('首頁重新整理失敗', e); }
   finally { _homeRefreshing = false; }
-  checkSalaryAck(); checkPnlPending(); checkPnlAnomaly(); checkLeaveHint();
+  checkSalaryAck(); checkPnlPending(); checkPnlAnomaly(); checkPayDue(); checkLeaveHint();
   loadStats().catch(() => {});
   if (typeof hgLoad === 'function') hgLoad();
   if (typeof hdLoad === 'function') hdLoad();

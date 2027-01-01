@@ -363,3 +363,50 @@ async function ackSystemNotice(id) {
   const el = document.getElementById('sysNoticeOverlay');
   if(el) el.remove();
 }
+
+// ===== 加盟主：薪資該審核發布了（使用者 2027-01-01）=====
+// 每月 1～5 號，三店上個月薪資都已送審、還有沒發布的 → 每天第一次打開首頁跳一次視窗；全部發布就不再跳。
+const PAY_DUE_LAST_DAY = 5;
+/** 今天（YYYY-MM-DD）該提醒的薪資月份；不在 1～5 號回 '' */
+function payDueMonth(today) {
+  const [y, m, d] = today.split('-').map(Number);
+  if(d > PAY_DUE_LAST_DAY) return '';
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+}
+/** 每一店都送審了（含已發布），而且至少一店還沒發布 */
+function payDueReady(statuses) {
+  return statuses.length > 0 && statuses.every(s => ['submitted', 'approved', 'published'].includes(s)) && statuses.some(s => s !== 'published');
+}
+let _payDueBusy = false;
+async function checkPayDue(attempt) {
+  attempt = attempt || 0;
+  if(currentUser?.permission !== 'owner' || (_payDueBusy && !attempt)) return;
+  const today = lvLocalYmd(), ym = payDueMonth(today), key = 'payDueShown';
+  if(!ym) return;
+  try { if(sessionStorage.getItem('isPreviewMode') === '1' || localStorage.getItem(key) === today) return; } catch(e) {}
+  _payDueBusy = true;
+  try {
+    // 其他視窗（公告、生日、教學…）先看完再跳
+    if(hpBusy() || document.querySelector('#bdScene, #lineOffScreen.active')) {
+      if(attempt < 60) { setTimeout(() => checkPayDue(attempt + 1), 2000); return; }
+      _payDueBusy = false; return;
+    }
+    const stores = (appConfig.stores || []).filter(s => s && s !== '人力支援');
+    const snaps = await Promise.race([
+      Promise.all(stores.map(s => window.db.collection('stores').doc(s).collection('salary').doc(ym).get())),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))
+    ]);
+    const st = snaps.map(s => s.exists ? (s.data().status || 'draft') : 'draft');
+    _payDueBusy = false;
+    if(!payDueReady(st)) return;
+    const first = stores[st.findIndex(s => s !== 'published')];
+    const go = s => `location.href='salary.html?month=${ym}&store=${encodeURIComponent(s)}'`;
+    document.getElementById('payDueTitle').textContent = `${+ym.slice(5)} 月薪資等你審核發布`;
+    document.getElementById('payDueBody').innerHTML = stores.map((s, i) => st[i] === 'published'
+      ? `<div class="pd-row done"><b>${s}</b><span>✅ 已發布</span></div>`
+      : `<button type="button" class="pd-row" onclick="${go(s)}"><b>${s}</b><span>待審核 ›</span></button>`).join('');
+    document.getElementById('payDueGo').setAttribute('onclick', go(first));
+    openModal('payDueModal');
+    try { localStorage.setItem(key, today); } catch(e) {}
+  } catch(e) { _payDueBusy = false; console.warn('checkPayDue', e && e.message); }   // 讀不到就下次打開再試
+}
