@@ -309,7 +309,8 @@ function hnTrack(id) {
 // 只加記錄、不影響原本的點擊；卡片裡的關閉鈕（自己有動作的按鈕）不算。
 var HN_HOME_TRACK = [
   ['#homeClockCard', 'home_clock'], ['#attnMissPill,#attnAnomPill', 'home_attendance'], ['.attn-mine', 'home_missClock'], ['#leaveHintBanner', 'home_leaveReq'],
-  ['#salaryAckBanner', 'home_mySalary'], ['[onclick*="notifications.html"]', 'home_notice'], ['[onclick*="todo.html"]', 'home_todo'],
+  ['#salaryAckBanner', 'home_mySalary'], ['#dsHomeCard', 'home_board'], ['#pendingList .hq-row', 'home_pending'], ['#pendingMore', 'home_pendingMore'],
+  ['#pnlPendingBanner', 'home_pnl'], ['#homeNextWeekBanner', 'home_nextWeek'], ['#myCalToggleBtn', 'home_myCal'], ['#homeWeekShifts', 'home_myShift'], ['#statAnnualLeave,#statCompLeave', 'home_myLeave'], ['[onclick*="notifications.html"]', 'home_notice'], ['[onclick*="todo.html"]', 'home_todo'],
   ['a[href^="city.html"]', 'home_city'], ['a[href^="groupbuy.html"],[onclick*="groupbuy.html"]', 'home_groupbuy'],
 ];
 function hnHomeTrackId(t) {
@@ -344,8 +345,18 @@ function hnFlushTrack() {
   });
 }
 
+// 首頁卡片順序（2027-01-01 使用者看過點擊紀錄後定案）：員工先看自己的班、常用功能；店長以上先看要處理的事、經營看板。
+// 打卡、本人缺卡、還沒開通知固定在最上面，不在這裡排。
+function hnArrange() {
+  var page = document.getElementById('page-home'); if (!page) return;
+  (hnIsLead() ? ['pendingCard', 'announceBannerWrap', 'dsHomeCard', 'favPersonalCard', 'myShiftCard', 'homeTools', 'gbDashCard']
+    : ['announceBannerWrap', 'myShiftCard', 'favPersonalCard', 'pendingCard', 'homeTools', 'gbDashCard'])
+    .forEach(function (id) { var e = document.getElementById(id); if (e) page.appendChild(e); });
+}
+
 function initHomeNav() {
   hnResetIfOtherUser();
+  hnArrange(); pdLayout();
   setTimeout(hnFlushTrack, 3000);   // 回首頁時把上次記在手機的點擊送出
   renderQuickBtns();
   hnLoadDsInputter();

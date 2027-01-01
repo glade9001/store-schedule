@@ -20,7 +20,7 @@
 <script src="firebase-init.js"></script>
 <script src="auth.js"></script>
 <script src="shift-utils.js?v=20261231b"></script>
-<link rel="stylesheet" href="home-page.css?v=20270101y">
+<link rel="stylesheet" href="home-page.css?v=20270101zf">
 <link rel="stylesheet" href="home-push.css?v=20261230a">
 </head>
 <body>
@@ -228,45 +228,6 @@
         <button class="ps-btn" onclick="hpTurnOn()">開啟</button>
       </div>
 
-      <!-- 提醒膠囊：原本 6 條橫幅合成一排，依嚴重度排序＋底色（紅＝影響薪資／要處理、橘＝待你完成、黃＝期限提醒、藍＝通知、灰＝知悉、白＝邀請）。
-           各自的顯示邏輯不變（JS 仍以 style.display='flex' 開關同一批 id）。店長的門市缺卡／遲到早退由 updateHomeAttnAlert() 開關；
-           下週班表已發布取代 2026-09-02 砍掉的 LINE 推播，由 subscribeNextWeekPublish() 即時開關，關掉後記在 localStorage。 -->
-      <div class="pill-row" id="homePills">
-        <div id="attnMissPill" class="hpill hp-red" style="display:none;" onclick="window.location.href='attendance.html'">
-          <span class="dot d-red"></span><span class="hpill-t" id="attnMissText"></span>
-        </div>
-        <div id="pendingBadgeBar" class="hpill hp-red" style="display:none;" onclick="document.getElementById('pendingCard').scrollIntoView({behavior:'smooth'})">
-          <span class="dot d-red"></span><span class="hpill-t">待處理 <b id="pendingBadgeCount">0</b></span>
-        </div>
-        <div id="salaryAckBanner" class="hpill hp-org" style="display:none;" onclick="gotoSalaryAck()">
-          <span class="dot d-org"></span><span class="hpill-t">薪資待簽收（<span id="salaryAckMonths"></span>）</span>
-        </div>
-        <div id="pnlPendingBanner" class="hpill hp-org" style="display:none;" onclick="window.location.href='performance.html'">
-          <span class="dot d-org"></span><span class="hpill-t">績效待輸入（<span id="pnlPendingMonths"></span>）</span>
-        </div>
-        <div id="leaveHintBanner" class="hpill hp-yel" style="display:none;" onclick="window.location.href='leave-request.html'">
-          <span class="dot d-yel"></span><span class="hpill-t" id="leaveHintText">劃休開放中</span>
-          <button class="hpill-x" onclick="event.stopPropagation(); dismissLeaveHint();" aria-label="關閉">×</button>
-        </div>
-        <!-- 店長／加盟主：今天生日的人（birthday.js） -->
-        <div id="birthdayPill" class="hpill hp-yel" style="display:none;">
-          <span class="hpill-ic">🎂</span><span class="hpill-t" id="birthdayPillText"></span>
-        </div>
-        <div id="homeNextWeekBanner" class="hpill hp-blue" style="display:none;">
-          <span class="dot d-blue"></span><span class="hpill-t">下週班表已發布</span>
-          <button class="hpill-x" onclick="event.stopPropagation(); dismissNextWeekBanner();" aria-label="關閉">×</button>
-        </div>
-        <div id="attnAnomPill" class="hpill hp-gray" style="display:none;">
-          <span class="dot d-gray"></span><span class="hpill-t" id="attnAnomText"></span><span class="hpill-n" id="attnAnomUnread"></span>
-          <button class="hpill-x" id="attnAnomX" aria-label="標為已讀">×</button>
-        </div>
-        <!-- 手機＋從瀏覽器開才顯示（home-push.js）；有「還沒開通知」那條時先不顯示 -->
-        <div id="a2hsPill" class="hpill" style="display:none;" onclick="openA2hsGuide()">
-          <span class="hpill-ic">📲</span><span class="hpill-t">加入主畫面</span>
-          <button class="hpill-x" onclick="event.stopPropagation(); hideA2hsPill();" aria-label="隱藏 7 天">×</button>
-        </div>
-      </div>
-
       <div id="announceBannerWrap" style="display:none; margin-bottom:10px;">
         <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
           <div style="font-size:12px; font-weight:800; color:var(--text-muted); letter-spacing:0.5px;">📢 公告事項</div>
@@ -282,14 +243,12 @@
       <div class="card fav-card" id="favPersonalCard">
         <div class="fav-h"><span class="fav-t">常用功能</span><button class="fav-edit" onclick="openFavEditor()">編輯</button></div>
         <div class="fav-grid" id="grid-personal"></div>
-      </div>
-      <div class="card fav-card" id="mgmtSection" style="display:none;">
-        <div class="fav-h"><span class="fav-t">常用管理</span><button class="fav-edit" onclick="openFavEditor()">編輯</button></div>
-        <div class="fav-grid" id="grid-mgmt"></div>
+        <!-- 店長以上第二排：管理功能（2027-01-01 併成一張卡，原本是另一張「常用管理」） -->
+        <div id="mgmtSection" style="display:none; margin-top:8px;"><div class="fav-grid" id="grid-mgmt"></div></div>
       </div>
 
       <!-- 門市工具：快捷鍵（全員可見）。CITY手順、團購是自建頁，其餘是外部連結。工具變多時 .tool-row 會自動變成左右滑 -->
-      <div class="tool-shortcuts">
+      <div class="tool-shortcuts" id="homeTools">
         <div class="tool-title">門市工具</div>
         <div class="tool-row">
           <a class="tool-item" data-prestart-lock="1" href="city.html">
@@ -335,7 +294,7 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" id="myShiftCard">
         <div class="section-header">
           <div class="section-title" style="font-size:13px;">📅 我的班表</div>
           <button id="myCalToggleBtn" class="my-cal-toggle" onclick="toggleMyCalendar()">月曆</button>
@@ -360,22 +319,58 @@
           </div>
           <div class="my-cal-grid" id="myCalGrid"></div>
         </div>
+        <!-- 特休、補休、工時：一行小字，0 的不顯示（home-calendar.js） -->
+        <div id="statsArea" class="my-stats"></div>
       </div>
 
-      <div id="statsArea"></div>
-
+      <!-- 要處理的事（2027-01-01 首頁改版）：原本上方的提醒膠囊＋最下面的待處理事項合成一張，急的排前面、先列 3 件（home-pending.js pdLayout）。
+           提醒各自的顯示邏輯不變（JS 仍以 style.display='flex' 開關同一批 id）；紅＝影響薪資／要處理、橘＝待你完成、黃＝期限、藍＝通知、灰＝知悉、白＝邀請。 -->
       <div class="card" id="pendingCard">
-        <div class="section-header">
-          <div class="section-title">🔔 待處理事項</div>
-          <div style="display:flex; align-items:center; gap:10px;">
-            <span id="pendingCount" style="font-size:12px; color:var(--text-muted); font-weight:700;"></span>
-            <div class="section-more" onclick="window.location.href='todo.html'" style="font-size:12px; color:var(--primary);">代辦清單 →</div>
+        <div class="section-header" style="margin-bottom:2px;">
+          <div class="section-title">🔔 要處理的事</div>
+          <div class="section-more" onclick="window.location.href='todo.html'" style="font-size:12px; color:var(--primary);">代辦清單 →</div>
+        </div>
+        <div class="hq-rows">
+          <div id="pendingList"></div>
+          <div id="homePills">
+            <div id="attnMissPill" class="hq-row hq-r0" style="display:none;" onclick="window.location.href='attendance.html'">
+              <span class="dot d-red"></span><span class="hq-t" id="attnMissText"></span><span class="hq-go" aria-hidden="true">›</span>
+            </div>
+            <b id="pendingBadgeCount" hidden>0</b>
+            <div id="salaryAckBanner" class="hq-row hq-r1" style="display:none;" onclick="gotoSalaryAck()">
+              <span class="dot d-org"></span><span class="hq-t">薪資待簽收（<span id="salaryAckMonths"></span>）</span><span class="hq-go" aria-hidden="true">›</span>
+            </div>
+            <div id="pnlPendingBanner" class="hq-row hq-r1" style="display:none;" onclick="window.location.href='performance.html'">
+              <span class="dot d-org"></span><span class="hq-t">績效待輸入（<span id="pnlPendingMonths"></span>）</span><span class="hq-go" aria-hidden="true">›</span>
+            </div>
+            <div id="leaveHintBanner" class="hq-row hq-r3" style="display:none;" onclick="window.location.href='leave-request.html'">
+              <span class="dot d-yel"></span><span class="hq-t" id="leaveHintText">劃休開放中</span>
+              <button class="hq-x" onclick="event.stopPropagation(); dismissLeaveHint();" aria-label="關閉">×</button>
+            </div>
+            <!-- 店長／加盟主：今天生日的人（birthday.js） -->
+            <div id="birthdayPill" class="hq-row hq-r3" style="display:none;">
+              <span class="hq-ic">🎂</span><span class="hq-t" id="birthdayPillText"></span>
+            </div>
+            <div id="homeNextWeekBanner" class="hq-row hq-r4" style="display:none;">
+              <span class="dot d-blue"></span><span class="hq-t">下週班表已發布</span>
+              <button class="hq-x" onclick="event.stopPropagation(); dismissNextWeekBanner();" aria-label="關閉">×</button>
+            </div>
+            <div id="attnAnomPill" class="hq-row hq-r4" style="display:none;">
+              <span class="dot d-gray"></span><span class="hq-t" id="attnAnomText"></span><span class="hq-n" id="attnAnomUnread"></span>
+              <button class="hq-x" id="attnAnomX" aria-label="標為已讀">×</button>
+            </div>
+            <!-- 手機＋從瀏覽器開才顯示（home-push.js）；有「還沒開通知」那條時先不顯示 -->
+            <div id="a2hsPill" class="hq-row hq-r5" style="display:none;" onclick="openA2hsGuide()">
+              <span class="hq-ic">📲</span><span class="hq-t">加入主畫面</span>
+              <button class="hq-x" onclick="event.stopPropagation(); hideA2hsPill();" aria-label="隱藏 7 天">×</button>
+            </div>
           </div>
         </div>
-        <div id="pendingList"></div>
+        <div id="pendingEmpty" class="hq-empty">讀取中…</div>
+        <button type="button" id="pendingMore" class="hq-more" onclick="togglePendingList()" hidden></button>
       </div>
 
-      <!-- 團購進行中（2026-10-11）：員工、店長看本店，加盟主以上可切三店／單店；home-gb.js 畫內容；位置在待處理事項下方（使用者指定） -->
+      <!-- 團購進行中（2026-10-11）：員工、店長看本店，加盟主以上可切三店／單店；home-gb.js 畫內容；放最下面 -->
       <div class="card" id="gbDashCard" style="display:none;">
         <div class="hg-head"><span class="hg-title">🛒 團購進行中</span><span class="hg-cnt" id="hgCount"></span><a href="groupbuy.html">團購頁 →</a></div>
         <div id="hgScope"></div>
@@ -518,13 +513,13 @@
 <script src="home-login.js?v=20270101zb"></script>
 <script src="home-checks.js?v=20270101c"></script>
 <script src="holidays.js"></script>
-<script src="home-schedule.js?v=20270101u"></script>
-<script src="home-calendar.js?v=20270101u"></script>
+<script src="home-schedule.js?v=20270101zf"></script>
+<script src="home-calendar.js?v=20270101zf"></script>
 <script src="shelf-check-core.js"></script>
-<script src="home-pending.js?v=20270101zb"></script>
+<script src="home-pending.js?v=20270101zf"></script>
 <script src="home-preview.js"></script>
 <!-- ⚠️ home-nav.js 與 home-page.css 版本號要一起改：GitHub Pages 每個檔各自快取 10 分鐘，「新程式＋舊樣式」選單會變一欄（2026-12-30） -->
-<script src="home-nav.js?v=20270101c"></script>
+<script src="home-nav.js?v=20270101zf"></script>
 <script src="home-tour.js"></script>
 <script src="home-push.js?v=20261230a"></script>
 <script src="birthday.js?v=20261228e"></script>

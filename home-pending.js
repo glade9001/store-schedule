@@ -390,24 +390,13 @@ async function loadPendingItems() {
   } catch(e) { console.warn('即期品讀取失敗:', e); }
 
   // 確保無論如何都能順利渲染到畫面，UI不會卡死
-  const pendingCountEl = document.getElementById('pendingCount');
-  if(pendingCountEl) pendingCountEl.textContent = pending.length + ' 件';
-
   const pendingCard = document.getElementById('pendingCard');
-  const badge = document.getElementById('pendingBadgeBar');
 
   const menuDot = document.getElementById('headerMenuDot'); // ☰ 紅點：抽屜最上面會列出待處理件數
   if(menuDot) menuDot.hidden = pending.length === 0;
   if(typeof hpSetBadge === 'function') hpSetBadge(pending.length); // App 圖示紅點＝待處理件數
 
-  if(badge) {
-    if(pending.length > 0) {
-      badge.style.display = 'flex';
-      document.getElementById('pendingBadgeCount').textContent = pending.length;
-    } else {
-      badge.style.display = 'none';
-    }
-  }
+  document.getElementById('pendingBadgeCount').textContent = pending.length; // ☰ 選單「待處理事項 N 件」讀這裡
 
   if(pendingCard) pendingCard.style.display = 'block';
   loadBellDot();
@@ -431,24 +420,45 @@ async function loadBellDot() {
     .where('read', '==', false).limit(1).get().catch(() => null);
   dot.hidden = !snap || snap.empty;
 }
-function togglePendingList() { pendShowAll = !pendShowAll; renderPendingList(); }
+function togglePendingList() { pendShowAll = !pendShowAll; pdLayout(); }
 function renderPendingList() {
-  const el = document.getElementById('pendingList');
-  if(!pendRows.length) {
-    el.innerHTML = `<div style="text-align:center;padding:12px 0 4px;font-size:13px;color:var(--text-muted);font-weight:600;">✅ 目前無待辦事項</div>`;
-    return;
+  // 紅色（逾期、異常）跟紅色提醒一起排最前；代辦、團購等排在「待你完成」後面；門市備忘、即期品最後
+  const rank = p => p.color === 'var(--danger)' ? 0 : ['門市備忘', '即期品'].includes(p.type) ? 4 : 2;
+  document.getElementById('pendingList').innerHTML = pendRows.map(p => `
+      <div class="hq-row hq-r${rank(p)}" ${p.link ? `role="button" tabindex="0" onclick="window.location.href='${p.link}'"` : ''}>
+        <span class="dot" style="background:${p.color};"></span>
+        <span class="hq-t"><b>${p.type}</b>：${p.desc}</span>
+        ${p.link ? '<span class="hq-go" aria-hidden="true">›</span>' : ''}
+      </div>`).join('');
+  pendLoaded = true;
+  pdLayout();
+}
+// 「要處理的事」＝待處理清單＋各種提醒（#homePills）合在一起：依 .hq-rN 的順序排，先列 3 件。
+// 提醒由各功能自己開關 style.display，這裡只看結果；讀完前先保留上次的高度，下面的按鈕才不會被往下推而按錯。
+var pendLoaded = false, pdWatching = false;
+function pdHeightKey() { return 'pdH:' + (currentUser?.uid || ''); }
+function pdLayout() {
+  const card = document.getElementById('pendingCard'), more = document.getElementById('pendingMore'), empty = document.getElementById('pendingEmpty');
+  const list = document.getElementById('pendingList'), pills = document.getElementById('homePills');
+  if(!card || !list || !pills) return;
+  if(!pdWatching) {
+    pdWatching = true;
+    new MutationObserver(pdLayout).observe(pills, { attributes: true, attributeFilter: ['style'], subtree: true });
   }
-  const rows = pendShowAll ? pendRows : pendRows.slice(0, PEND_SHOW);
-  const more = pendRows.length > PEND_SHOW
-    ? `<button type="button" onclick="togglePendingList()" style="width:100%;min-height:40px;border:0;background:none;font:inherit;font-size:13px;font-weight:800;color:var(--primary);cursor:pointer;">${pendShowAll ? '收合' : `看全部 ${pendRows.length} 筆`}</button>` : '';
-  el.innerHTML = rows.map(p => `
-      <div class="notice-item" ${p.link ? `style="cursor:pointer;" onclick="window.location.href='${p.link}'"` : ''}>
-        <div class="notice-dot" style="background:${p.color};"></div>
-        <div style="flex:1;">
-          <div class="notice-text"><strong>${p.type}</strong>：${p.desc}</div>
-        </div>
-        ${p.link ? `<div style="color:var(--primary); font-size:16px; font-weight:900; padding-left:8px;">›</div>` : ''}
-      </div>`).join('') + more;
+  const rank = e => +((e.className.match(/hq-r(\d)/) || [])[1] || 5);
+  const rows = [...list.children, ...pills.children].filter(e => e.classList.contains('hq-row') && e.style.display !== 'none')
+    .map((e, i) => ({ e, i })).sort((a, b) => rank(a.e) - rank(b.e) || a.i - b.i).map(x => x.e);
+  rows.forEach((e, i) => { e.classList.toggle('hq-hid', !pendShowAll && i >= PEND_SHOW); e.classList.toggle('hq-first', i === 0); });
+  more.hidden = rows.length <= PEND_SHOW;
+  more.textContent = pendShowAll ? '收合' : `還有 ${rows.length - PEND_SHOW} 件 ▾`;
+  more.setAttribute('aria-expanded', String(pendShowAll));
+  empty.hidden = rows.length > 0;
+  empty.textContent = pendLoaded ? '✅ 目前沒有要處理的事' : '讀取中…';
+  card.classList.toggle('hq-hot', rows.some(e => rank(e) === 0));
+  try {
+    if(!pendLoaded) card.style.minHeight = (Number(localStorage.getItem(pdHeightKey())) || 0) + 'px';
+    else { card.style.minHeight = ''; if(!pendShowAll && card.offsetHeight) localStorage.setItem(pdHeightKey(), card.offsetHeight); }
+  } catch(e) { /* 無痕模式：不記高度 */ }
 }
 
 // ===== 離職員工清單 =====

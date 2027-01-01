@@ -248,42 +248,18 @@ function renderStatsArea() {
   const el = document.getElementById('statsArea');
   if(!el) return;
 
-  if(isPartTime) {
-    // 使用 Flexbox 實現兩欄等寬並列
-    el.innerHTML = `
-      <div class="stats-row" style="display: flex; gap: 8px;">
-        <div class="stat-card" style="flex: 1; display: flex; flex-direction: column; align-items: center; padding: 10px 4px;">
-          <div class="stat-icon">⏱️</div>
-          <div class="stat-val" id="statWeekH" style="font-size:20px;">--</div>
-          <div class="stat-label" style="font-size: 12px;">本週工時 (h)</div>
-        </div>
-        <div class="stat-card" style="flex: 1; display: flex; flex-direction: column; align-items: center; padding: 10px 4px;">
-          <div class="stat-icon">📆</div>
-          <div class="stat-val" id="statMonthH" style="font-size:20px;">--</div>
-          <div class="stat-label" style="font-size: 12px;">本月工時 (h)</div>
-        </div>
-      </div>`;
-  } else {
-    // 正職人員保持三欄佈局
-    el.innerHTML = `
-      <div class="stats-row" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
-        <div class="stat-card" onclick="window.location.href='leave.html'" style="cursor:pointer; padding: 10px 4px; display: flex; flex-direction: column; align-items: center;">
-          <div class="stat-icon">🏖️</div>
-          <div class="stat-val" id="statAnnualLeave" style="font-size:20px;">--</div>
-          <div class="stat-label" style="font-size: 11px;">特休 (天)</div>
-        </div>
-        <div class="stat-card" onclick="window.location.href='leave.html'" style="cursor:pointer; padding: 10px 4px; display: flex; flex-direction: column; align-items: center;">
-          <div class="stat-icon">📆</div>
-          <div class="stat-val" id="statCompLeave" style="font-size:20px;">--</div>
-          <div class="stat-label" style="font-size: 11px;">補休 (天)</div>
-        </div>
-        <div class="stat-card" style="padding: 10px 4px; display: flex; flex-direction: column; align-items: center;">
-          <div class="stat-icon">⚡</div>
-          <div class="stat-val" id="statMonthOT" style="font-size:20px;">--</div>
-          <div class="stat-label" style="font-size: 11px;">本月加班 (h)</div>
-        </div>
-      </div>`;
-  }
+  // 2027-01-01 首頁改版：原本三張數字卡縮成班表下面一行；0（或還沒讀到）不顯示，由 setHomeStat 打開
+  const it = (id, label, unit, link) => `<${link ? 'a href="leave.html"' : 'span'} id="${id}" hidden>${label} <b></b> ${unit}</${link ? 'a' : 'span'}>`;
+  el.innerHTML = isPartTime
+    ? it('statWeekH', '本週工時', '小時') + it('statMonthH', '本月工時', '小時')
+    : it('statAnnualLeave', '特休', '天', true) + it('statCompLeave', '補休', '天', true) + it('statMonthOT', '本月加班', '小時');
+}
+function setHomeStat(id, v, title) {
+  const el = document.getElementById(id);
+  if(!el) return;
+  el.querySelector('b').textContent = v;
+  el.title = title || '';
+  el.hidden = Number(v) === 0;   // 讀取失敗的「--」要顯示，才不會被當成 0
 }
 
 // ===== 統計 =====
@@ -378,20 +354,10 @@ async function loadStats() {
     });
 
     if(isPartTime) {
-      const whEl = document.getElementById('statWeekH');
-      const mhEl = document.getElementById('statMonthH');
-      if(whEl) whEl.textContent = Math.round(weekHours * 10) / 10;
-      if(mhEl) mhEl.textContent = Math.round(monthHours * 10) / 10;
+      setHomeStat('statWeekH', Math.round(weekHours * 10) / 10);
+      setHomeStat('statMonthH', Math.round(monthHours * 10) / 10);
     } else {
-      const otEl = document.getElementById('statMonthOT');
-      const annualLeaveEl = document.getElementById('statAnnualLeave');
-      const compLeaveEl = document.getElementById('statCompLeave');
-
-      if(otEl) {
-        const otVal = Math.round(monthOT * 10) / 10;
-        otEl.textContent = otVal;
-        otEl.style.color = otVal > 0 ? 'var(--danger)' : 'var(--text)';
-      }
+      setHomeStat('statMonthOT', Math.round(monthOT * 10) / 10);
       const empNameStr = currentUser.empName || currentUser.displayName || '';
       const thisYear = new Date().getFullYear();
       if(empNameStr) {
@@ -419,22 +385,9 @@ async function loadStats() {
           }
           const remainComp = compAv ? Math.max(0, compAv.effective) : '--';
           
-          if(annualLeaveEl) {
-            annualLeaveEl.textContent = totalAvail;
-            annualLeaveEl.style.color = totalAvail > 0 ? '#7c3aed' : 'var(--text-muted)';
-          }
-          if(compLeaveEl) {
-            compLeaveEl.textContent = remainComp;
-            compLeaveEl.style.color = remainComp > 0 ? '#1a73e8' : 'var(--text-muted)';
-            compLeaveEl.title = compAv && compAv.pending.length ? '另有國定假日補休：' + caPendingText(compAv.pending) : '';
-          }
-        }).catch(() => { 
-          if(annualLeaveEl) annualLeaveEl.textContent = '--';
-          if(compLeaveEl) compLeaveEl.textContent = '--';
-        });
-      } else {
-        if(annualLeaveEl) annualLeaveEl.textContent = '--';
-        if(compLeaveEl) compLeaveEl.textContent = '--';
+          setHomeStat('statAnnualLeave', totalAvail);
+          setHomeStat('statCompLeave', remainComp, compAv && compAv.pending.length ? '另有國定假日補休：' + caPendingText(compAv.pending) : '');
+        }).catch(() => { setHomeStat('statAnnualLeave', '--'); setHomeStat('statCompLeave', '--'); });
       }
     }
   } catch(e) {

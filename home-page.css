@@ -202,17 +202,6 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); font-family:
 }
 #previewBanner.show { display: block; }
 
-/* ===== STATS ROW ===== */
-.stats-row { display: grid; gap: 10px; margin-bottom: 14px; }
-.stat-card {
-  background: var(--card); border-radius: 12px; padding: 10px 8px; text-align: center;
-  box-shadow: var(--shadow); border: 1px solid var(--border); cursor: pointer; transition: transform 0.15s;
-}
-.stat-card:active { transform: scale(0.97); }
-.stat-icon { font-size: 20px; margin-bottom: 3px; }
-.stat-val { font-size: 20px; font-weight: 900; color: var(--navy); line-height: 1; }
-.stat-label { font-size: 11px; color: var(--text-muted); margin-top: 3px; font-weight: 600; }
-
 /* ===== TODAY SCHEDULE ===== */
 .shift-item {
   display: flex; align-items: center; gap: 12px; padding: 12px 0;
@@ -465,30 +454,29 @@ button.pd-row { cursor:pointer; }
   font-size: 12px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
-/* 提醒膠囊 */
-.pill-row { display: flex; flex-wrap: wrap; column-gap: 8px; margin-bottom: 4px; }
-.hpill {
-  align-items: center; gap: 7px; max-width: 100%; margin-bottom: 8px; cursor: pointer;
-  background: #fff; border: 1px solid var(--border); border-radius: 999px; padding: 7px 12px;
-  font-size: 13px; font-weight: 700; color: var(--text); -webkit-tap-highlight-color: transparent;
-}
-.hpill:active { background: #eef3fb; }
-.hpill-t { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hpill-t b { font-weight: 900; }
-/* 狀況底色：紅＝影響薪資／要處理、橘＝待你完成、黃＝期限提醒、藍＝通知、灰＝知悉；沒加 class 的白底＝邀請類 */
-.hpill.hp-red  { background: #fdecea; border-color: #f5c2bd; color: #a8231a; }
-.hpill.hp-org  { background: #fff1e0; border-color: #ffd3a3; color: #a14a00; }
-.hpill.hp-yel  { background: #fff8dc; border-color: #f2dc8c; color: #7a5d00; }
-.hpill.hp-blue { background: #e8f0fe; border-color: #c6dafc; color: #1557b0; }
-.hpill.hp-gray { background: #eef1f5; border-color: #dde3ea; color: #475569; }
-.hpill.hp-red:active { background: #fad9d5; } .hpill.hp-org:active { background: #ffe4c4; }
-.hpill.hp-yel:active { background: #fdefb8; } .hpill.hp-blue:active { background: #d6e5fd; } .hpill.hp-gray:active { background: #e2e7ee; }
-.hpill[class*="hp-"] .hpill-x { color: inherit; opacity: 0.6; }
-.hpill-x { background: none; border: none; color: var(--text-muted); font-size: 20px; line-height: 1; width: 28px; height: 28px; margin: -4px -8px -4px 0; padding: 0; cursor: pointer; flex-shrink: 0; }
+/* 要處理的事：提醒（#homePills）和待處理清單（#pendingList）混排在同一張卡，順序看 .hq-rN，先列 3 件（home-pending.js pdLayout） */
+#pendingCard { padding: 14px 16px 10px; }
+#pendingCard.hq-hot { border-color: #f0b4ad; }
+.hq-rows { display: flex; flex-direction: column; }
+#pendingList, #homePills { display: contents; }
+.hq-row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 7px 0; border-top: 1px solid var(--border); font-size: 13px; font-weight: 600; line-height: 1.5; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.hq-row.hq-first { border-top: none; } .hq-row:active { background: #f5f8fd; } .hq-row.hq-hid { display: none !important; }
+.hq-r0 { order: 0; } .hq-r1 { order: 1; } .hq-r2 { order: 2; } .hq-r3 { order: 3; } .hq-r4 { order: 4; } .hq-r5 { order: 5; }
+.hq-t { flex: 1; min-width: 0; overflow-wrap: anywhere; } .hq-t b { font-weight: 800; }
+.hq-go { color: var(--primary); font-size: 17px; font-weight: 900; flex-shrink: 0; width: 20px; text-align: center; }
+.hq-ic { font-size: 14px; line-height: 1; flex-shrink: 0; }
+.hq-x { background: none; border: none; color: #64748b; font-size: 20px; line-height: 1; width: 44px; height: 44px; margin: -7px -12px -7px 0; padding: 0; cursor: pointer; flex-shrink: 0; }
+.hq-empty { padding: 8px 0 6px; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.hq-more { width: 100%; min-height: 44px; border: 0; border-top: 1px solid var(--border); background: none; font: inherit; font-size: 13px; font-weight: 800; color: var(--primary); cursor: pointer; margin-bottom: -6px; }
+/* 我的班表最下面一行：特休、補休、工時 */
+.my-stats { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.my-stats:has(> :not([hidden])) { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 4px; }
+.my-stats > * { min-height: 32px; display: flex; align-items: center; gap: 4px; } .my-stats > [hidden] { display: none; }
+.my-stats b { font-size: 15px; font-weight: 900; color: var(--navy); } .my-stats a { color: inherit; text-decoration: none; }
 .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
 .d-red { background: #e5372b; } .d-org { background: #f08a00; } .d-yel { background: #f9ab00; }
 .d-blue { background: #1a73e8; } .d-green { background: #06c755; } .d-gray { background: #94a3b8; }
-.hpill-n { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #e5372b; color: #fff; font-size: 12px; font-weight: 900; line-height: 18px; text-align: center; flex-shrink: 0; }
+.hq-n { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #e5372b; color: #fff; font-size: 12px; font-weight: 900; line-height: 18px; text-align: center; flex-shrink: 0; }
 
 /* 員工本人缺卡未補登：首頁唯一的紅色卡片 */
 .attn-mine {
@@ -515,7 +503,7 @@ button.pd-row { cursor:pointer; }
   color: var(--navy); font-family: inherit; transition: transform 0.15s, background 0.15s;
 }
 .fav-btn:active { transform: scale(0.96); background: #f5f8fd; }
-.fav-btn:focus-visible, .fav-edit:focus-visible, .hpill:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.fav-btn:focus-visible, .fav-edit:focus-visible, .hq-row:focus-visible, .hq-more:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .fav-ic { width: 42px; height: 42px; border-radius: 12px; background: #eaf1fd; display: flex; align-items: center; justify-content: center; font-size: 22px; line-height: 1; }
 .fav-label { font-size: 12.5px; font-weight: 700; line-height: 1.25; text-align: center; }
 .fav-btn.add { border-style: dashed; border-color: #cbd5e1; color: #94a3b8; background: transparent; }
@@ -651,7 +639,6 @@ button.pd-row { cursor:pointer; }
 }
 
 /* 加入主畫面／推播通知（home-push.js） */
-.hpill-ic { font-size: 14px; line-height: 1; flex-shrink: 0; }
 /* 推播彈窗樣式已搬到 home-push.css（首頁與設定頁共用） */
 
 /* 到職前：不能用的功能反灰（home-nav.js hnPreStart） */
