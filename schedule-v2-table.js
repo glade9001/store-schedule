@@ -51,7 +51,7 @@ function buildCellButton(emp, eIdx, day, store, weekStr, isReadonly) {
   if(supportOutRec && homeHasShift) {
     // 本店有主班 + 同日去他店支援 → 主班保留可編輯，支援以唯讀標籤呈現
     const _info = `${getDisplayName(emp.name)} 當日於「${supportOutRec._store}」支援 ${supportOutRec.shift}，請至該門市班表修改或取消`.replace(/'/g,'');
-    supportBadge = `<div style="background:#e0f2fe;color:#0369a1;padding:1px 4px;border-radius:4px;font-size:11px;font-weight:800;margin-top:2px;cursor:pointer;line-height:1.3;" onclick="event.stopPropagation(); alert('${_info}')">🔵 支援${supportOutRec._store} ${supportOutRec.shift}</div>`;
+    supportBadge = `<div style="background:#e0f2fe;color:#0369a1;padding:1px 4px;border-radius:4px;font-size:11px;font-weight:800;margin-top:2px;cursor:pointer;line-height:1.3;" onclick="event.stopPropagation(); uiAlert('${_info}')">🔵 支援${supportOutRec._store} ${supportOutRec.shift}</div>`;
   } else if(isFullDaySupport) {
     // 整日外派（無本店主班）→ 整格顯示支援（原行為）
     rec = { shift: supportOutRec.shift, location: `支援${supportOutRec._store}`, note: supportOutRec.note, actualHours: supportOutRec.actualHours, isOT: supportOutRec.isOT, supportEmp:'', approvalStatus:'', requestOff:false };
@@ -95,7 +95,7 @@ function buildCellButton(emp, eIdx, day, store, weekStr, isReadonly) {
   updateCellUI(btn, pendingBadges + supportBadge);
 
   if(isFullDaySupport) {
-    btn.onclick = () => alert(`此班別為跨店支援（前往 ${supportOutRec._store}）\n請由需求門市修改或取消！`);
+    btn.onclick = () => uiAlert(`此班別為跨店支援（前往 ${supportOutRec._store}）\n請由需求門市修改或取消！`);
   } else if(!isReadonly) {
     btn.onclick = () => handleCellClick(btn, eIdx, isVirtual);   // 畫筆 2026-12-07 拿掉（使用者），改班一律走點格子（含勞基法檢查）
   }
@@ -638,7 +638,7 @@ function cancelLawOverride() {
 async function applyShift() {
   // ✅ 班別格式驗證（避免 .30 被當 .3、. 後空白等造成工時誤算）
   const fmtErr = validateShiftFormat(document.getElementById('modalShift').value);
-  if(fmtErr) { alert('❌ ' + fmtErr); return; }
+  if(fmtErr) { await uiAlert('❌ ' + fmtErr); return; }
   // 國調：只有排休才算；改成別的班就取消
   const _hsShift = document.getElementById('modalShift').value.trim(), _hs = (_hsShift === '排休' || _hsShift === '指休') ? hsPick : '';
   if(_hs && _hs !== currentCell.dataset.holswap) {
@@ -647,7 +647,7 @@ async function applyShift() {
     try { why = await hsBlockReason(document.getElementById('storeSelector').value, cell.dataset.emp, hsCellDate(cell), _hs); }
     catch(e) { why = '讀不到補休或薪資資料，請重新整理再試'; }
     if(currentCell !== cell) return;
-    if(why) { alert('🇹🇼 ' + why); return; }
+    if(why) { await uiAlert('🇹🇼 ' + why); return; }
   }
 
   const _undoSnap = undoSnapshot(currentCell); // 確定要改才放進上一步（中途取消不算一步）
@@ -671,7 +671,7 @@ async function applyShift() {
           const msg = `⚠️ ${getDisplayName(empName)}目前可用的補休只有 ${ca.effective} 天` +
             (ca.pending.length ? `\n（另有國定假日補休還沒生效：${caPendingText(ca.pending)}）` : '') +
             `\n\n國定假日補休要過了那天才能用，避免之後改班表收回時變成負數。\n確定還是要排補休？`;
-          if(!confirm(msg)) return;
+          if(!(await uiConfirm(msg))) return;
         }
       } catch(e) { console.warn('補休檢查失敗:', e); }
     }
@@ -681,7 +681,7 @@ async function applyShift() {
 
       // 🔴 硬擋（時間重疊等）→ 必須中止
       if(errors.length > 0) {
-        alert(errors.join('\n\n') + '\n\n請修正後再儲存。');
+        await uiAlert(errors.join('\n\n') + '\n\n請修正後再儲存。');
         return;
       }
 

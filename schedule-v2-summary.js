@@ -258,8 +258,8 @@ function addVirtualRow() {
   renderSchedule();
   triggerAutoSave();
 }
-function deleteVirtualRow(name) {
-  if(!confirm(`確定刪除 ${name}？`)) return;
+async function deleteVirtualRow(name) {
+  if(!(await uiConfirm(`確定刪除 ${name}？`))) return;
   const week=document.getElementById('weekSelector').value;
   appData.records=appData.records.filter(r=>!(r.name===name&&r.week===week));
   virtualRowNames=virtualRowNames.filter(n=>n!==name);
@@ -288,17 +288,19 @@ function clearWeekRefreshBtn() {
   btn.classList.toggle('disabled', !!why);
   btn.title = why || '清空這週店長排的班別與排休（員工劃休、特休/補休、跨店支援會保留）';
 }
-function clearWeekShifts() {
+async function clearWeekShifts() {
   const store = document.getElementById('storeSelector').value;
   const week = document.getElementById('weekSelector').value;
   const why = clearWeekBlockReason(store, week);
   if(why) { showToast('🚫 ' + why); return; }
   syncUIToMemory();
-  const targets = appData.records.filter(r => r.week === week && r.name !== '門市備註'
+  const pick = () => appData.records.filter(r => r.week === week && r.name !== '門市備註'
     && r.shift && !r.requestOff && r.shift !== '特休' && r.shift !== '補休'
     && (!r.location || r.location === '本店') && !r.supportEmp);
+  let targets = pick();
   if(!targets.length) { showToast('這週沒有可清空的班別'); return; }
-  if(!confirm(`確定清空 ${week} 的 ${targets.length} 格班別與排休？\n\n員工劃休、特休/補休、跨店支援會保留。\n清錯可按「↩️ 上一步」整批復原。`)) return;
+  if(!(await uiConfirm(`確定清空 ${week} 的 ${targets.length} 格班別與排休？\n\n員工劃休、特休/補休、跨店支援會保留。\n清錯可按「↩️ 上一步」整批復原。`))) return;
+  targets = pick();   // 等使用者按完才抓：等待期間背景可能重讀班表
   undoStack.push({ clearedRecords: targets.map(r => JSON.parse(JSON.stringify(r))) });
   if(undoStack.length>30) undoStack.shift();
   targets.forEach(r => {
@@ -462,7 +464,7 @@ async function confirmClaimGap() {
   const fromStore = document.getElementById('claimStoreSel').value;
   const emp = document.getElementById('claimEmpSel').value;
   if(!emp){ showToast('請選擇支援人員'); return; }
-  if(!confirm(`確定派「${getDisplayName(emp)}」（${fromStore}）於 ${g.day} ${g.shift} 前往 ${g.store} 支援？`)) return;
+  if(!(await uiConfirm(`確定派「${getDisplayName(emp)}」（${fromStore}）於 ${g.day} ${g.shift} 前往 ${g.store} 支援？`))) return;
   showLoading('安排支援中...');
   try {
     const docRef = window.db.collection('stores').doc(g.store).collection('weeks').doc(g.week);
@@ -535,7 +537,7 @@ function exportImage() {
       };
       openModal('imgModal');
       hideLoading();
-    } catch(e) { alert('產圖失敗：' + e); hideLoading(); }
+    } catch(e) { uiAlert('產圖失敗：' + e); hideLoading(); }
   }, 100);
 }
 

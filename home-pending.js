@@ -494,7 +494,7 @@ async function openRetiredEmpModal() {
 }
 
 async function reinstateEmp(empName, store) {
-  if(!confirm(`確定將 ${empName} 設為復職？`)) return;
+  if(!(await uiConfirm(`確定將 ${empName} 設為復職？`))) return;
   showLoading('更新中...');
   try {
     await window.db.collection('stores').doc(store).collection('employees').doc(empName).update({ status: '在職' });

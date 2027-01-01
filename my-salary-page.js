@@ -582,12 +582,12 @@ function clearSignature(){
   _sigCtx.clearRect(0,0,c.width,c.height); _sigHasInk=false;
 }
 async function confirmSignature(){
-  if(!_sigHasInk){ alert('請先簽名'); return; }
+  if(!_sigHasInk){ await uiAlert('請先簽名'); return; }
   const withAtt = attNeedsSign();
-  if(withAtt && !(document.getElementById('sigChkPay')?.checked && document.getElementById('sigChkAtt')?.checked)) { alert('請先勾選：已看過薪資單與出勤記錄表'); return; }
+  if(withAtt && !(document.getElementById('sigChkPay')?.checked && document.getElementById('sigChkAtt')?.checked)) { await uiAlert('請先勾選：已看過薪資單與出勤記錄表'); return; }
   const emp=empList.find(e=>e.name===currentUser.empName);
   const rec=emp?getSalaryRecord(emp.name):null;
-  if(!rec){ alert('找不到您的薪資紀錄'); return; }
+  if(!rec){ await uiAlert('找不到您的薪資紀錄'); return; }
   const dataUrl=document.getElementById('sigCanvas').toDataURL('image/png');
   showLoading('簽收中...');
   try{
@@ -940,7 +940,7 @@ async function _initSalaryShell() {
 
     if(!currentStore) {
       hideLoading();
-      alert('無法取得門市資料，請返回首頁重新登入');
+      await uiAlert('無法取得門市資料，請返回首頁重新登入');
       window.location.replace('home.html');
       return;
     }
@@ -966,7 +966,7 @@ async function _initSalaryShell() {
     await loadSalaryData();
   } catch(e) {
     hideLoading();
-    alert('載入失敗：' + e.message);
+    await uiAlert('載入失敗：' + e.message);
   }
 }
 

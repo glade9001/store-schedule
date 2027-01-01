@@ -76,8 +76,8 @@ async function salaryLockedFor(store, ym) {
 function collectReqReason() {
   var code = document.getElementById('rqReasonCode').value;
   var text = document.getElementById('rqReason').value.trim();
-  if (!code) { alert('請選擇原因'); return null; }
-  if (code === 'other' && text.length < 5) { alert('選「其他」時請具體說明原因（至少 5 個字）'); return null; }
+  if (!code) { uiAlert('請選擇原因'); return null; }
+  if (code === 'other' && text.length < 5) { uiAlert('選「其他」時請具體說明原因（至少 5 個字）'); return null; }
   return { reasonCode: code, reasonText: text, reason: REQ_REASONS[code] + (text ? '：' + text : '') };
 }
 
@@ -92,13 +92,13 @@ async function buildFixRequest(opt) {
   var targetDate = document.getElementById('rqDate').value;
   var punchType = document.getElementById('rqType').value;
   var requestedTime = document.getElementById('rqTime').value;
-  if (!atStore || !targetDate || !requestedTime) { alert('請填寫門市、日期、時間'); return null; }
+  if (!atStore || !targetDate || !requestedTime) { await uiAlert('請填寫門市、日期、時間'); return null; }
   var rr = collectReqReason(); if (!rr) return null;
   // 這個時間對得上哪一班？對不上就先問（2026-09-22：某跨店支援的正職 9/16 07:00 那筆不屬於任何一班，卻被核准）
   // 原因選「沒排班但有到場」就不用問（本來就沒班）
   var mt = { shift: '', shiftDate: opt.fixShiftDate || targetDate };
   try { mt = await matchSchedShift(atStore, currentUser.empName, currentUser.store || '', targetDate, requestedTime, punchType); } catch (e) {}
-  if (!mt.shift && rr.reasonCode !== 'noshift' && !confirm('⚠️ ' + targetDate + ' ' + requestedTime + ' 的' + punchType + '卡，對不上你在 ' + atStore + ' 的任何一個班。\n\n跨夜班的下班是「隔天」早上（例：9/17 大夜 23-07 → 9/18 07:00）。\n確定要這樣送出嗎？')) return null;
+  if (!mt.shift && rr.reasonCode !== 'noshift' && !(await uiConfirm('⚠️ ' + targetDate + ' ' + requestedTime + ' 的' + punchType + '卡，對不上你在 ' + atStore + ' 的任何一個班。\n\n跨夜班的下班是「隔天」早上（例：9/17 大夜 23-07 → 9/18 07:00）。\n確定要這樣送出嗎？'))) return null;
   // 自述準時（2026-09-16）：補上班卡且申報時間落在排班開始 ±5 分鐘內 → 標記。
   // 系統無從查證員工幾點到店，能做的是讓「每次都剛好準時」這件事在店長眼前看得見。
   var claimOnTime = false;

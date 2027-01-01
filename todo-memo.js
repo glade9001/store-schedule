@@ -72,13 +72,13 @@ async function memoAdvance(id, back) {
   if (to === 3) {
     if (m.pay !== 'paid') {
       const owe = m.pay === 'deposit' ? `只付了訂金${m.deposit ? ' $' + m.deposit : ''}` : '還沒結帳';
-      if (!confirm(`⚠️ 這張單${owe}。\n\n請確認客人已經付清，再按「確定」交貨結案。`)) return;
+      if (!(await uiConfirm(`⚠️ 這張單${owe}。\n\n請確認客人已經付清，再交貨結案。`, { ok: '已付清，結案', cancel: '先不要' }))) return;
       upd.pay = 'paid'; upd.paidAtPickup = true;
-    } else if (!confirm(`確認「${memoTitle(m)}」客人已經取貨？`)) return;
+    } else if (!(await uiConfirm(`確認「${memoTitle(m)}」客人已經取貨？`))) return;
     upd.closedAt = Date.now();
   }
   if (back) {
-    if (!confirm(`退回「${STORE_MEMO.STATUS[to]}」？（按錯時用）`)) return;
+    if (!(await uiConfirm(`退回「${STORE_MEMO.STATUS[to]}」？（按錯時用）`))) return;
     if (m.status === 3) upd.closedAt = null;
   }
   const ref = window.db.collection('storeMemos').doc(id);
@@ -95,7 +95,7 @@ async function memoAdvance(id, back) {
     ]);
     closeModal('memoDetModal');
     showToast(`已改為「${STORE_MEMO.STATUS[to]}」`);
-  } catch (e) { alert(e.message); }
+  } catch (e) { await uiAlert(e.message); }
   await memoLoad(); renderAll(); hideLoading();
 }
 
@@ -187,15 +187,15 @@ async function memoSave() {
     }
     closeModal('memoModal');
     showToast(memoEditingId ? '已儲存' : '已新增');
-  } catch (e) { alert('儲存失敗：' + e.message); }
+  } catch (e) { await uiAlert('儲存失敗：' + e.message); }
   await memoLoad(); renderAll(); hideLoading();
 }
 async function memoDelete(id) {
   const m = memoList.find(x => x.id === id); if (!m) return;
-  if (!confirm(`刪除「${memoTitle(m)}」？\n刪除後無法復原（客人取消、或建錯單時用）。`)) return;
+  if (!(await uiConfirm(`刪除「${memoTitle(m)}」？\n刪除後無法復原（客人取消、或建錯單時用）。`))) return;
   showLoading('刪除中…');
   try { await window.db.collection('storeMemos').doc(id).delete(); closeModal('memoDetModal'); showToast('已刪除'); }
-  catch (e) { alert('刪除失敗：' + e.message); }
+  catch (e) { await uiAlert('刪除失敗：' + e.message); }
   await memoLoad(); renderAll(); hideLoading();
 }
 
@@ -253,7 +253,7 @@ async function memoGbPick(i, oid) {
   const g = memoGbList[i]; if (!g) return;
   const o = g.orders.find(x => x.id === oid); if (!o) return;
   const amt = (o.qty || 0) * (g.c.price || 0);
-  if (!confirm(o.paid ? `確認「${o.display_name}」已取貨？` : `「${o.display_name}」${g.c.title} ×${o.qty}${amt ? '，應收 $' + amt : ''}\n\n請確認已收款，按「確定」記為已取貨、已付款。`)) return;
+  if (!(await uiConfirm(o.paid ? `確認「${o.display_name}」已取貨？` : `「${o.display_name}」${g.c.title} ×${o.qty}${amt ? '，應收 $' + amt : ''}\n\n請確認已收款，會記為已取貨、已付款。`, { ok: '已收款、已取貨', cancel: '先不要' }))) return;
   showLoading('更新中…');
   try {
     const fu = firebase.auth().currentUser;
@@ -265,7 +265,7 @@ async function memoGbPick(i, oid) {
       new Promise((_, r) => setTimeout(() => r(new Error('連線逾時，請再試一次')), 10000)),
     ]);
     showToast(`✅ ${o.display_name} 已取貨、已收款`);
-  } catch (e) { alert('更新失敗：' + (/permission/i.test(e.message) ? '沒有權限' : e.message)); }
+  } catch (e) { await uiAlert('更新失敗：' + (/permission/i.test(e.message) ? '沒有權限' : e.message)); }
   await memoLoad(); renderAll(); hideLoading();
   const ni = memoGbList.findIndex(x => x.c.id === g.c.id);
   if (ni >= 0) memoGbOpen(ni); else closeModal('memoDetModal');

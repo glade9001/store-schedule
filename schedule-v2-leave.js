@@ -174,8 +174,8 @@ async function checkHolidayCompOnSave(empName, fullDate, prevShift, newShift, em
 
   if(!wasWorking && isWorking) {
     // 新增上班 → 提示發放補休
-    if(confirm(`🇹🇼 ${fullDate} 是${holidayName}（國定假日）
-${getDisplayName(empName)} 有上班，是否發放 1 天補休？`)) {
+    if(await uiConfirm(`🇹🇼 ${fullDate} 是${holidayName}（國定假日）
+${getDisplayName(empName)} 有上班，是否發放 1 天補休？`, { ok: '發放補休', cancel: '不發放', must: true })) {
       const ok = await grantHolidayComp(empName, fullDate, holidayName);
       if(ok) showToast(`✅ 已發放 ${getDisplayName(empName)} ${fullDate} 補休`);
     }
@@ -185,8 +185,8 @@ ${getDisplayName(empName)} 有上班，是否發放 1 天補休？`)) {
     const logSnap = await window.db.collection('employees').doc(empName).collection('leaveLog').doc(ym).get();
     const hasComp = holidayCompNet(logSnap.exists ? logSnap.data().records||[] : [], fullDate) > 0;
     if(hasComp) {
-      if(confirm(`⚠️ ${fullDate} ${holidayName} 已發放補休
-${getDisplayName(empName)} 取消上班，是否一併撤銷補休？`)) {
+      if(await uiConfirm(`⚠️ ${fullDate} ${holidayName} 已發放補休
+${getDisplayName(empName)} 取消上班，是否一併撤銷補休？`, { ok: '撤銷補休', cancel: '保留補休', must: true })) {
         await revokeHolidayComp(empName, fullDate, holidayName);
         showToast(`已撤銷 ${getDisplayName(empName)} ${fullDate} 補休`);
       }
@@ -204,7 +204,7 @@ async function runHistoricalCompFix() {
     '2026-05-01': '勞動節'
   };
 
-  if(!confirm('即將掃描「所有門市」的 4/4、4/5、5/1 班表，補發漏掉的國定假日補休。\n\n確定執行嗎？')) return;
+  if(!(await uiConfirm('即將掃描「所有門市」的 4/4、4/5、5/1 班表，補發漏掉的國定假日補休。\n\n確定執行嗎？'))) return;
 
   showLoading('朔及既往補休修復中...');
   let report = "📊 【補休修復詳細報告】\n\n";
@@ -310,11 +310,11 @@ async function runHistoricalCompFix() {
       done: true, doneAt: new Date().toISOString(), by: currentUser.empName, count: totalFixCount 
     });
 
-    alert(report);
+    await uiAlert(report);
     showToast(`✅ 全門市掃描完畢！`);
 
   } catch(e) { 
-    alert('❌ 發生錯誤：\n' + e.message); 
+    await uiAlert('❌ 發生錯誤：\n' + e.message); 
   }
   hideLoading();
 }

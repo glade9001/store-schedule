@@ -15,9 +15,10 @@
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-functions.js"></script>
+<script src="ui-dialog.js?v=20270101zb"></script>
 <script src="firebase-init.js"></script>
 <script src="shift-utils.js"></script>
-<script src="fix-request.js"></script>
+<script src="fix-request.js?v=20270101zb"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
 :root{--primary:#c2560a;--primary-dark:#a84a08;--accent:#34a853;--danger:#d93025;--warn:#c2560a;--bg:#f4f6fb;--text:#1e293b;--text-muted:#64748b;--border:#e2e8f0;--header-h:56px;}
@@ -150,12 +151,12 @@ async function submitReq(){
   try{
     const r=await sendFixRequestOnce({ fixShiftDate:_fixShiftDate });
     if(!r){ hideLoading(); return; }
-    if(r==='dup'){ hideLoading(); alert('這張卡已經有一筆申請在等店長審核，不用再送。\n時間填錯的話，請店長先駁回再重送。'); return; }
+    if(r==='dup'){ hideLoading(); await uiAlert('這張卡已經有一筆申請在等店長審核，不用再送。\n時間填錯的話，請店長先駁回再重送。'); return; }
     _fixShiftDate='';
     hideLoading();
     document.getElementById('reqModal').style.display='none';
-    alert('✅ 已送出申請，等待店長審核（審核結果只走推播通知，沒開推播就要自己回來看）');
-  }catch(e){ hideLoading(); alert('送出失敗：'+e.message); }
+    await uiAlert('✅ 已送出申請，等待店長審核（審核結果只走推播通知，沒開推播就要自己回來看）');
+  }catch(e){ hideLoading(); await uiAlert('送出失敗：'+e.message); }
 }
 async function load(){
   const list=document.getElementById('list'); if(list) list.innerHTML='<div class="empty">載入中…</div>';
@@ -269,11 +270,11 @@ function calcMonthHours(recs){
 async function editNote(store,id){
   const ref=window.db.collection('stores').doc(store).collection('attendance').doc(id);
   let cur={}; try{ cur=(await ref.get()).data()||{}; }catch(e){}
-  const note=prompt('打卡備註（例：忘記打卡，實際 9:00 到）：', cur.note||'');
+  const note=await uiPrompt('打卡備註（例：忘記打卡，實際 9:00 到）：', cur.note||'');
   if(note===null) return;
   showLoading('儲存中…');
   try{ await ref.set({ note, noteBy:currentUser.empName }, {merge:true}); hideLoading(); load(); }
-  catch(e){ hideLoading(); alert('儲存失敗：'+e.message); }
+  catch(e){ hideLoading(); await uiAlert('儲存失敗：'+e.message); }
 }
 </script>
 </body>

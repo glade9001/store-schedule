@@ -113,9 +113,11 @@ function loadFront(files, extra) {
     document: { getElementById: id => (els[id] = els[id] || el()), createElement: el, head: { appendChild() {} }, body: el(), querySelector: () => el(), querySelectorAll: () => [], visibilityState: 'visible', addEventListener() {} },
     localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} }, location: { search: '', href: '' }, navigator: { userAgent: 'node' },
   }, extra || {});
+  // 自己的視窗（ui-dialog.js）：檢查裡照各檔給的 confirm／alert／prompt 回答
+  ctx.uiConfirm = async m => (ctx.confirm ? ctx.confirm(m) : true); ctx.uiAlert = async m => { if (ctx.alert) ctx.alert(m); }; ctx.uiPrompt = async (m, d) => (ctx.prompt ? ctx.prompt(m, d) : d);
   ctx.els = els; ctx.db = ctx.window.db; ctx.window = ctx;   // 跟瀏覽器一樣：window 就是全域（window.SalaryCalc＝SalaryCalc）
   vm.createContext(ctx);
-  for (const f of files) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+  for (const f of files.filter(x => x !== 'ui-dialog.js')) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
   return ctx;
 }
 

@@ -98,7 +98,7 @@ function openAttSet(){
 function closeAttSet(){ document.getElementById('attSetModal').classList.remove('active'); }
 async function saveAttSet(){
   const raw=document.getElementById('tolInput').value.trim(), v=Number(raw), on=document.getElementById('notifyChk').checked;
-  if(!raw||!Number.isInteger(v)||v<0||v>60){ alert('遲到容許請輸入 0–60 的整數'); return; }
+  if(!raw||!Number.isInteger(v)||v<0||v>60){ await uiAlert('遲到容許請輸入 0–60 的整數'); return; }
   const store=curStore, upd={}, tolChg=v!==tolOf(store), ntChg=on!==notifyOf(store);
   if(tolChg) upd['clockIn.tolByStore.'+store]=v;
   if(ntChg) upd['clockIn.notifyByStore.'+store]=on;
@@ -110,7 +110,7 @@ async function saveAttSet(){
     if(tolChg) (c.tolByStore=c.tolByStore||{})[store]=v;
     if(ntChg) (c.notifyByStore=c.notifyByStore||{})[store]=on;
     closeAttSet(); renderBar(); await load(); hideLoading();
-  }catch(e){ hideLoading(); alert('儲存失敗：'+e.message); }
+  }catch(e){ hideLoading(); await uiAlert('儲存失敗：'+e.message); }
 }
 const REQ_REASON_LABELS={forgot:'忘記打卡', device:'手機沒帶／沒電', system:'打不進去（系統）', support:'支援他店不知在哪打', noshift:'沒排班但到場', wrongtime:'打卡時間錯誤', other:'其他'};
 // 本月每位員工的補登張數：店長逐筆審核看不出「同一個人一直補」，97.5% 全准就是這樣來的
@@ -207,27 +207,27 @@ async function approveReq(id){
     else { await att.add(base); }
     await ref.set({ status:'approved', reviewedBy:currentUser.empName, reviewedAt:new Date().toISOString() }, {merge:true});
     hideLoading(); await loadRequests(); await load();
-    if(locked) alert(`⚠️ ${r.targetDate.slice(0,7)} 的薪資已送審，這筆補登核准後請確認工時／薪資是否需要調整。`);
-  }catch(e){ hideLoading(); alert('核准失敗：'+e.message); }
+    if(locked) await uiAlert(`⚠️ ${r.targetDate.slice(0,7)} 的薪資已送審，這筆補登核准後請確認工時／薪資是否需要調整。`);
+  }catch(e){ hideLoading(); await uiAlert('核准失敗：'+e.message); }
 }
 async function rejectReq(id){
-  const note=prompt('駁回原因（會通知員工）：','');
+  const note=await uiPrompt('駁回原因（會通知員工）：','');
   if(note===null) return;
   showLoading('處理中…');
   try{
     await window.db.collection('stores').doc(curStore).collection('attendanceRequests').doc(id)
       .set({ status:'rejected', reviewNote:note, reviewedBy:currentUser.empName, reviewedAt:new Date().toISOString() }, {merge:true});
     hideLoading(); await loadRequests();
-  }catch(e){ hideLoading(); alert('失敗：'+e.message); }
+  }catch(e){ hideLoading(); await uiAlert('失敗：'+e.message); }
 }
 async function approveOffline(id){
-  if(!confirm('核可這筆離線補傳的打卡？\n（確認手機時間與現場相符）')) return;
+  if(!(await uiConfirm('核可這筆離線補傳的打卡？\n（確認手機時間與現場相符）'))) return;
   showLoading('核可中…');
   try{
     await window.db.collection('stores').doc(curStore).collection('attendance').doc(id)
       .set({ needReview:false, reviewedBy:(currentUser.empName||''), reviewedAt:new Date().toISOString() }, {merge:true});
     hideLoading(); await load();
-  }catch(e){ hideLoading(); alert('核可失敗：'+e.message); }
+  }catch(e){ hideLoading(); await uiAlert('核可失敗：'+e.message); }
 }
 // 修改／註銷（勞基法：不可直接刪除竄改；一律保留原始時間＋強制原因＋editLog 留痕備查）
 let _editId=null, _editRec=null;
@@ -237,8 +237,8 @@ let _editId=null, _editRec=null;
 let _proxyMiss=null;
 async function openProxyPunch(id){
   const ref=window.db.collection('stores').doc(curStore).collection('attendance').doc(id);
-  let snap; try{ snap=await ref.get(); }catch(e){ alert('讀取失敗：'+e.message); return; }
-  if(!snap.exists){ alert('找不到這筆紀錄'); return; }
+  let snap; try{ snap=await ref.get(); }catch(e){ await uiAlert('讀取失敗：'+e.message); return; }
+  if(!snap.exists){ await uiAlert('找不到這筆紀錄'); return; }
   _proxyMiss={id, ...snap.data()};
   const note=_proxyMiss.note||'';
   document.getElementById('proxyInfo').innerHTML=`${empDisplay(_proxyMiss.empName)}　${_proxyMiss.date}　班別 <b>${_proxyMiss.shift||'—'}</b>　<span style="color:var(--danger);font-weight:800;">${note||'缺卡'}</span>`;
@@ -260,8 +260,8 @@ async function saveProxyPunch(){
   const type=document.getElementById('proxyType').value;
   const tv=document.getElementById('proxyTime').value;
   const reason=document.getElementById('proxyReason').value.trim();
-  if(!tv){ alert('請填時間'); return; }
-  if(reason.length<3){ alert('請填代補原因（法規要求留存備查）'); return; }
+  if(!tv){ await uiAlert('請填時間'); return; }
+  if(reason.length<3){ await uiAlert('請填代補原因（法規要求留存備查）'); return; }
   showLoading('代補中…');
   try{
     const date=_proxyMiss.date;
@@ -280,9 +280,9 @@ async function saveProxyPunch(){
       ts:firebase.firestore.FieldValue.serverTimestamp(),
     });
     document.getElementById('proxyModal').style.display='none';
-    hideLoading(); alert('✅ 已代補，缺卡會由系統自動註銷');
+    hideLoading(); await uiAlert('✅ 已代補，缺卡會由系統自動註銷');
     await load();
-  }catch(e){ hideLoading(); alert('代補失敗：'+e.message); }
+  }catch(e){ hideLoading(); await uiAlert('代補失敗：'+e.message); }
 }
 // 該月薪資是否已送審／已發布（送審後的補登／代補都要留 afterSalaryLock 記號；員工端 2026-09-24 起不再擋）
 async function salaryLocked(store, ym){
@@ -295,8 +295,8 @@ async function salaryLocked(store, ym){
 
 async function openEditPunch(id){
   const ref=window.db.collection('stores').doc(curStore).collection('attendance').doc(id);
-  let snap; try{ snap=await ref.get(); }catch(e){ alert('讀取失敗：'+e.message); return; }
-  if(!snap.exists){ alert('找不到這筆紀錄'); return; }
+  let snap; try{ snap=await ref.get(); }catch(e){ await uiAlert('讀取失敗：'+e.message); return; }
+  if(!snap.exists){ await uiAlert('找不到這筆紀錄'); return; }
   _editId=id; _editRec=snap.data();
   document.getElementById('editInfo').innerHTML=`${empDisplay(_editRec.empName)}　${_editRec.date}　<b>${_editRec.type}</b>　原打卡時間 <b>${fmtT(_editRec.origTs||_editRec.deviceTs)}</b>`;
   // 缺卡單不能改成打卡：改了單據還在，排程看到就不再開缺卡單，另一張卡永遠沒人管（2026-11-01 查到 79 班只剩上班卡）。要補卡走「代補」
@@ -316,9 +316,9 @@ function pickReason(t){ document.getElementById('editReason').value=t; }
 function closeEditPunch(){ document.getElementById('editModal').style.display='none'; _editId=null; _editRec=null; }
 async function applyEditPunch(){
   const reason=document.getElementById('editReason').value.trim();
-  if(!reason){ alert('請填寫修改／註銷原因（法規要求留存備查）'); return; }
+  if(!reason){ await uiAlert('請填寫修改／註銷原因（法規要求留存備查）'); return; }
   const act=document.querySelector('input[name=editAct]:checked').value;
-  if(act==='edit' && _editRec.type==='缺卡'){ alert('缺卡單不能改成打卡，請用「代補」'); return; }
+  if(act==='edit' && _editRec.type==='缺卡'){ await uiAlert('缺卡單不能改成打卡，請用「代補」'); return; }
   const ref=window.db.collection('stores').doc(curStore).collection('attendance').doc(_editId);
   const now=new Date().toISOString(), by=(currentUser.empName||currentUser.displayName||'');
   const AU=firebase.firestore.FieldValue.arrayUnion;
@@ -329,7 +329,7 @@ async function applyEditPunch(){
         editLog:AU({at:now, by, action:'註銷', reason}) }, {merge:true});
     }else{
       const tv=document.getElementById('editTime').value;
-      if(!tv){ hideLoading(); alert('請選擇更正後時間'); return; }
+      if(!tv){ hideLoading(); await uiAlert('請選擇更正後時間'); return; }
       const [hh,mm]=tv.split(':');
       const nd=new Date(`${_editRec.date}T${hh}:${mm}:00+08:00`);
       const orig=_editRec.origTs||_editRec.deviceTs||''; // 首次修改才鎖原始時間，之後保留最初值
@@ -369,7 +369,7 @@ async function applyEditPunch(){
       await ref.set(upd, {merge:true});
     }
     hideLoading(); closeEditPunch(); await load();
-  }catch(e){ hideLoading(); alert('失敗：'+e.message); }
+  }catch(e){ hideLoading(); await uiAlert('失敗：'+e.message); }
 }
 const isAnomRec=r=>['遲到','早退','缺卡'].includes(r.status) && !r.voided;
 // 異常分開算（使用者 2026-11-28：異常要分成缺卡跟遲到）；早退有才顯示
@@ -459,23 +459,23 @@ function punchRow(r, showEmp){
   return h;
 }
 async function approveOt(id){
-  if(!confirm('同意這筆加班？\n（會計入有效工時，並請記得到排班表調整班別）')) return;
+  if(!(await uiConfirm('同意這筆加班？\n（會計入有效工時，並請記得到排班表調整班別）'))) return;
   showLoading('處理中…');
   try{
     await window.db.collection('stores').doc(curStore).collection('attendance').doc(id)
       .set({ otStatus:'approved', otReviewedBy:(currentUser.empName||''), otReviewedAt:new Date().toISOString() },{merge:true});
-    hideLoading(); alert('✅ 已核准加班，請記得到排班表調整班別'); await load();
-  }catch(e){ hideLoading(); alert('失敗：'+e.message); }
+    hideLoading(); await uiAlert('✅ 已核准加班，請記得到排班表調整班別'); await load();
+  }catch(e){ hideLoading(); await uiAlert('失敗：'+e.message); }
 }
 async function rejectOt(id){
-  const reason=prompt('未准原因（會存檔，員工可在「我的出勤」看到）：\n例：非必要加班／未事先報備／時段誤打','');
+  const reason=await uiPrompt('未准原因（會存檔，員工可在「我的出勤」看到）：\n例：非必要加班／未事先報備／時段誤打','');
   if(reason===null) return;
   showLoading('處理中…');
   try{
     await window.db.collection('stores').doc(curStore).collection('attendance').doc(id)
       .set({ otStatus:'rejected', otReason:reason, otReviewedBy:(currentUser.empName||''), otReviewedAt:new Date().toISOString() },{merge:true});
     hideLoading(); await load();
-  }catch(e){ hideLoading(); alert('失敗：'+e.message); }
+  }catch(e){ hideLoading(); await uiAlert('失敗：'+e.message); }
 }
 // 加班改判：審完之後才發現判錯，原本沒有任何 UI 可以回頭改（按鈕只在 otStatus==='pending' 時渲染），
 // 唯一辦法是進 Firebase Console 改欄位。而誤駁回是有代價的——calcHours 只有 ot==='approved' 才把
@@ -486,9 +486,9 @@ async function reviseOt(id, to){
   const fromLbl = to==='approved' ? '不准' : '同意';
   const label = to==='approved' ? '改判為「同意加班」\n→ 超出排班的時數會計入工時'
     : '改判為「不准加班」\n→ 超出排班的時數不計工時';
-  const reason=prompt(`${label}\n\n請填改判原因（存檔留痕，員工在「我的出勤」看得到）：`,'');
+  const reason=await uiPrompt(`${label}\n\n請填改判原因（存檔留痕，員工在「我的出勤」看得到）：`,'');
   if(reason===null) return;
-  if(!reason.trim()){ alert('請填寫改判原因（法規要求留存備查）'); return; }
+  if(!reason.trim()){ await uiAlert('請填寫改判原因（法規要求留存備查）'); return; }
   showLoading('處理中…');
   try{
     const now=new Date().toISOString(), by=(currentUser.empName||currentUser.displayName||'');
@@ -499,9 +499,9 @@ async function reviseOt(id, to){
         otReviseReason:reason.trim(), otReviewedBy:by, otReviewedAt:now,
         editLog:AU({at:now, by, action:'加班改判', from:fromLbl, to:(to==='approved'?'同意':'不准'), reason:reason.trim()}) },{merge:true});
     hideLoading();
-    alert(to==='approved'?'✅ 已改判為同意加班（超時已計入工時）':'已改判為不准加班（超時不計工時）');
+    await uiAlert(to==='approved'?'✅ 已改判為同意加班（超時已計入工時）':'已改判為不准加班（超時不計工時）');
     await load();
-  }catch(e){ hideLoading(); alert('失敗：'+e.message); }
+  }catch(e){ hideLoading(); await uiAlert('失敗：'+e.message); }
 }
 // 有效工時：以排班時數為基準(超時封頂)、核准加班才加、到場/私事不計；跨日自動接續
 function schedHours(sh){ return shiftTotalHours(sh); }   // 見 shift-utils.js（支援半點班／兩頭班）

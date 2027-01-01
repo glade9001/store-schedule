@@ -101,7 +101,7 @@ async function pdfxExportCurrent(btn) {
   if (btn) { btn.disabled = true; btn.textContent = '產生中…'; }
   try {
     await pdfxFromHtml(c.html, c.pageSel, c.filename, (i, n) => { if (btn) btn.textContent = `產生中 ${i}/${n}`; });
-  } catch (e) { alert('匯出失敗：' + (e && e.message || e)); }
+  } catch (e) { await uiAlert('匯出失敗：' + (e && e.message || e)); }
   finally { if (btn) { btn.disabled = false; btn.textContent = label; } }
 }
 function pdfxPreview(html, title) {

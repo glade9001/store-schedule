@@ -86,7 +86,7 @@ async function doLogin() {
 }
 
 async function doLogout() {
-  if(!confirm('確定要登出嗎？')) return;
+  if(!(await uiConfirm('確定要登出嗎？'))) return;
   await authLogout();
   currentUser = null;
   document.getElementById('appShell').classList.remove('active');

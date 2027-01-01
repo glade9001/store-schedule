@@ -264,7 +264,7 @@ window.onload = async () => {
   const _fbAuth = await new Promise(r => { const u = firebase.auth().onAuthStateChanged(fb => { u(); r(fb); }); });
   if (!_fbAuth) { localStorage.removeItem('currentUser'); sessionStorage.removeItem('currentUser'); window.location.replace('home.html'); return; }
   if(!['owner','admin'].includes(currentUser?.permission)){
-    alert('⚠️ 此功能僅限加盟主以上權限');
+    await uiAlert('⚠️ 此功能僅限加盟主以上權限');
     window.location.replace('home.html');return;
   }
   try{

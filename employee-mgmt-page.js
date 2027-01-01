@@ -123,7 +123,7 @@ async function doSelfGoogleBind() {
 }
 
 async function doSelfGoogleUnbind() {
-  if(!confirm('確認解除 Google 帳號綁定？\n解除後將無法使用 Google 快速登入。')) return;
+  if(!(await uiConfirm('確認解除 Google 帳號綁定？\n解除後將無法使用 Google 快速登入。'))) return;
   try {
     await authUnlinkGoogle();
     showToast('✅ 已解除 Google 綁定');
@@ -866,11 +866,11 @@ async function saveNewEmployee() {
       const { accDoc, acc, status } = similar;
       const who = `「${acc.store}／${acc.displayName || acc.empName}」（工號 ${acc.ID}，${status}）`;
       if (status === '離職') {
-        if (confirm(`⚠️ 找到姓名相近的離職員工：\n${who}\n\n是同一個人嗎？\n・按「確定」→ 改走「重新入職」，沿用原工號 ${acc.ID}\n・按「取消」→ 不是同一人，繼續用 ${username} 新增`)) {
+        if (await uiConfirm(`⚠️ 找到姓名相近的離職員工：\n${who}\n\n是同一個人嗎？\n・同一人：改走「重新入職」，沿用原工號 ${acc.ID}\n・不同人：繼續用 ${username} 新增`, { ok: '同一人', cancel: '不同人', must: true })) {
           await handleRehire(accDoc, { store, role, wage, username: acc.ID, password, perm, dispName: sysName, birth });
           return;
         }
-      } else if (!confirm(`⚠️ 找到姓名相近的員工：\n${who}\n\n若是同一個人，請改用「調店」，不要新增。\n確定是不同的人、要繼續新增嗎？`)) {
+      } else if (!(await uiConfirm(`⚠️ 找到姓名相近的員工：\n${who}\n\n若是同一個人，請改用「調店」，不要新增。\n確定是不同的人、要繼續新增嗎？`, { ok: '不同人，繼續新增', cancel: '先不要' }))) {
         return;
       }
     }
@@ -964,12 +964,12 @@ async function handleRehire(accDoc, form) {
     return;
   }
   // 離職 → 警示確認
-  const ok = confirm(
-    `🔁 重新入職確認\n\n工號 ${form.username}（${existName}）\n已於 ${retireDate||'（未填離職日）'} 從「${existStore}」離職。\n\n確定重新入職到「${form.store}」？\n・沿用同一帳號（同工號登入）\n・年資／到職日重新計算\n・原門市歷史（薪資／已發特休）保留`
+  const ok = await uiConfirm(
+    `🔁 重新入職確認\n\n工號 ${form.username}（${existName}）\n已於 ${retireDate||'（未填離職日）'} 從「${existStore}」離職。\n\n確定重新入職到「${form.store}」？\n・沿用同一帳號（同工號登入）\n・年資／到職日重新計算\n・原門市歷史（薪資／已發特休）保留`, { ok: '重新入職' }
   );
   if(!ok) return;
   // 新到職日 + 不重疊驗證
-  const newHire = prompt(`新到職日（YYYY-MM-DD，年資由此重算；需晚於離職日 ${retireDate||'?'}）：`, new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().split('T')[0]);
+  const newHire = await uiPrompt(`新到職日（YYYY-MM-DD，年資由此重算；需晚於離職日 ${retireDate||'?'}）：`, new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().split('T')[0]);
   if(!newHire) return;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(newHire)){ showToast('⚠️ 日期格式需 YYYY-MM-DD'); return; }
   if(retireDate && newHire <= retireDate){ showToast(`❌ 入職日（${newHire}）必須晚於離職日（${retireDate}），不可重疊`); return; }
@@ -1023,10 +1023,10 @@ function openEmpMore(empId, store, isRetired, dispName) {
   r.onclick = () => { closeModal('empMoreModal'); toggleRetire(empId, store, isRetired, dispName); };
   openModal('empMoreModal');
 }
-function toggleRetire(empId, store, isRetired, dispName) {
+async function toggleRetire(empId, store, isRetired, dispName) {
   const name = dispName || empId;
   if(isRetired) {
-    if(!confirm(`確定取消「${name}」的離職登記？\n\n登記時已清掉的班表不會自動補回，請到排班頁重排。`)) return;
+    if(!(await uiConfirm(`確定取消「${name}」的離職登記？\n\n登記時已清掉的班表不會自動補回，請到排班頁重排。`))) return;
     reinstateEmp(empId, store);
     return;
   }
@@ -1053,7 +1053,7 @@ async function confirmRetire() {
     const salStatus = salSnap.exists ? (salSnap.data().status || 'draft') : 'draft';
     if(salStatus === 'draft' || salStatus === 'submitted') {
       const name = sub.replace('將「','').replace('」標記為離職','');
-      const proceed = confirm(`⚠️ 注意：${name} 本月薪資尚未送出！\n\n依規定應先完成本月薪資（含特休遞延結算）再標記離職。\n\n確定要繼續嗎？（建議先至薪資系統處理）`);
+      const proceed = await uiConfirm(`⚠️ 注意：${name} 本月薪資尚未送出！\n\n依規定應先完成本月薪資（含特休遞延結算）再標記離職。\n\n確定要繼續嗎？（建議先至薪資系統處理）`, { ok: '繼續登記離職', cancel: '先不要', danger: true });
       if(!proceed) return;
     }
   } catch(e) {}
@@ -1182,11 +1182,11 @@ async function showSettlePrompt(store, empName, effectDate, kind) {
 
   const dn = (await _dispNameOf(store, empName)) || empName;
   const head = `${kind}生效日 ${effectDate}\n結清應計入 ${targetYM} 月薪資\n`;
-  if(!calc) { alert(head + '\n特補休資料讀取失敗，請直接到薪資系統該月辦理結清。'); return; }
+  if(!calc) { await uiAlert(head + '\n特補休資料讀取失敗，請直接到薪資系統該月辦理結清。'); return; }
   const body = calc.totalDays > 0
     ? `\n特休 ${calc.annualDays} 天（${calc.basis}）${calc.notGranted>0?`\n（另有 ${calc.notGranted} 天批次未發放，不計入）`:''}\n補休 ${calc.compDays} 天\n合計 ${calc.totalDays} 天\n試算金額 約 $${calc.amount.toLocaleString()}（以薪資頁實際底薪為準，可修改）\n`
     : `\n目前無未休特休／補休，結清金額 0 元。\n（若當月「應休未休補休」尚未發放，請先發放再結清）\n`;
-  if(confirm(`🧾 ${dn} 特補休結清\n\n${head}${body}\n要現在前往 ${targetYM} 月薪資頁完成結清嗎？`)) {
+  if(await uiConfirm(`🧾 ${dn} 特補休結清\n\n${head}${body}\n要現在前往 ${targetYM} 月薪資頁完成結清嗎？`, { ok: '前往薪資頁', cancel: '先不要' })) {
     location.href = `salary.html?month=${targetYM}`;
   }
 }
@@ -1314,10 +1314,11 @@ async function checkAndHandleSupportShifts(empId, fromStore, toStore) {
   if (conflicts.length === 0) return;
 
   const dayList = conflicts.map(c => `${c.weekStr} ${c.day}`).join('、');
-  const shouldDelete = confirm(
+  const shouldDelete = await uiConfirm(
     `⚠️ 發現 ${conflicts.length} 筆尚未發布的支援排班\n\n` +
     `「${empId}」在 ${fromStore} 班表中已排定支援 ${toStore} 的班次：\n${dayList}\n\n` +
-    `調店後這些記錄將造成班表顯示異常。\n\n是否一併刪除？`
+    `調店後這些記錄將造成班表顯示異常。\n\n是否一併刪除？`,
+    { ok: '一併刪除', cancel: '保留', danger: true, must: true }
   );
   if (!shouldDelete) return;
 
@@ -1346,7 +1347,7 @@ async function confirmTransfer() {
   const newRole   = document.getElementById('transferRole').value;
 
   if(!toStore || !date) { showToast('⚠️ 請填寫完整資訊'); return; }
-  if(!confirm(`確認將「${empId}」從「${fromStore}」調往「${toStore}」？\n生效日：${date}`)) return;
+  if(!(await uiConfirm(`確認將「${empId}」從「${fromStore}」調往「${toStore}」？\n生效日：${date}`))) return;
 
   await checkAndHandleSupportShifts(empId, fromStore, toStore);
 

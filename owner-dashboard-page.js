@@ -772,7 +772,7 @@ async function saveReview(){
     await window.db.collection('monthlyReviews').doc(m).set({ ym:m, text,
       updatedBy:(currentUser.empName||''), updatedByName:(currentUser.displayName||currentUser.empName||''), updatedAt:new Date().toISOString() },{merge:true});
     closeReviewEdit(); renderAll(m);
-  }catch(e){ alert('儲存失敗：'+e.message); }
+  }catch(e){ await uiAlert('儲存失敗：'+e.message); }
 }
 function reviewSnapshot(m){
   const my=ymMinus12(m);
@@ -796,7 +796,7 @@ let _shareM=null;
 async function openShareModal(m){
   let text='';
   try{ const rd=await window.db.collection('monthlyReviews').doc(m).get(); if(rd.exists) text=rd.data().text||''; }catch(e){}
-  if(!text){ alert('本月尚無檢討內容，請先撰寫'); return; }
+  if(!text){ await uiAlert('本月尚無檢討內容，請先撰寫'); return; }
   showLoading();
   const disp={};
   try{ const acc=await window.db.collection('account').get(); acc.forEach(d=>{const a=d.data();if(a.empName&&a.displayName)disp[a.empName]=a.displayName;}); }catch(e){}
@@ -808,7 +808,7 @@ async function openShareModal(m){
   }
   hideLoading();
   const seen=new Set(); const list=recs.filter(r=>{ if(seen.has(r.emp)) return false; seen.add(r.emp); return true; });
-  if(!list.length){ alert('查無可傳送的店長／加盟主'); return; }
+  if(!list.length){ await uiAlert('查無可傳送的店長／加盟主'); return; }
   _shareM=m;
   const items=list.map(r=>`<label style="display:flex;align-items:center;gap:9px;padding:9px 4px;border-bottom:1px solid #f1f5f9;cursor:pointer;">
     <input type="checkbox" class="shareChk" data-emp="${esc(r.emp)}" checked style="width:18px;height:18px;">
@@ -833,14 +833,14 @@ async function openShareModal(m){
 function closeShareModal(){ const el=document.getElementById('shareOverlay'); if(el) el.remove(); }
 function doShare(){
   const emps=[...document.querySelectorAll('.shareChk')].filter(c=>c.checked).map(c=>c.dataset.emp);
-  if(!emps.length){ alert('請至少選擇一位對象'); return; }
+  if(!emps.length){ uiAlert('請至少選擇一位對象'); return; }
   closeShareModal();
   shareReview(_shareM, emps);
 }
 async function shareReview(m, recipients){
   let text='';
   try{ const rd=await window.db.collection('monthlyReviews').doc(m).get(); if(rd.exists) text=rd.data().text||''; }catch(e){}
-  if(!text){ alert('本月尚無檢討內容，請先撰寫'); return; }
+  if(!text){ await uiAlert('本月尚無檢討內容，請先撰寫'); return; }
   const token=(window.crypto&&crypto.randomUUID)?crypto.randomUUID().replace(/-/g,''):(Date.now().toString(36)+Math.random().toString(36).slice(2,12));
   const snap=reviewSnapshot(m);
   const expiresAt=firebase.firestore.Timestamp.fromMillis(Date.now()+3*86400000);
@@ -855,8 +855,8 @@ async function shareReview(m, recipients){
     const url=base+'review.html?t='+token;
     try{ await navigator.clipboard.writeText(url); }catch(e){}
     hideLoading();
-    alert(`✅ 已通知 ${cnt} 位店長／加盟主（要有開推播才收得到）。\n\n連結（3 天有效，已複製到剪貼簿）：\n${url}`);
-  }catch(e){ hideLoading(); alert('分享失敗：'+e.message); }
+    await uiAlert(`✅ 已通知 ${cnt} 位店長／加盟主（要有開推播才收得到）。\n\n連結（3 天有效，已複製到剪貼簿）：\n${url}`);
+  }catch(e){ hideLoading(); await uiAlert('分享失敗：'+e.message); }
 }
 // ===== 下鑽入口 =====
 // ===== 本月工時 vs 工時上限（labor-budget.js；排班頁同一套算法）=====
@@ -968,12 +968,12 @@ async function saveLbOther(s){
   const el=document.getElementById('lbOther_'+s); if(!el) return;
   const v=Math.round(parseFloat(el.value)||0);
   const pe=document.getElementById('lbPct_'+s), pct=Math.round((parseFloat(pe&&pe.value)||0)*10)/10;
-  if(v<0){ alert('其他支出請填 0 以上的金額'); return; }
-  if(pct<0||pct>=50){ alert('目標利潤率請填 0～50 之間'); return; }
+  if(v<0){ await uiAlert('其他支出請填 0 以上的金額'); return; }
+  if(pct<0||pct>=50){ await uiAlert('目標利潤率請填 0～50 之間'); return; }
   try{
     await window.db.collection('stores').doc(s).collection('config').doc('laborBudget').set({otherMonthly:v, ownerPct:pct, updatedBy:currentUser.empName||'', updatedAt:new Date().toISOString()},{merge:true});
     await loadLaborBudget(); renderAll(dashMonth);
-  }catch(e){ alert('儲存失敗：'+e.message); }
+  }catch(e){ await uiAlert('儲存失敗：'+e.message); }
 }
 
 function renderLinks(){

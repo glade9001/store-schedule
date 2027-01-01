@@ -91,7 +91,7 @@ async function shTick(id, btn) {
 }
 async function shUndo(id) {
   const s = shCfg.shelves.find(x => x.id === id), l = shCfg.last[id];
-  if (shBusy || !l || !confirm(`取消「${s.name}」${shMd(l.date)} ${l.by} 的勾？`)) return;
+  if (shBusy || !l || !(await uiConfirm(`取消「${s.name}」${shMd(l.date)} ${l.by} 的勾？`))) return;
   shBusy = true;
   try {
     await shChange(id, cur => { if (!cur || cur.ev !== l.ev) throw new Error('changed'); return { last: cur.prev || null, del: cur.ev }; });

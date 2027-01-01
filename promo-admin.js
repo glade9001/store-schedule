@@ -151,7 +151,7 @@ function paPlanTotal() { const n = paReadPlan().reduce((s, p) => s + (p.count ||
 async function paSaveCamp(start) {
   const v = (id) => document.getElementById(id).value.trim();
   const tp = (s) => s ? s + (s.length === 16 ? ':00' : '') + '+08:00' : '';
-  if (start && !confirm('開始活動後客人就能登錄摸彩券（卡片還要另外啟用）。確定開始？')) return;
+  if (start && !(await uiConfirm('開始活動後客人就能登錄摸彩券（卡片還要另外啟用）。確定開始？'))) return;
   const cid = PA.camp ? PA.cid : v('pCid');
   await paCall('promoSaveCampaign', {
     campaignId: cid, name: v('pName'), storeId: v('pStore'), startAt: tp(v('pStart')), endAt: tp(v('pEnd')), claimDeadline: tp(v('pClaim')),
@@ -206,11 +206,11 @@ async function paNewBatch() {
   const n = Number(document.getElementById('cCount').value);
   const r = await paCall('promoCreateBatch', { campaignId: PA.cid, count: n }, '✅ 已產生');
   paGo('cards');
-  if (r && r.batchId && confirm('要現在下載這一批的 PDF 嗎？')) paPdf(r.batchId);
+  if (r && r.batchId && (await uiConfirm('要現在下載這一批的 PDF 嗎？', { ok: '下載 PDF', cancel: '先不用' }))) paPdf(r.batchId);
 }
 async function paBatch(id, action) {
   const label = action === 'activate' ? '啟用（啟用後客人就能掃）' : '作廢（還沒登錄的卡全部失效，不能復原）';
-  if (!confirm(`確定${label}？`)) return;
+  if (!(await uiConfirm(`確定${label}？`))) return;
   await paCall('promoSetBatchStatus', { batchId: id, action }, '✅ 已更新');
   paGo('cards');
 }
@@ -278,7 +278,7 @@ function paPeopleList() {
 }
 async function paBlack(uid, on) {
   const u = PA._users.find((x) => x.userId === uid);
-  if (!confirm(`${on ? '把' : '將'}「${u ? u.displayName : uid}」${on ? '加入黑名單？他的摸彩券會全部無效' : '移出黑名單？'}`)) return;
+  if (!(await uiConfirm(`${on ? '把' : '將'}「${u ? u.displayName : uid}」${on ? '加入黑名單？他的摸彩券會全部無效' : '移出黑名單？'}`))) return;
   await paCall('promoSetBlacklist', { campaignId: PA.cid, userId: uid, on }, '✅ 已更新');
   paGo('people');
 }
@@ -390,14 +390,14 @@ function paAnnouncement(c, dr, ws) {
     `\n請於 ${paShortDate(paMs(c.claimDeadline))} 前到${c.storeName}門市報 LINE 名稱領獎${link}`;
 }
 async function paLock() {
-  if (!confirm('鎖定後不能再標記無效、不能追加摸彩獎。確定鎖定名單？')) return;
+  if (!(await uiConfirm('鎖定後不能再標記無效、不能追加摸彩獎。確定鎖定名單？'))) return;
   const r = await paCall('promoLockDraw', { campaignId: PA.cid }, '✅ 已鎖定');
   if (r) paGo('draw');
 }
 async function paRun() {
   const seed = document.getElementById('seed').value.trim();
   if (!seed) { paToast('請輸入開獎號碼'); return; }
-  if (!confirm(`用這組號碼開獎？只能按一次。\n\n${seed}`)) return;
+  if (!(await uiConfirm(`用這組號碼開獎？只能按一次。\n\n${seed}`))) return;
   const r = await paCall('promoRunDraw', { campaignId: PA.cid, seedText: seed }, '🎉 開獎完成');
   if (r) { await paGo('draw'); if (PA._wins && PA._wins.length) paShow(); }
 }

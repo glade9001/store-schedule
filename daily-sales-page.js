@@ -182,9 +182,9 @@ async function dsSave() {
   if (cust != null && !Number.isInteger(cust)) { dsToast('來客數請填整數'); return; }
   if (!Number.isInteger(sales)) { dsToast('銷貨收入請填整數（日報表上沒有小數）'); return; }
   if (sales > DS_SALES_MAX) { dsToast(`銷貨收入 ${dsMoney(sales)} 太大了，是不是多打了一位數？`); return; }
-  if (sales === 0 && !confirm('銷貨收入是 0，確定這天沒有營業嗎？')) return;
+  if (sales === 0 && !(await uiConfirm('銷貨收入是 0，確定這天沒有營業嗎？'))) return;
   // 防手誤：銷貨收入跟來客數差太多（客單價 < 20 或 > 2000）先確認一次
-  if (cust && (sales / cust < 20 || sales / cust > 2000) && !confirm(`客單價算出來是 ${Math.round(sales / cust)} 元，數字確定沒打錯嗎？`)) return;
+  if (cust && (sales / cust < 20 || sales / cust > 2000) && !(await uiConfirm(`客單價算出來是 ${Math.round(sales / cust)} 元，數字確定沒打錯嗎？`))) return;
   // 防抄錯列：跟前 4 週同星期幾比（有來客比客單，沒來客才比營業額）
   const warns = [], wd = dsWdOf(date);
   let extra = null; // 補舊日子：dsRecent 只有最近 4 週，另外讀那 4 天
@@ -202,11 +202,11 @@ async function dsSave() {
   }
   const prev = dsRecent[shiftDateAdd(date, -1)];
   if (prev && prev.sales === sales) warns.push(`銷貨收入跟前一天（${dsMd(shiftDateAdd(date, -1))}）一模一樣，是不是看到前一天的日報表？`);
-  if (warns.length && !confirm('請再看一次現金日報表：\n\n・' + warns.join('\n・') + '\n\n「111 本日實際銷貨收入」是「收銀機合計」欄倒數第二個數字。\n數字確定沒錯就按「確定」儲存。')) return;
+  if (warns.length && !(await uiConfirm('請再看一次現金日報表：\n\n・' + warns.join('\n・') + '\n\n「111 本日實際銷貨收入」是「收銀機合計」欄倒數第二個數字。\n數字確定沒錯再儲存。', { ok: '沒錯，儲存', cancel: '回去改' }))) return;
   // 覆蓋已輸入的數字先確認
   const old = dsPicked && dsPicked.date === date ? dsPicked : dsRecent[date];
   if (old && (old.sales !== sales || (old.customers ?? null) !== cust)
-      && !confirm(`${dsMd(date)} 已經輸入過（銷貨收入 ${dsMoney(old.sales)}、來客 ${old.customers != null ? dsMoney(old.customers) : '—'}，${old.updatedByName || old.updatedBy || ''}），要改成新的數字嗎？`)) return;
+      && !(await uiConfirm(`${dsMd(date)} 已經輸入過（銷貨收入 ${dsMoney(old.sales)}、來客 ${old.customers != null ? dsMoney(old.customers) : '—'}，${old.updatedByName || old.updatedBy || ''}），要改成新的數字嗎？`))) return;
   const btn = document.getElementById('dsSaveBtn'); btn.disabled = true;
   try {
     const ref = dsRef().collection('dailySales').doc(date);

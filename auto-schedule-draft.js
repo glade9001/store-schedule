@@ -31,8 +31,8 @@ function asdOpenSetup() {
   location.href = 'auto-schedule.html?store=' + encodeURIComponent(store) + '&ref=' + encodeURIComponent('schedule-V2.html?mode=admin');
 }
 
-function asdGoSetup(store) {
-  if (confirm('「' + store + '」需先完成排班設定（每天各時段需要幾人、每個人可上的班別），才能自動排班。\n\n要現在前往設定嗎？')) {
+async function asdGoSetup(store) {
+  if (await uiConfirm('「' + store + '」需先完成排班設定（每天各時段需要幾人、每個人可上的班別），才能自動排班。\n\n要現在前往設定嗎？', { ok: '前往設定', cancel: '先不要' })) {
     location.href = 'auto-schedule.html?store=' + encodeURIComponent(store) + '&ref=' + encodeURIComponent('schedule-V2.html?mode=admin');
   }
 }
@@ -493,7 +493,7 @@ async function asdApply() {
     ? '依最新劃休重排 ' + week.slice(-3) + '？\n會修正劃休對不上的 ' + (L.fixes || []).length + ' 格、重排草稿排的格子' + (gapN ? '，並開待補 ' + gapN + ' 格' : '') + '。\n店長手動改過的格子、他店已認領的待補不會動。'
     : '把草稿填進 ' + week.slice(-3) + ' 的空白格' + (gapN ? '，並新增 🆘 待補 ' + gapN + ' 格' : '') + '？\n店長已排的格子不會被改。';
   if (ots.length) ask += '\n\n另外排加班 ' + ots.length + ' 格：\n' + ots.map(function (s) { return s.tday + ' ' + getDisplayName(s.name) + ' ' + s.fromShift + ' → ' + s.newShift; }).join('\n');
-  if (!confirm(ask)) return;
+  if (!(await uiConfirm(ask))) return;
 
   syncUIToMemory();
   var filled = 0, compCells = [], holidayCells = [], leaveMoves = [];

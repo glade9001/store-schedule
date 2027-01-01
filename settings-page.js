@@ -215,7 +215,7 @@ function lineOffStatsHtml(list, onUids) {
 
 // 重新統計（2026-11-08 使用者）：只記一個起算時間，不刪任何人的紀錄
 async function resetAppUsageStats() {
-  if(!confirm('從現在起重新統計「主畫面與推播」？\n之後有打開 App 的人才會算進來，舊紀錄不會刪除。')) return;
+  if(!(await uiConfirm('從現在起重新統計「主畫面與推播」？\n之後有打開 App 的人才會算進來，舊紀錄不會刪除。'))) return;
   try {
     await window.db.collection('settings').doc('usageStats').set({ since: firebase.firestore.FieldValue.serverTimestamp(), by: currentUser.empName || '' }, { merge: true });
     showToast('已重新統計'); loadAppUsageStats();
@@ -286,7 +286,7 @@ async function loadTourStats() {
 }
 
 async function stopNotice(id) {
-  if(!confirm('停止跳出這則公告？已讀紀錄會保留。')) return;
+  if(!(await uiConfirm('停止跳出這則公告？已讀紀錄會保留。'))) return;
   try {
     await window.db.collection('notices').doc(id).update({ active: false, stoppedAt: new Date().toISOString(), stoppedBy: currentUser.empName || '' });
     showToast('已停止跳出');
@@ -340,10 +340,10 @@ async function createScheduleShare() {
 async function copyScheduleShare(token) {
   const url = scheduleShareUrl(token);
   try { await navigator.clipboard.writeText(url); showToast('✅ 已複製連結'); }
-  catch(e) { prompt('請複製這個連結', url); }
+  catch(e) { await uiPrompt('請複製這個連結', url); }
 }
 async function revokeScheduleShare(token) {
-  if(!confirm('確定撤銷這條連結？\n\n撤銷後立刻打不開，無法恢復（要再分享請重新產生）。')) return;
+  if(!(await uiConfirm('確定撤銷這條連結？\n\n撤銷後立刻打不開，無法恢復（要再分享請重新產生）。'))) return;
   try {
     await window.db.collection('scheduleShares').doc(token).update({
       revoked: true, revokedAt: Date.now(), revokedBy: currentUser.displayName || currentUser.empName || ''
@@ -365,8 +365,8 @@ async function loadMaintenanceState() {
 }
 async function toggleMaintenance(on) {
   const t = document.getElementById('maintenanceToggle');
-  if(on && !confirm('確定啟用「系統維護模式」？\n\n管理者以外的人登入都會被擋在「系統維護中」畫面。')) { if(t) t.checked = false; return; }
-  if(!on && !confirm('確定關閉維護、恢復系統？\n\n會通知所有登記「完成後通知我」的使用者（要有開推播才收得到）。')) { if(t) t.checked = true; return; }
+  if(on && !(await uiConfirm('確定啟用「系統維護模式」？\n\n管理者以外的人登入都會被擋在「系統維護中」畫面。'))) { if(t) t.checked = false; return; }
+  if(!on && !(await uiConfirm('確定關閉維護、恢復系統？\n\n會通知所有登記「完成後通知我」的使用者（要有開推播才收得到）。'))) { if(t) t.checked = true; return; }
   try {
     await window.db.collection('settings').doc('maintenance').set({
       enabled: on, updatedBy: currentUser.empName || '', updatedAt: new Date().toISOString()
@@ -537,7 +537,7 @@ async function addHoliday() {
 }
 
 async function removeHoliday(dateStr) {
-  if(!confirm(`確定移除「${dateStr} ${holidayMgrData[holidayMgrYear]?.[dateStr]}」？`)) return;
+  if(!(await uiConfirm(`確定移除「${dateStr} ${holidayMgrData[holidayMgrYear]?.[dateStr]}」？`))) return;
   delete holidayMgrData[holidayMgrYear][dateStr];
   renderHolidayList();
 }

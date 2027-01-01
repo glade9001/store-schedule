@@ -574,7 +574,7 @@
     return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; s.onload = res; s.onerror = () => rej(new Error('載入 Excel 元件失敗')); document.head.appendChild(s); });
   }
   async function exportXls(kind) {
-    try { await loadXlsx(); } catch (e) { alert(e.message); return; }
+    try { await loadXlsx(); } catch (e) { await uiAlert(e.message); return; }
     const D = ST.data, fs = scopeStores(); let aoa = [], name = '';
     if (kind === 'cost') { name = '人事成本'; aoa = [['門市', '月份', '應發薪資', '公司負擔', '被支援', '支援別人', '含負擔合計', '加班費', '國假費用', '結算特補休']].concat(computeCost(D, fs).rows.map(r => [r.store, r.ym, Math.round(r.gross), Math.round(r.er), r.sIn, r.sOut, Math.round(r.total), r.ot, r.hol, r.enc])); }
     else if (kind === 'watch') { name = '要注意的人'; aoa = [['姓名', '門市', '說明']]; buildWatch(D, fs).forEach(p => p.lines.forEach(l => aoa.push([dispName(p.emp), p.store, l.line]))); }

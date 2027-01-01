@@ -291,7 +291,7 @@ window.onload = async () => {
     hideLoading();
   } catch(e) {
     hideLoading();
-    alert('載入失敗：' + e.message);
+    await uiAlert('載入失敗：' + e.message);
   }
 };
 
@@ -348,7 +348,7 @@ async function manualNotifySchedule() {
   const store = document.getElementById('storeSelector').value;
   const weekStr = document.getElementById('weekSelector').value;
   if(!store || !weekStr) return;
-  if(!confirm(`立即通知「${store}」${weekStr} 班表異動給相關員工（要有開推播才收得到）？\n（未按此鈕，系統也會在最後一次修改滿 10 分鐘後自動通知）`)) return;
+  if(!(await uiConfirm(`立即通知「${store}」${weekStr} 班表異動給相關員工（要有開推播才收得到）？\n（不按，系統也會在最後一次修改滿 10 分鐘後自動通知）`, { ok: '立即通知' }))) return;
   const btn = document.getElementById('notifyBtn');
   const old = btn ? btn.innerHTML : '';
   if(btn){ btn.disabled = true; btn.innerHTML = '<span>⏳</span><span>發送中</span>'; }
@@ -356,9 +356,9 @@ async function manualNotifySchedule() {
     const fn = firebase.app().functions('asia-east1').httpsCallable('flushScheduleNotify');
     const res = await fn({ store, weekStr });
     const sent = (res && res.data && res.data.sent) || 0;
-    alert(sent > 0 ? `✅ 已通知 ${sent} 位員工` : '✅ 已送出（本週目前無班次異動需通知）');
+    await uiAlert(sent > 0 ? `✅ 已通知 ${sent} 位員工` : '✅ 已送出（本週目前無班次異動需通知）');
   } catch(e) {
-    alert('通知失敗：' + (e.message || e));
+    await uiAlert('通知失敗：' + (e.message || e));
   } finally {
     if(btn){ btn.disabled = false; btn.innerHTML = old; }
   }
@@ -403,13 +403,15 @@ async function togglePublish() {
   const isPublished = pd.published || isAutoPublished(weekStr);
 
   if(isPublished && pd.published) {
-    if(!confirm('確定要取消發布嗎？員工將看不到班表。')) return;
+    if(!(await uiConfirm('確定要取消發布嗎？員工將看不到班表。'))) return;
   } else if(!isPublished) {
-    if(!confirm('確定要發布此週班表嗎？員工將可以看到。\n\n正職國定假日上班的補休，送出當月薪資時自動發放。')) return;
+    if(!(await uiConfirm('確定要發布此週班表嗎？員工將可以看到。\n\n正職國定假日上班的補休，送出當月薪資時自動發放。'))) return;
     // 發布前：偵測空白格，詢問是否填「休」
     const blanks = getBlankCellsData(weekStr);
     if(blanks.length){
-      if(confirm(`此週有 ${blanks.length} 個空白格。\n\n要把空白處都填為「休」再發布嗎？\n確定＝填休後發布；取消＝保留空白直接發布。`)){
+      const fill = await uiConfirm(`此週有 ${blanks.length} 個空白格。\n\n要把空白處都填為「休」再發布嗎？`, { ok: '填休後發布', cancel: '空白照發布', must: true, back: '先不發布' });
+      if(fill === null) return;
+      if(fill){
         fillBlanksWithOff(weekStr, blanks);
         renderSchedule();
         await saveScheduleData(false);
@@ -524,8 +526,8 @@ function isHistoryWeek(weekStr) {
 }
 
 // 解鎖歷史班表編輯
-function unlockHistoryEdit() {
-  if(!confirm('⚠️ 歷史班表修改需謹慎！\n\n確定要編輯此已過週次的班表嗎？')) return;
+async function unlockHistoryEdit() {
+  if(!(await uiConfirm('⚠️ 歷史班表修改需謹慎！\n\n確定要編輯此已過週次的班表嗎？', { ok: '編輯', cancel: '先不要' }))) return;
   historyEditUnlocked = true;
   renderSchedule();
   showToast('✏️ 歷史班表已解鎖，可進行編輯');

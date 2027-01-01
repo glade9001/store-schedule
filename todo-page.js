@@ -111,7 +111,7 @@ window.onload=async()=>{
     renderCal();
     document.getElementById('appShell').classList.add('active');
     hideLoading();
-  }catch(e){hideLoading();alert('載入失敗：'+e.message);}
+  }catch(e){hideLoading();await uiAlert('載入失敗：'+e.message);}
 };
 
 async function loadTodos(){
@@ -310,7 +310,7 @@ function openDet(id){
 
 // 刪除
 async function delTodo(id){
-  if(!confirm('確定要刪除？'))return;
+  if(!(await uiConfirm('確定要刪除？')))return;
   closeModal('detailModal');showLoading('刪除中...');
   try{
     await window.db.collection('todos').doc(id).update({deleted:true,deletedBy:myDisplay(),deletedAt:toDay()});

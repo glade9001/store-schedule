@@ -23,7 +23,7 @@ window.onload = async () => {
   const fb = await new Promise(r => { const u = firebase.auth().onAuthStateChanged(x => { u(); r(x); }); });
   if (!fb) { location.replace('home.html'); return; }
   await syncHolidayMapInto(LR_HOL, [new Date().getFullYear() - 1, new Date().getFullYear(), new Date().getFullYear() + 1]); // 國定假日跟著系統設定（holidays.js）
-  if (!['manager', 'owner', 'admin'].includes(lrUser?.permission)) { alert('僅店長以上可使用'); location.replace('home.html'); return; }
+  if (!['manager', 'owner', 'admin'].includes(lrUser?.permission)) { await uiAlert('僅店長以上可使用'); location.replace('home.html'); return; }
   try {
     const s = await window.db.collection('settings').doc('globalConfig').get();
     if (s.exists) lrConfig = s.data();
@@ -80,7 +80,7 @@ async function lrRelease(name) {
   const { D, list } = lrData;
   const x = list.find(v => v.emp.name === name);
   if (!x) return;
-  if (!confirm(`開放「${x.name}」${D.ym.replace('-', ' 年 ')} 月的出勤記錄表給本人看與簽名？\n\n系統檢查到：\n・${x.law.join('\n・')}\n\n資料有錯請先修正（補登、改班表），修正後紅字消失會自動開放。`)) return;
+  if (!(await uiConfirm(`開放「${x.name}」${D.ym.replace('-', ' 年 ')} 月的出勤記錄表給本人看與簽名？\n\n系統檢查到：\n・${x.law.join('\n・')}\n\n資料有錯請先修正（補登、改班表），修正後紅字消失會自動開放。`))) return;
   try {
     await lrSetRelease(D.store, D.ym, name, lrUser.displayName || lrUser.empName || '');
     lrData.rel = await lrLoadRelease(D.store, D.ym);
@@ -92,7 +92,7 @@ async function lrUnrelease(name) {
   const { D, list } = lrData;
   const x = list.find(v => v.emp.name === name);
   if (!x) return;
-  if (!confirm(`取消開放「${x.name}」${D.ym.replace('-', ' 年 ')} 月的出勤記錄表？\n員工端會回到「店長確認中」。已經簽過的簽名不會被刪除。`)) return;
+  if (!(await uiConfirm(`取消開放「${x.name}」${D.ym.replace('-', ' 年 ')} 月的出勤記錄表？\n員工端會回到「店長確認中」。已經簽過的簽名不會被刪除。`))) return;
   try {
     await lrUnsetRelease(D.store, D.ym, name);
     lrData.rel = await lrLoadRelease(D.store, D.ym);

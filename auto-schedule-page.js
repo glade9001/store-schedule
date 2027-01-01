@@ -34,8 +34,8 @@ function aspSetDirty(v) {
 }
 window.addEventListener('beforeunload', e => { if (aspDirty) { e.preventDefault(); e.returnValue = ''; } });
 
-function aspGoBack() {
-  if (aspDirty && !confirm('設定還沒儲存，確定離開？')) return;
+async function aspGoBack() {
+  if (aspDirty && !(await uiConfirm('設定還沒儲存，確定離開？', { ok: '不存離開', cancel: '留在這頁', danger: true }))) return;
   const ref = new URLSearchParams(location.search).get('ref');
   location.href = ref || 'schedule-V2.html?mode=admin';
 }
@@ -70,7 +70,7 @@ window.onload = async () => {
 
 async function aspOnStoreChange() {
   const sel = document.getElementById('storeSel');
-  if (aspDirty && !confirm('目前門市的設定還沒儲存，確定切換？')) { sel.value = aspStore; return; }
+  if (aspDirty && !(await uiConfirm('目前門市的設定還沒儲存，確定切換？', { ok: '不存，切換', cancel: '先不要', danger: true }))) { sel.value = aspStore; return; }
   aspStore = sel.value;
   aspLoading('載入…'); await aspLoadStore(); aspLoaded();
 }
@@ -209,8 +209,8 @@ function aspBanner(type, msg) {
   el.className = 'banner ' + type; el.textContent = msg; el.style.display = 'block';
 }
 
-function aspReinfer() {
-  if (!confirm('用歷史班表重新帶入「人數需求」與「可上班別」？\n目前畫面上的修改會被覆蓋（寒暑假日期、各人的「自動排班」開關保留）。')) return;
+async function aspReinfer() {
+  if (!(await uiConfirm('用歷史班表重新帶入「人數需求」與「可上班別」？\n目前畫面上的修改會被覆蓋（寒暑假日期、各人的「自動排班」開關保留）。'))) return;
   const inf = asInferFromHistory(aspWeeks, aspEmps, aspCfg.seasons, {});
   // 「自動排班」開關是店長的決定，不是歷史推得出來的 → 重新帶入時保留（美德楷岳才不會被改回自動）
   Object.keys(inf.staff).forEach(n => { if (aspCfg.staff[n] && aspCfg.staff[n].auto === false) inf.staff[n].auto = false; });
@@ -405,12 +405,12 @@ function aspSplitDay(d) {
   aspRenderDemand();
 }
 /** 單獨的那天改回跟分組一樣（抄分組的內容） */
-function aspJoinGroup(d) {
+async function aspJoinGroup(d) {
   const g = ASP_GROUPS.find(x => x.days.indexOf(d) >= 0);
   const groupKey = 'G:' + g.key;
   const src = aspDaysOf(groupKey)[0];
   if (!src) return;
-  if (!confirm(`把${d}改回跟${g.label}一樣？（${d}目前的設定會被取代）`)) return;
+  if (!(await uiConfirm(`把${d}改回跟${g.label}一樣？（${d}目前的設定會被取代）`))) return;
   aspDem()[d] = (aspDem()[src] || []).map(b => ({ ...b }));
   aspSplitDays.delete(d);
   aspOpenDays.delete('D:' + d);

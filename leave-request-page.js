@@ -429,7 +429,7 @@ async function confirmOpenLeaveWindow() {
 }
 
 async function confirmCloseLeaveWindow() {
-  if(!confirm('確定立即關閉下週劃休申請？')) return;
+  if(!(await uiConfirm('確定立即關閉下週劃休申請？'))) return;
   try {
     await saveLeaveWindow(false, '');
     document.getElementById('leaveWindowModal')?.remove();
@@ -539,7 +539,7 @@ window.onload = async () => {
     renderTab();
     hideLoading();
     lrShowMissNotice();
-  }catch(e){ hideLoading(); alert('載入失敗：'+e.message); }
+  }catch(e){ hideLoading(); await uiAlert('載入失敗：'+e.message); }
 };
 
 // ===== 缺卡未補：滿 5 天提醒、滿 7 天擋劃休（使用者 2026-11-01，全假別；只算當月、已送出補登不算）=====
@@ -1136,7 +1136,7 @@ async function submitApply(){
   // 人力試算：這筆劃休會讓某時段不夠人 → 再確認一次（美德試用，只提醒不擋；leave-shortage.js）
   if(typeof lshConfirmMessage === 'function'){
     const _m = lshConfirmMessage(applyDate, applyShift, target);
-    if(_m && !confirm(_m)) return;
+    if(_m && !(await uiConfirm(_m))) return;
   }
 
   const note = document.getElementById('applyNote').value.trim();
@@ -1168,7 +1168,7 @@ async function submitApply(){
   hideLoading();
   // 特休候補 → 詢問是否請店長協助協商（通知全體看能否換假）
   if(_negoCandidate){
-    if(confirm('此特休為候補（當日名額已滿）。\n要請店長協助協商、通知夥伴看看能否調整休假嗎？')){
+    if(await uiConfirm('此特休為候補（當日名額已滿）。\n要請店長協助協商、通知夥伴看看能否調整休假嗎？', { ok: '請店長協助', cancel: '不用' })){
       await requestNego(_negoDate);
     }
   }

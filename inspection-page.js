@@ -419,7 +419,7 @@ async function copySheet(id, ev) {
 async function deleteSheet() {
   if (!canEditSheet()) { toast('只能刪除自己建立的盤點'); return; }
   if (!sheet.id) { sheet = null; showList(); return; }
-  if (!confirm(`確定刪除「${sheet.title || '未命名盤點'}」？人員、班表與已填的出勤時間都會一併刪除，無法復原。`)) return;
+  if (!(await uiConfirm(`確定刪除「${sheet.title || '未命名盤點'}」？人員、班表與已填的出勤時間都會一併刪除，無法復原。`))) return;
   showLoad('刪除中…');
   try {
     await window.db.collection('inspectionSheets').doc(sheet.id).delete();
@@ -436,7 +436,7 @@ function onField() {
   document.getElementById('headerTitle').textContent = sheet.title || '新盤點資料';
   markDirty();
 }
-function onAuditDateChange() {
+async function onAuditDateChange() {
   const d = document.getElementById('fAuditDate').value;
   if (!d) return;
   const oldAudit = sheet.auditDate;
@@ -452,7 +452,7 @@ function onAuditDateChange() {
   // ⚠️ 換盤點日後舊月份可能已不在清單裡：不可沿用，否則使用者以為在編 8 月、其實寫進別的月
   sel.value = [...months].includes(keep) ? keep : prevMonthOf(d);
   sheet.salaryMonth = sel.value;
-  if (oldAudit && oldAudit !== d) offerShiftDates(oldAudit, d);
+  if (oldAudit && oldAudit !== d) await offerShiftDates(oldAudit, d);
   renderRange();
   markDirty();
 }
@@ -818,11 +818,11 @@ function gradeFields() {
   return { ...base, ...insAmounts(g, noHealth, depCount, d), insDays: d };
 }
 
-function deleteEmp() {
+async function deleteEmp() {
   if (!canEditSheet()) { toast('唯讀模式'); return; }
   if (!editingEmpId) return;
   const e = (sheet.employees || []).find(x => x.id === editingEmpId);
-  if (!confirm(`刪除「${e?.name || ''}」？此人的排班與出勤時間也會一併清除。`)) return;
+  if (!(await uiConfirm(`刪除「${e?.name || ''}」？此人的排班與出勤時間也會一併清除。`))) return;
   sheet.employees = (sheet.employees || []).filter(x => x.id !== editingEmpId);
   Object.keys(sheet.schedule || {}).forEach(d => { if (sheet.schedule[d]) delete sheet.schedule[d][editingEmpId]; });
   Object.keys(sheet.punches || {}).forEach(d => { if (sheet.punches[d]) delete sheet.punches[d][editingEmpId]; });
@@ -855,14 +855,14 @@ const inScope = d => inShiftRange(d) || inSalaryMonth(d);
  * ⚠️ 只在差距是整數週時才提議平移——班表是照週一~週日排的，
  *    差幾天的平移會讓每個人的星期幾整排錯位。
  */
-function offerShiftDates(oldAudit, newAudit) {
+async function offerShiftDates(oldAudit, newAudit) {
   const days = Math.round((parseD(mondayOf(newAudit)) - parseD(mondayOf(oldAudit))) / 86400000);
   if (!days || days % 7 !== 0) return false;
   const hasData = Object.keys(sheet.schedule || {}).length > 0;
   if (!hasData) return false;
   const wk = Math.abs(days / 7);
   const dir = days > 0 ? '往後' : '往前';
-  if (!confirm(`盤點日${dir}移了 ${wk} 週。\n要把現有的班表與出勤時間一起${dir}平移 ${wk} 週嗎？\n\n（按取消＝資料留在原本的日期上）`)) return false;
+  if (!(await uiConfirm(`盤點日${dir}移了 ${wk} 週。\n要把現有的班表與出勤時間一起${dir}平移 ${wk} 週嗎？`, { ok: '一起平移', cancel: '留在原本日期', must: true }))) return false;
   const shiftMap = m => {
     const out = {};
     Object.keys(m || {}).forEach(dt => { out[shiftDateAdd(dt, days)] = m[dt]; });
@@ -1142,9 +1142,9 @@ function copyPrevWeek(weekStart) {
   toast(cnt ? `已複製 ${cnt} 天` : '上一週沒有排班可複製');
 }
 
-function clearSchedule() {
+async function clearSchedule() {
   if (!canEditSheet()) return;
-  if (!confirm('清空這份盤點的所有排班與已填的出勤時間？')) return;
+  if (!(await uiConfirm('清空這份盤點的所有排班與已填的出勤時間？'))) return;
   sheet.schedule = {}; sheet.punches = {};
   markDirty(); renderSchedule();
 }
@@ -1291,7 +1291,7 @@ async function confirmPickEmps() {
     });
     renderEmps(); markDirty(); applyReadonlyUI();
     refreshAnnualBases();
-    alert(`已加入 ${picked.length} 人。\n薪資項目與投保級距：${gotSal} 人已從薪資系統帶入${noSal.length ? `\n找不到薪資紀錄、要自己填：${noSal.join('、')}` : ''}\n帶入的是複本，改這裡不影響正式薪資。`);
+    await uiAlert(`已加入 ${picked.length} 人。\n薪資項目與投保級距：${gotSal} 人已從薪資系統帶入${noSal.length ? `\n找不到薪資紀錄、要自己填：${noSal.join('、')}` : ''}\n帶入的是複本，改這裡不影響正式薪資。`);
   } catch (e) { toast('加入失敗：' + (e.message || e)); }
   finally { hideLoad(); }
 }
@@ -1389,7 +1389,7 @@ async function confirmImport() {
     const skipped = emps.filter(e => !nickOf[e.id]).map(e => e.name);
     if (skipped.length) msg.push(`沒選、沒帶：${skipped.join('、')}`);
     if (errs) msg.push(`⚠️ ${errs} 項違反勞基法（紅字），改好才能產出`);
-    alert(msg.join('\n'));
+    await uiAlert(msg.join('\n'));
   } catch (e) {
     toast('帶入失敗：' + (e.message || e));
   } finally { hideLoad(); }
@@ -1615,9 +1615,9 @@ function setPunchPart(date, empId, key, part, raw) {
   markDirty();
 }
 
-function clearPunch(empId) {
+async function clearPunch(empId) {
   if (!canEditSheet()) return;
-  if (!confirm('清空此人本月已填的簽到／簽退時間？')) return;
+  if (!(await uiConfirm('清空此人本月已填的簽到／簽退時間？'))) return;
   Object.keys(sheet.punches || {}).forEach(d => {
     if (sheet.punches[d] && sheet.punches[d][empId]) {
       delete sheet.punches[d][empId];

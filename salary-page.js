@@ -411,7 +411,7 @@ async function _confirmLeaveSettle() {
   if(!empName || !c) return;
   try {
     const done = await leaveSettledAlready(empName, _lsCase && _lsCase.effectDate, _lsCase && _lsCase.kind);
-    if(done) { alert(`不能重複結清：${getDisplayName(empName)} ${done}。\n\n如果金額有誤或要補發，請聯絡管理員調整（薪資畫面上的特休折現、補休折現不能直接改），不要再結清一次。`); return; }
+    if(done) { await uiAlert(`不能重複結清：${getDisplayName(empName)} ${done}。\n\n如果金額有誤或要補發，請聯絡管理員調整（薪資畫面上的特休折現、補休折現不能直接改），不要再結清一次。`); return; }
   } catch(e) { showToast('❌ 讀不到結清紀錄，請稍後再試：' + e.message); return; }
   const amount = Math.round(parseFloat(document.getElementById('lsAmount').value) || 0);
   const st = salaryData.status || 'draft';
@@ -419,7 +419,7 @@ async function _confirmLeaveSettle() {
   // 硬擋（UI 已停用按鈕，這裡再擋一次，避免 console 直接呼叫繞過）
   const _pend = unworkedPendingDays(empName);
   if(_pend > 0) {
-    alert(`無法結清：${getDisplayName(empName)} 本月「應休未休補休」尚未處理（應休未休 ${_pend} 天）。\n\n請先完成「應休未休三選一」再回來結清，否則會少折發。`);
+    await uiAlert(`無法結清：${getDisplayName(empName)} 本月「應休未休補休」尚未處理（應休未休 ${_pend} 天）。\n\n請先完成「應休未休三選一」再回來結清，否則會少折發。`);
     return;
   }
 
@@ -429,10 +429,10 @@ async function _confirmLeaveSettle() {
   if(st === 'published' && amount > 0) {
     const pick = (document.querySelector('input[name=lsTarget]:checked')||{}).value || 'next';
     if(pick === 'this') {
-      alert(`${currentMonth} 薪資仍為「已發布」。\n\n請先由加盟主在本頁按「退回」，退回後再回來結清。\n（系統不會自行更動已發布的薪資）`);
+      await uiAlert(`${currentMonth} 薪資仍為「已發布」。\n\n請先由加盟主在本頁按「退回」，退回後再回來結清。\n（系統不會自行更動已發布的薪資）`);
       return;
     }
-    alert(`請切換到 ${settleNextMonth(currentMonth)} 月薪資後再執行結清，金額會計入該月。`);
+    await uiAlert(`請切換到 ${settleNextMonth(currentMonth)} 月薪資後再執行結清，金額會計入該月。`);
     return;
   }
 
@@ -443,16 +443,16 @@ async function _confirmLeaveSettle() {
   let diffReason = '';
   const diff = c.amount - amount;
   if(diff > 0) {
-    diffReason = prompt(
+    diffReason = await uiPrompt(
       `⚠️ 你填的金額比系統試算少 $${diff.toLocaleString()}。\n\n`
       + `系統試算 $${c.amount.toLocaleString()}（特休 ${c.annualDays} 天＋補休 ${c.compDays} 天 × 日薪 ${c.dailyWage.toLocaleString()}）\n`
       + `實際結清 $${amount.toLocaleString()}\n\n`
       + `請填寫調整原因（會連同差額一併存檔備查）：`, '');
     if(diffReason === null) return;
-    if(!diffReason.trim()) { alert('調降金額必須填寫原因。'); return; }
+    if(!diffReason.trim()) { await uiAlert('調降金額必須填寫原因。'); return; }
   }
 
-  if(!confirm(`確認為 ${getDisplayName(empName)} 結清特補休？\n\n特休 ${c.annualDays} 天、補休 ${c.compDays} 天，金額 $${amount.toLocaleString()}\n${diff>0?`（系統試算 $${c.amount.toLocaleString()}，差額 $${diff.toLocaleString()} 已記錄原因）\n`:''}${amount>0?'金額將計入本月薪資的「特休折現／補休折現」。\n':''}結清後餘額歸零，且不可自動復原。`)) return;
+  if(!(await uiConfirm(`確認為 ${getDisplayName(empName)} 結清特補休？\n\n特休 ${c.annualDays} 天、補休 ${c.compDays} 天，金額 $${amount.toLocaleString()}\n${diff>0?`（系統試算 $${c.amount.toLocaleString()}，差額 $${diff.toLocaleString()} 已記錄原因）\n`:''}${amount>0?'金額將計入本月薪資的「特休折現／補休折現」。\n':''}結清後餘額歸零，且不可自動復原。`))) return;
 
   showLoading('結清中...');
   try {
@@ -623,11 +623,11 @@ async function expiryAllHandled(action) {
   showLoading('檢查特補休到期…');
   try { await loadLeaveData(); } catch(e) { leaveLoadFail.add('*'); }
   hideLoading();
-  if(leaveLoadFail.size) { alert(`❌ 特補休資料沒讀完整，薪資先不能${action}，請確認網路後再試一次。`); return false; }
+  if(leaveLoadFail.size) { await uiAlert(`❌ 特補休資料沒讀完整，薪資先不能${action}，請確認網路後再試一次。`); return false; }
   renderExpirySettleBanner();
   const rows = empList.map(e => ({ n: getDisplayName(e.name), its: expiryItemsOf(e.name) })).filter(r => r.its.length);
   if(!rows.length) return true;
-  alert(`⏰ 有 ${rows.length} 位的特休／補休到期還沒處理，薪資不能${action}：\n\n`
+  await uiAlert(`⏰ 有 ${rows.length} 位的特休／補休到期還沒處理，薪資不能${action}：\n\n`
     + rows.map(r => `• ${r.n}：${r.its.map(i => `${i.label}，剩 ${i.days} 天`).join('；')}`).join('\n')
     + `\n\n每一筆都要選一種：\n・折發工資 → 這頁上方橘色區塊按「結算」\n・遞延 → 到特補休頁按「遞延」`);
   document.getElementById('expirySettleBanner')?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
@@ -655,7 +655,7 @@ async function openExpirySettleModal(empName) {
   if(!await alignBeforeSettle()) return;
   try { await loadLeaveData(); } catch(e) { /* 讀不到就用記憶體現有值 */ }
   hideLoading();
-  if(leaveLoadFail.has(empName)) { alert('特補休資料沒讀完整，先不能結算，請確認網路後再試一次。'); return; }
+  if(leaveLoadFail.has(empName)) { await uiAlert('特補休資料沒讀完整，先不能結算，請確認網路後再試一次。'); return; }
   const items = expiryItemsOf(empName);
   if(!items.length) { showToast('已經沒有要結算的項目'); renderExpirySettleBanner(); return; }
   const rec = getSalaryRecord(empName), emp = empList.find(e => e.name === empName);
@@ -688,26 +688,26 @@ async function _confirmExpirySettle() {
   const empName = _exEmp, items = _exItems;
   if(!empName || !items || !items.length) return;
   const st = salaryData.status || 'draft';
-  if(st === 'published') { alert(`${currentMonth} 薪資已發布，系統不會自行更動。\n\n請切換到下個月薪資辦理（到期項目會一直列著），或先由加盟主「退回」本月。`); return; }
+  if(st === 'published') { await uiAlert(`${currentMonth} 薪資已發布，系統不會自行更動。\n\n請切換到下個月薪資辦理（到期項目會一直列著），或先由加盟主「退回」本月。`); return; }
   const inp = document.getElementById('exAmount');
   const amount = Math.round(parseFloat(inp?.value) || 0), calc = parseFloat(inp?.dataset.calc) || 0;
-  if(amount < 0) { alert('金額不能是負數'); return; }
+  if(amount < 0) { await uiAlert('金額不能是負數'); return; }
   let diffReason = '';
   if(amount < calc) {
-    diffReason = prompt(`你填的金額比試算少 $${(calc - amount).toLocaleString()}，請填原因（會存檔備查）：`, '');
+    diffReason = await uiPrompt(`你填的金額比試算少 $${(calc - amount).toLocaleString()}，請填原因（會存檔備查）：`, '');
     if(diffReason === null) return;
-    if(!diffReason.trim()) { alert('調降金額必須填寫原因。'); return; }
+    if(!diffReason.trim()) { await uiAlert('調降金額必須填寫原因。'); return; }
   }
   const _done = (getSalaryRecord(empName)?.expirySettled) || [];
   const _hit = items.find(i => _done.includes(i.key));
-  if(_hit) { alert(`不能重複結算：${_hit.label} 已經計入 ${currentMonth} 薪資。`); return; }
+  if(_hit) { await uiAlert(`不能重複結算：${_hit.label} 已經計入 ${currentMonth} 薪資。`); return; }
   const empRef = window.db.collection('employees').doc(empName);
   // 重讀：別的視窗可能已經結算過
   try {
     for(const it of items) {
       if(it.kind === 'annual') {
         const b = await empRef.collection('leaveBatches').doc(it.batchId).get();
-        if(!b.exists || b.data().settled) { alert(`不能重複結算：${it.label} 已經結算過（或已刪除），請重新整理。`); return; }
+        if(!b.exists || b.data().settled) { await uiAlert(`不能重複結算：${it.label} 已經結算過（或已刪除），請重新整理。`); return; }
       }
     }
     // 補休：依帳本重算後天數要跟視窗上的一樣、而且沒有被遞延（統計欄慢一步或別的視窗改過，會多付）
@@ -715,17 +715,17 @@ async function _confirmExpirySettle() {
       if(it.kind !== 'comp') continue;
       await recalcComp(empName, it.year);
       const c = await empRef.collection('comp').doc(String(it.year)).get(), cd = c.exists ? c.data() : {};
-      if(cd.carried === true && !cd.settled) { alert(`${it.year} 年補休已經遞延到明年，不能結算。\n\n要改成折發工資，請先到特補休頁「取消遞延」。`); return; }
-      if((cd.earned || 0) - (cd.used || 0) !== it.days) { alert('補休天數剛剛有變動，請關掉這個視窗再按一次「結算」。'); return; }
+      if(cd.carried === true && !cd.settled) { await uiAlert(`${it.year} 年補休已經遞延到明年，不能結算。\n\n要改成折發工資，請先到特補休頁「取消遞延」。`); return; }
+      if((cd.earned || 0) - (cd.used || 0) !== it.days) { await uiAlert('補休天數剛剛有變動，請關掉這個視窗再按一次「結算」。'); return; }
     }
     const logs = await empRef.collection('leaveLog').get();
     let dup = null;
     logs.forEach(d => (d.data().records || []).forEach(r => { if(r && r.expiryKey && items.some(i => i.key === r.expiryKey)) dup = r; }));
-    if(dup) { alert(`不能重複結算：${dup.date} 已經辦過（${dup.note || ''}），請重新整理。`); return; }
+    if(dup) { await uiAlert(`不能重複結算：${dup.date} 已經辦過（${dup.note || ''}），請重新整理。`); return; }
   } catch(e) { showToast('❌ 讀不到結算紀錄，請稍後再試：' + e.message); return; }
 
   const total = items.reduce((a, i) => a + i.days, 0);
-  if(!confirm(`確認結算 ${getDisplayName(empName)}：\n${items.map(i => `・${i.label} ${i.days} 天`).join('\n')}\n\n共 $${amount.toLocaleString()}，計入 ${currentMonth} 薪資。\n結算後不可自動復原。`)) return;
+  if(!(await uiConfirm(`確認結算 ${getDisplayName(empName)}：\n${items.map(i => `・${i.label} ${i.days} 天`).join('\n')}\n\n共 $${amount.toLocaleString()}，計入 ${currentMonth} 薪資。\n結算後不可自動復原。`))) return;
   showLoading('結算中...');
   try {
     const now = today(), who = currentUser.displayName || currentUser.empName, year = currentMonth.slice(0, 4);
@@ -864,7 +864,7 @@ async function doUnworkedAction(empName, action, maxDays) {
 
   if(action === 'none') {
     // 不發放：直接標記
-    if(!confirm(`確認 ${getDisplayName(empName)} 本月應休未休 ${maxDays} 天「不發放補休」？`)) return;
+    if(!(await uiConfirm(`確認 ${getDisplayName(empName)} 本月應休未休 ${maxDays} 天「不發放補休」？`))) return;
     rec.unworkedAction = 'none';
     rec.unworkedCompDays = 0;
     rec.unworkedCompGranted = false;
@@ -877,18 +877,19 @@ async function doUnworkedAction(empName, action, maxDays) {
 
   if(action === 'pay') {
     // 換薪資：可跟補休混用（X 天換薪資，剩下的發補休或不發）
-    if(unworkedPayRate(rec) <= 0) { alert('加班費計算基礎是 0，請先填底薪或設定加班費計算基礎'); return; }
+    if(unworkedPayRate(rec) <= 0) { await uiAlert('加班費計算基礎是 0，請先填底薪或設定加班費計算基礎'); return; }
     // 按鈕上的天數是畫面開著時算的；排班若之後改過（補排休），以現在重算的為準，避免多發
     maxDays = Math.min(maxDays, Math.max(0, getMonthWeekendDays(currentMonth).total - calcMonthOffDays(empName, currentMonth)));
     if(maxDays <= 0) { showToast('排班已更新，本月已無應休未休'); return; }
-    const input = prompt(`要發休息日加班費幾天？（1～${maxDays} 天）\n\n每天的算法：\n${unworkedPayFormulaLines(rec,1).join('\n')}`, maxDays);
+    const input = await uiPrompt(`要發休息日加班費幾天？（1～${maxDays} 天）\n\n每天的算法：\n${unworkedPayFormulaLines(rec,1).join('\n')}`, maxDays);
     if(input === null) return;
     const payDays = parseInt(input);
-    if(isNaN(payDays) || payDays <= 0 || payDays > maxDays) { alert(`天數必須介於 1 ~ ${maxDays} 天`); return; }
+    if(isNaN(payDays) || payDays <= 0 || payDays > maxDays) { await uiAlert(`天數必須介於 1 ~ ${maxDays} 天`); return; }
     const rest = maxDays - payDays;
     const amt = unworkedPayAmount(rec, payDays);
     if(rest > 0) {
-      const giveComp = confirm(`${getDisplayName(empName)}：${payDays} 天發休息日加班費 +$${amt.toLocaleString()}\n\n剩下 ${rest} 天要發補休嗎？\n按「確定」＝發 ${rest} 天補休\n按「取消」＝剩下的不發放`);
+      const giveComp = await uiConfirm(`${getDisplayName(empName)}：${payDays} 天發休息日加班費 +$${amt.toLocaleString()}\n\n剩下 ${rest} 天要發補休嗎？`, { ok: `發 ${rest} 天補休`, cancel: '剩下的不發放', must: true, back: '先不要，回上一步' });
+      if(giveComp === null) return;
       if(giveComp) {
         rec.unworkedAction = 'pay';
         rec.unworkedCompDays = rest;
@@ -905,7 +906,7 @@ async function doUnworkedAction(empName, action, maxDays) {
         showToast(`✅ ${payDays} 天發休息日加班費 +$${amt.toLocaleString()}、${rest} 天發補休`);
         return;
       }
-    } else if(!confirm(`確認 ${getDisplayName(empName)} 應休未休 ${payDays} 天全部發休息日加班費？\n休息日加班費 +$${amt.toLocaleString()}`)) return;
+    } else if(!(await uiConfirm(`確認 ${getDisplayName(empName)} 應休未休 ${payDays} 天全部發休息日加班費？\n休息日加班費 +$${amt.toLocaleString()}`))) return;
     rec.unworkedAction = 'pay';
     rec.unworkedCompDays = 0;
     rec.unworkedCompGranted = false;
@@ -920,11 +921,11 @@ async function doUnworkedAction(empName, action, maxDays) {
 
   if(action === 'partial') {
     // 部分發放：彈出輸入框
-    const input = prompt(`請輸入發放天數（最多 ${maxDays} 天）：`, maxDays);
+    const input = await uiPrompt(`請輸入發放天數（最多 ${maxDays} 天）：`, maxDays);
     if(input === null) return;
     const days = parseInt(input);
     if(isNaN(days) || days <= 0 || days > maxDays) {
-      alert(`發放天數必須介於 1 ~ ${maxDays} 天`);
+      await uiAlert(`發放天數必須介於 1 ~ ${maxDays} 天`);
       return;
     }
     action = 'partial';
@@ -973,8 +974,8 @@ async function _doGrantUnworked(empName, rec, emp, days) {
 
   const weekends = getMonthWeekendDays(currentMonth);
   const actualOff = calcMonthOffDays(empName, currentMonth);
-  if(!confirm(`確認發放 ${getDisplayName(empName)} ${days} 天應休未休補休？
-（應休 ${weekends.total} 天，已休 ${actualOff} 天）`)) {
+  if(!(await uiConfirm(`確認發放 ${getDisplayName(empName)} ${days} 天應休未休補休？
+（應休 ${weekends.total} 天，已休 ${actualOff} 天）`))) {
     rec.unworkedAction = null;
     rec.unworkedCompDays = 0;
     return;
@@ -1065,7 +1066,7 @@ async function confirmCompEarned(empName) {
       showToast('⚠️ 薪資已送審，無法撤回');
       return;
     }
-    if(!confirm(`撤回 ${getDisplayName(empName)} 本月 ${rec.unworkedCompDays||0} 天應休未休補休？\n\n若員工已使用部分，餘額可能變為負數，下次發放時自動抵銷。`)) return;
+    if(!(await uiConfirm(`撤回 ${getDisplayName(empName)} 本月 ${rec.unworkedCompDays||0} 天應休未休補休？\n\n若員工已使用部分，餘額可能變為負數，下次發放時自動抵銷。`))) return;
     showLoading('撤回補休中...');
     try {
       const year = currentMonth.split('-')[0];
@@ -1109,7 +1110,7 @@ async function confirmCompEarned(empName) {
     if(await unworkedGrantedNet(empName) > 0) { showToast('⚠️ 本月已發放過應休未休補休'); return; }
   } catch(e) {}
 
-  if(!confirm(`確認發放 ${getDisplayName(empName)} ${shortage} 天應休未休補休？\n（應休 ${weekends.total} 天，已休 ${actualOff} 天）`)) return;
+  if(!(await uiConfirm(`確認發放 ${getDisplayName(empName)} ${shortage} 天應休未休補休？\n（應休 ${weekends.total} 天，已休 ${actualOff} 天）`))) return;
 
   try {
     const year = currentMonth.split('-')[0];
@@ -2014,7 +2015,7 @@ function clearCustomOt() {
 
 // ===== 流程控制 =====
 async function recallSalary() {
-  if(!confirm('確定收回薪資送審？收回後可以重新修改。')) return;
+  if(!(await uiConfirm('確定收回薪資送審？收回後可以重新修改。'))) return;
   showLoading('收回中...');
   try {
     await window.db.collection('stores').doc(currentStore).collection('salary').doc(currentMonth).set({
@@ -2031,7 +2032,7 @@ async function recallSalary() {
 }
 
 async function rejectSalary() {
-  if(!confirm('確定退回薪資？退回後店長可重新修改。')) return;
+  if(!(await uiConfirm('確定退回薪資？退回後店長可重新修改。'))) return;
   showLoading('退回中...');
   try {
     await window.db.collection('stores').doc(currentStore).collection('salary').doc(currentMonth).set({
@@ -2623,7 +2624,7 @@ async function loadSalaryData() {
     // 有人要結清（離職、轉工讀）或 12 月補休到期：先把當月國定假日補休發好，結算才不會少算
     if(currentMonth >= HOL_PAY_FROM && (salaryData.status || 'draft') === 'draft' && canEditSalary() && (currentMonth.endsWith('-12') || empList.some(e => settleCaseOf(e)))) {
       try { await alignHolidayComp(); }
-      catch(e) { alert('⚠️ 當月國定假日補休還沒算進來，請重新整理後再辦結算，不然會少算。'); }
+      catch(e) { await uiAlert('⚠️ 當月國定假日補休還沒算進來，請重新整理後再辦結算，不然會少算。'); }
     }
     await loadLeaveData(); // ✅ 讀取特補休資料
 
@@ -2884,18 +2885,18 @@ function showWageLow() {
 }
 // 級距表讀不到／驗不過 → 不能送審發布；年度不對、級距沒對上 → 一樣擋下
 function insTableReady(act) {
-  if(!insuranceGradesData) { alert(`❌ 投保級距表讀不到或數字不對，現在不能${act}。\n\n請重新整理再試；還是一樣請聯絡管理員。`); return false; }
+  if(!insuranceGradesData) { uiAlert(`❌ 投保級距表讀不到或數字不對，現在不能${act}。\n\n請重新整理再試；還是一樣請聯絡管理員。`); return false; }
   const y = String(insuranceGradesData.year), cur = currentMonth.slice(0,4);
-  if(y < cur) { alert(`❌ ${cur} 年的勞健保級距表還沒放進系統（現在是 ${y} 年的），先不能${act}。\n\n請聯絡管理員。`); return false; }
+  if(y < cur) { uiAlert(`❌ ${cur} 年的勞健保級距表還沒放進系統（現在是 ${y} 年的），先不能${act}。\n\n請聯絡管理員。`); return false; }
   // 有扣保費但沒有級距、或級距還停在別年的表 → 金額不可信
   const wrong = (salaryData.records || []).filter(r => empList.some(e => e.name === r.empName) && (r.insuranceGrade == null
     ? (+r.laborInsurance || +r.healthInsurance || +r.laborEr) : r.insuranceGrade >= 0 && InsGrades.ofRec(r) !== insuranceGradesData));
-  if(wrong.length) { alert(`❌ 這幾位的投保級距要重選，才能${act}：\n\n${wrong.map(r => '• ' + getDisplayName(r.empName)).join('\n')}\n\n請打開他的薪資 → 代扣項目 → 重選投保級距。`); return false; }
+  if(wrong.length) { uiAlert(`❌ 這幾位的投保級距要重選，才能${act}：\n\n${wrong.map(r => '• ' + getDisplayName(r.empName)).join('\n')}\n\n請打開他的薪資 → 代扣項目 → 重選投保級距。`); return false; }
   return true;
 }
-function confirmWageLow(act) {
+async function confirmWageLow(act) {
   const list = wageLowList();
-  return !list.length || confirm(`⚠️ 還有 ${list.length} 人低於最低工資：\n\n${list.map(x => `• ${getDisplayName(x.emp.name)}：${wageLowText(x.low)}`).join('\n')}\n\n已經跟店長／加盟主確認過，還是要${act}嗎？`);
+  return !list.length || (await uiConfirm(`⚠️ 還有 ${list.length} 人低於最低工資：\n\n${list.map(x => `• ${getDisplayName(x.emp.name)}：${wageLowText(x.low)}`).join('\n')}\n\n已經跟店長／加盟主確認過，還是要${act}嗎？`, { ok: `還是要${act}`, cancel: '先不要' }));
 }
 
 // ===== 員工薪資編輯 Modal =====
@@ -4099,7 +4100,7 @@ async function alignHolidayComp() {
 async function alignBeforeSettle() {
   if(currentMonth < HOL_PAY_FROM || salaryData.status === 'published') return true;
   try { await alignHolidayComp(); return true; }
-  catch(e) { hideLoading(); alert('❌ 當月國定假日補休還沒算進來，先不能結算，請再試一次。\n\n' + (e.message || e)); return false; }
+  catch(e) { hideLoading(); await uiAlert('❌ 當月國定假日補休還沒算進來，先不能結算，請再試一次。\n\n' + (e.message || e)); return false; }
 }
 // 國定假日「加給」和「補休」只能擇一：領工讀薪水（有國定假日加給）的人，同一天不該又有補休（2026-12-27）
 async function holidayDoubleList() {
@@ -4124,7 +4125,7 @@ async function submitSalary() {
     if(c) unsettled.push(`${getDisplayName(emp.name)}（${c.kind} ${c.effectDate} 生效）`);
   });
   if(unsettled.length > 0) {
-    alert(
+    await uiAlert(
       `🧾 尚有 ${unsettled.length} 位員工的特補休結清未辦理：\n\n` +
       unsettled.map(n => `• ${n}`).join('\n') +
       `\n\n${currentMonth} 是他們最後一次以原身分計薪的月份，也是唯一能結清的月份。\n` +
@@ -4143,7 +4144,7 @@ async function submitSalary() {
     if(unworkedPendingDays(emp.name) > 0) unhandled.push(getDisplayName(emp.name));
   });
   if(unhandled.length > 0) {
-    alert(
+    await uiAlert(
       `⚡ 尚有 ${unhandled.length} 位員工的應休未休補休尚未處理：\n\n` +
       unhandled.map(n => `• ${n}`).join('\n') +
       '\n\n請先為每位員工選擇「🗓️ 發放補休」、「📋 部分發放」或「⛔ 不發放」後再送審。'
@@ -4173,27 +4174,27 @@ async function submitSalary() {
     const detail = mismatches.map(m =>
       `• ${m.name}：薪資記錄 ${m.saved}h，排班計算 ${m.sched}h`
     ).join('\n');
-    const proceed = confirm(
+    const proceed = await uiConfirm(
       `⚠️ 發現 ${mismatches.length} 位員工加班時數與排班不符：\n\n${detail}\n\n` +
-      `建議先至各員工薪資卡片點「同步」更新後再送出。\n\n確定要繼續送出嗎？`
+      `建議先至各員工薪資卡片點「同步」更新後再送出。\n\n確定要繼續送出嗎？`, { ok: '繼續送出', cancel: '先不要' }
     );
     if(!proceed) return;
   }
 
   let dbl;
-  try { dbl = await holidayDoubleList(); } catch(e) { alert('❌ 讀不到補休紀錄，請重新整理後再送審。'); return; }
+  try { dbl = await holidayDoubleList(); } catch(e) { await uiAlert('❌ 讀不到補休紀錄，請重新整理後再送審。'); return; }
   if(dbl.length) {
-    alert(`❌ 國定假日重複給了，不能送審：\n\n${dbl.map(x => '• ' + x).join('\n')}\n\n這個月領工讀薪水，已經有國定假日加給，不能再有補休。\n請到特補休頁撤銷那天的補休。`);
+    await uiAlert(`❌ 國定假日重複給了，不能送審：\n\n${dbl.map(x => '• ' + x).join('\n')}\n\n這個月領工讀薪水，已經有國定假日加給，不能再有補休。\n請到特補休頁撤銷那天的補休。`);
     return;
   }
-  if(!insTableReady('送審') || !confirmWageLow('送審')) return;
-  if(!confirm(`確定送出 ${getMonthLabel(currentMonth)} 薪資？\n\n送出後若發現錯誤，可點「↩️ 收回修改」自行收回重填，\n無需等待加盟主退回。`)) return;
+  if(!insTableReady('送審') || !(await confirmWageLow('送審'))) return;
+  if(!(await uiConfirm(`確定送出 ${getMonthLabel(currentMonth)} 薪資？\n\n送出後若發現錯誤，可點「↩️ 收回修改」自行收回重填，\n無需等待加盟主退回。`))) return;
   clearTimeout(autoSaveTimer);   // 剛改完欄位就送出：排隊中的自動儲存會把狀態寫回草稿
   collectRecords();
   stampPayHashes();
   showLoading('送出中...');
   try { await alignHolidayComp(); }
-  catch(e) { hideLoading(); alert('❌ 國定假日補休沒有發成功，薪資先不送出，請再試一次。\n\n' + (e.message || e)); return; }
+  catch(e) { hideLoading(); await uiAlert('❌ 國定假日補休沒有發成功，薪資先不送出，請再試一次。\n\n' + (e.message || e)); return; }
   // 剛發的國定假日補休也可能今年底到期 → 再查一次
   if(currentMonth >= HOL_PAY_FROM) { if(!await expiryAllHandled('送出')) return; showLoading('送出中...'); }
   try {
@@ -4235,7 +4236,7 @@ function answerPublish(yes) {
 }
 async function publishSalary() {
   if(Date.now() < publishHoldUntil || salaryData.status !== 'submitted') return;
-  if(!insTableReady('發布') || !confirmWageLow('發布')) return;
+  if(!insTableReady('發布') || !(await confirmWageLow('發布'))) return;
   if(!await expiryAllHandled('發布')) return;   // 送出後又發補休、或舊版頁面送出的，在這裡擋
   if(!await askPublish()) return;
   clearTimeout(autoSaveTimer);
@@ -4319,7 +4320,7 @@ window.onload = async () => {
     // 確認 currentStore 有值
     if(!currentStore) {
       hideLoading();
-      alert('無法取得門市資料，請返回首頁重新登入');
+      await uiAlert('無法取得門市資料，請返回首頁重新登入');
       window.location.replace('home.html');
       return;
     }
@@ -4361,7 +4362,7 @@ window.onload = async () => {
     }
   } catch(e) {
     hideLoading();
-    alert('載入失敗：' + e.message);
+    await uiAlert('載入失敗：' + e.message);
   }
 };
 /** 勞檢資料嵌入時要打開的員工；店長在嵌入模式下也能看已發布月份的薪資單（勞檢資料本來就是店長以上用） */

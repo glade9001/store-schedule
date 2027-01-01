@@ -132,7 +132,7 @@ window.onload = async () => {
     await checkExpiredBatches();
     document.getElementById('appShell').classList.add('active');
     hideLoading();
-  }catch(e){ hideLoading(); alert('載入失敗：'+e.message); }
+  }catch(e){ hideLoading(); await uiAlert('載入失敗：'+e.message); }
 };
 
 // ===== 加盟主門市切換 =====
@@ -679,7 +679,7 @@ async function revokeCompEarn(empName, date, ts) {
   const earn = (leaveLogAll[empName]||[]).find(r=>r.type==='comp_earn' && r.date===date && (r.ts||0)===ts);
   if(!earn) { showToast('⚠️ 找不到這筆發放，請重新整理'); return; }
   const isHol = earn.source==='holiday' || String(earn.note||'').includes('國定假日');
-  const reason = prompt(`撤銷 ${fmtDate(date)} 的補休發放（${earn.days} 天）\n\n請填原因（會留下紀錄）：${isHol?'\n\n※ 如果那天其實有上班，之後重新發布該週班表時系統會再發回來。':''}`, '');
+  const reason = await uiPrompt(`撤銷 ${fmtDate(date)} 的補休發放（${earn.days} 天）\n\n請填原因（會留下紀錄）：${isHol?'\n\n※ 如果那天其實有上班，之後重新發布該週班表時系統會再發回來。':''}`, '');
   if(reason===null) return;
   if(!reason.trim()) { showToast('⚠️ 要填撤銷原因'); return; }
   const m = String(earn.note||'').match(/\d{4}-\d{2}-\d{2}\s*(\S+?)\s*國定假日/);
@@ -731,7 +731,7 @@ async function saveUsageDay() {
   hideLoading();
 }
 async function removeUsageDay(empName, type, dateStr) {
-  if(!confirm(`確定移除 ${fmtDate(dateStr)} 的${type==='annual'?'特休':'補休'}使用紀錄？（會退還 1 天）`)) return;
+  if(!(await uiConfirm(`確定移除 ${fmtDate(dateStr)} 的${type==='annual'?'特休':'補休'}使用紀錄？（會退還 1 天）`))) return;
   const yearStr = dateStr.slice(0,4);
   const empRef = window.db.collection('employees').doc(empName);
   const coll = type==='annual'?'annualUsage':'compUsage';
@@ -830,7 +830,7 @@ async function saveHireDate() {
     const keep = oldSnap.docs.some(d => lockedBatch(d.data()));
     if(!keep && oldSnap.docs.length) {
       hideLoading();
-      if(!confirm(`會刪掉現有 ${oldSnap.docs.length} 個特休批次，依 ${fmtDate(hireDate)} 重新建立。確定嗎？`)) return;
+      if(!(await uiConfirm(`會刪掉現有 ${oldSnap.docs.length} 個特休批次，依 ${fmtDate(hireDate)} 重新建立。確定嗎？`))) return;
       showLoading('建立批次中...');
     }
     const wb = window.db.batch();   // 刪舊建新一次寫入，斷線不會只做一半
@@ -910,13 +910,13 @@ function openSettleCarryModal(empName, batchId, canCarry) {
 
 // 結算改到薪資頁辦理（2026-10-26）：原本只在這裡把批次標成已結算、跳一句「請在薪資系統中手動計入」，
 // 忘了加就少發、畫面卻顯示已結算。現在薪資頁會列出到期項目，按「結算」金額自動寫進特休折現（同轉工讀結清）。
-function goSalaryForExpiry(dueDate, what) {
+async function goSalaryForExpiry(dueDate, what) {
   const ym = (dueDate && dueDate.slice(0,7) > today().slice(0,7)) ? dueDate.slice(0,7) : today().slice(0,7);
   if(ym > today().slice(0,7)) {
-    alert(`${what}${fmtDate(dueDate)} 才到期。\n\n到 ${ym.replace('-','年')}月薪資時，薪資頁上方會列出來，在那裡按「結算」，金額會自動計入。`);
+    uiAlert(`${what}${fmtDate(dueDate)} 才到期。\n\n到 ${ym.replace('-','年')}月薪資時，薪資頁上方會列出來，在那裡按「結算」，金額會自動計入。`);
     return;
   }
-  if(confirm(`${what}要在薪資頁結算，金額會自動計入 ${ym.replace('-','年')}月薪資。\n\n現在前往薪資頁嗎？`)) location.href = `salary.html?month=${ym}`;
+  if(await uiConfirm(`${what}要在薪資頁結算，金額會自動計入 ${ym.replace('-','年')}月薪資。\n\n現在前往薪資頁嗎？`, { ok: '前往薪資頁', cancel: '先不要' })) location.href = `salary.html?month=${ym}`;
 }
 async function doSettle() {
   const empName = document.getElementById('scEmpName').value;
@@ -933,7 +933,7 @@ async function doCarry() {
   if(!canCarry){ showToast('⚠️ 此批次不可再遞延'); return; }
   const b = batchesAll[empName]?.find(x=>x.id===batchId);
   if(!b) return;
-  if(!confirm(`確定將此批次遞延一年？遞延後不可再延，下次到期必須結算。`)) return;
+  if(!(await uiConfirm(`確定將此批次遞延一年？遞延後不可再延，下次到期必須結算。`))) return;
   showLoading('遞延中...');
   try{
     await window.db.collection('employees').doc(empName).collection('leaveBatches').doc(batchId).update({
@@ -953,7 +953,7 @@ async function undoCarry(empName, batchId) {
   if(!isManager()) return;
   const b = (batchesAll[empName]||[]).find(x=>x.id===batchId);
   if(!b || !canUndoCarry(b)) { showToast('⚠️ 原到期日已過，不能取消遞延'); return; }
-  if(!confirm(`取消 ${getDN(empName)}「${b.label||b.note||'特休'}」的遞延？\n\n取消後到期日回到 ${fmtDate(b.expireDate)}，要在那之前休完、折發工資，或重新遞延。`)) return;
+  if(!(await uiConfirm(`取消 ${getDN(empName)}「${b.label||b.note||'特休'}」的遞延？\n\n取消後到期日回到 ${fmtDate(b.expireDate)}，要在那之前休完、折發工資，或重新遞延。`))) return;
   showLoading('取消中...');
   try{
     await window.db.collection('employees').doc(empName).collection('leaveBatches').doc(batchId).update({
@@ -1006,7 +1006,7 @@ async function doCompSettle() {
     // 逾期的：10 號前上個月薪資通常還在做 → 去上個月；已發布的話薪資頁會請人切到下個月，那邊也會列
     const [y, m, d] = today().split('-').map(Number);
     const ym = d >= 10 ? `${y}-${String(m).padStart(2,'0')}` : m === 1 ? `${y-1}-12` : `${y}-${String(m-1).padStart(2,'0')}`;
-    if(confirm(`${getDN(empName)} 的${compYear}年度補休要在薪資頁結算，金額會自動計入 ${ym.replace('-','年')}月薪資。\n\n現在前往薪資頁嗎？`)) location.href = `salary.html?month=${ym}`;
+    if(await uiConfirm(`${getDN(empName)} 的${compYear}年度補休要在薪資頁結算，金額會自動計入 ${ym.replace('-','年')}月薪資。\n\n現在前往薪資頁嗎？`, { ok: '前往薪資頁', cancel: '先不要' })) location.href = `salary.html?month=${ym}`;
     return;
   }
   // 補休（含去年遞延的）都是 12/31 到期 → 在當年 12 月薪資結算
@@ -1020,7 +1020,7 @@ async function doCompCarry() {
   if(!canCarry){ showToast('⚠️ 此補休不可再遞延'); return; }
   const cd = compDataAll[empName];
   if(!cd) return;
-  if(!confirm(`確定將 ${getDN(empName)} ${compYear}年度補休遞延至 ${+compYear+1}/12/31？遞延後不可再延。`)) return;
+  if(!(await uiConfirm(`確定將 ${getDN(empName)} ${compYear}年度補休遞延至 ${+compYear+1}/12/31？遞延後不可再延。`))) return;
   showLoading('遞延中...');
   try{
     const compRef = window.db.collection('employees').doc(empName).collection('comp').doc(String(compYear));
@@ -1039,7 +1039,7 @@ async function doCompCarry() {
 // 取消遞延（按錯、或改要折發工資）：只拿掉標記，天數不動；取消後會回到「本月到期」清單（2026-12-30）
 async function undoCompCarry(empName, compYear) {
   if(!isManager()) return;
-  if(!confirm(`取消 ${getDN(empName)} ${compYear} 年補休的遞延？\n\n取消後要在 ${compYear}/12/31 前休完、折發工資，或重新遞延。`)) return;
+  if(!(await uiConfirm(`取消 ${getDN(empName)} ${compYear} 年補休的遞延？\n\n取消後要在 ${compYear}/12/31 前休完、折發工資，或重新遞延。`))) return;
   showLoading('取消中...');
   try{
     await window.db.collection('employees').doc(empName).collection('comp').doc(String(compYear))
@@ -1056,7 +1056,7 @@ async function deleteBatch(empName, batchId) {
   if(!isManager()) return;
   const b = (batchesAll[empName]||[]).find(x=>x.id===batchId);
   if(!b) return;
-  if(!confirm(`確定刪除「${b.label||b.note||'特休'}」${fmtDate(b.grantDate)} 取得的 ${b.days} 天？`)) return;
+  if(!(await uiConfirm(`確定刪除「${b.label||b.note||'特休'}」${fmtDate(b.grantDate)} 取得的 ${b.days} 天？`))) return;
   showLoading('刪除中...');
   try{
     // 刪除跟留紀錄一起寫入，不會只做一半

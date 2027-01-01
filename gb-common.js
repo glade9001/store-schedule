@@ -180,7 +180,7 @@ async function gbRequireUser() {
   } catch (e) {}
   var fb = await new Promise(function (r) { var un = firebase.auth().onAuthStateChanged(function (x) { un(); r(x); }); });
   if (!fb) { location.replace('home.html'); return null; }
-  if (['employee', 'manager', 'owner', 'admin'].indexOf(u.permission) < 0) { alert('沒有使用權限'); location.replace('home.html'); return null; }
+  if (['employee', 'manager', 'owner', 'admin'].indexOf(u.permission) < 0) { await window.uiAlert('沒有使用權限'); location.replace('home.html'); return null; }
   // 2026-10-10 使用者指示：團購先不開放，點進來顯示「開發中」；只有 admin 能進來驗收。開放＝〔設定〕的開關
   if (u.permission !== 'admin') {
     var open = false;

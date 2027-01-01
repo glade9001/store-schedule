@@ -272,7 +272,7 @@ async function publishGroup(gi) {
   const ok = list.filter(batchEligible);
   const skip = list.length - ok.length;
   if (!ok.length) return;
-  if (!confirm(`「${key}」要發佈 ${ok.length} 筆嗎？${skip ? `\n\n另外 ${skip} 筆需要個別處理（刪除、缺圖、我們改過、沒有機器），會留在清單上。` : ''}`)) return;
+  if (!(await uiConfirm(`「${key}」要發佈 ${ok.length} 筆嗎？${skip ? `\n\n另外 ${skip} 筆需要個別處理（刪除、缺圖、我們改過、沒有機器），會留在清單上。` : ''}`))) return;
   showLoading(`發佈 ${ok.length} 筆...`);
   try {
     const ops = [];
@@ -477,7 +477,7 @@ async function declineGroup(gi) {
   const key = S.groupKeys[gi];
   const list = S.pending.filter((p) => pendingGroupKey(p) === key);
   if (!list.length) return;
-  if (!confirm(`「${key}」這 ${list.length} 筆都不發佈？\n\n對方之後再改才會重新出現；也可以在「略過」分頁改回待確認。`)) return;
+  if (!(await uiConfirm(`「${key}」這 ${list.length} 筆都不發佈？\n\n對方之後再改才會重新出現；也可以在「略過」分頁改回待確認。`))) return;
   showLoading(`處理 ${list.length} 筆...`);
   try {
     await commitOps(list.flatMap(declineOps));
@@ -534,9 +534,9 @@ function resolveUpdate(keepOurs) {
   });
 }
 
-function resolveDelete(keep) {
+async function resolveDelete(keep) {
   const p = currentPending();
-  if (!keep && !confirm('確定刪除？員工將看不到這份做法。')) return;
+  if (!keep && !(await uiConfirm('確定刪除？員工將看不到這份做法。'))) return;
   runAction(keep ? '標示已下架...' : '刪除中...', async () => {
     const op = keep
       ? (b) => b.update(recipeRef(p.srcId), { discontinued: true, srcDeleted: true, updatedAt: nowTs(), updatedBy: byName() })
@@ -546,13 +546,13 @@ function resolveDelete(keep) {
   });
 }
 
-function ignoreKeyword() {
+async function ignoreKeyword() {
   const p = currentPending();
   const kwId = p.src.keywordId;
   const samePending = S.pending.filter((x) => x.kind === 'recipe' && x.src && x.src.keywordId === kwId);
   const samePub = [...S.recipes.values()].filter((r) => r.keywordId === kwId);
   const extra = samePending.length + samePub.length > 1 ? `\n（同品項共 ${samePending.length} 筆待確認${samePub.length ? `、${samePub.length} 筆已發佈也會一起移除` : ''}）` : '';
-  if (!confirm(`「${p.src.title}」之後都不收，每週同步也不會再出現？${extra}`)) return;
+  if (!(await uiConfirm(`「${p.src.title}」之後都不收，每週同步也不會再出現？${extra}`))) return;
   runAction('處理中...', async () => {
     const ops = [(b) => b.set(window.db.collection('cityIgnored').doc(kwId), { title: p.src.title, by: byName(), at: nowTs() })];
     samePending.forEach((x) => ops.push((b) => b.delete(pendingRef(x.id))));
@@ -650,11 +650,11 @@ function setUnpublished(ids, flag) {
   });
 }
 
-function setGroupUnpublished(gi, flag) {
+async function setGroupUnpublished(gi, flag) {
   const key = S.pubGroupKeys[gi];
   const ids = [...S.recipes.values()].filter((r) => (r.machine || NO_MACHINE) === key && !!r.unpublished !== flag).map((r) => r.id);
   if (!ids.length) return;
-  if (!confirm(flag ? `「${key}」這 ${ids.length} 筆都不發佈？員工會看不到，資料和修改都會保留。` : `「${key}」這 ${ids.length} 筆重新發佈給員工？`)) return;
+  if (!(await uiConfirm(flag ? `「${key}」這 ${ids.length} 筆都不發佈？員工會看不到，資料和修改都會保留。` : `「${key}」這 ${ids.length} 筆重新發佈給員工？`))) return;
   setUnpublished(ids, flag);
 }
 
@@ -677,9 +677,9 @@ function saveRecipeEdit() {
   });
 }
 
-function revertRecipe() {
+async function revertRecipe() {
   const r = S.recipes.get(S.openId);
-  if (!r.src || !confirm('把品名、別名、做法內容都還原成對方的版本？（機器分類與已下架不變）')) return;
+  if (!r.src || !(await uiConfirm('把品名、別名、做法內容都還原成對方的版本？（機器分類與已下架不變）'))) return;
   runAction('還原中...', async () => {
     await recipeRef(r.id).update({
       title: r.src.title, aliases: r.src.aliases || [], sections: visibleSections(r.src.sections),
@@ -715,10 +715,10 @@ function setSpecsUnpublished(ids, flag) {
   });
 }
 
-function setAllSpecsUnpublished(flag) {
+async function setAllSpecsUnpublished(flag) {
   const ids = [...S.specs.values()].filter((s) => !!s.unpublished !== flag).map((s) => s.id);
   if (!ids.length) return;
-  if (!confirm(flag ? `基本規格速查這 ${ids.length} 筆都不發佈？員工頁的速查會整塊消失，內容會保留。` : `基本規格速查這 ${ids.length} 筆重新發佈給員工？`)) return;
+  if (!(await uiConfirm(flag ? `基本規格速查這 ${ids.length} 筆都不發佈？員工頁的速查會整塊消失，內容會保留。` : `基本規格速查這 ${ids.length} 筆重新發佈給員工？`))) return;
   setSpecsUnpublished(ids, flag);
 }
 
@@ -756,7 +756,7 @@ function renderIgnored() {
 
 async function unignore(id) {
   const g = S.ignored.find((x) => x.id === id);
-  if (!confirm(`「${g.title}」改回要收？下次同步時會出現在待確認。`)) return;
+  if (!(await uiConfirm(`「${g.title}」改回要收？下次同步時會出現在待確認。`))) return;
   showLoading('處理中...');
   try {
     await window.db.collection('cityIgnored').doc(id).delete();
