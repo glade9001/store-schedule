@@ -32,12 +32,11 @@ async function homeBoard() {
     try {
       const x = await ctx.hdCompute(s, YM);
       if (!x) { bad(`首頁經營看板 ${s}`, '有本月資料卻算不出看板'); continue; }
-      x.color = '#c0841f';
-      const svg = ctx.hdChart([x], [s], 360), svgM = ctx.hdChart([x, Object.assign({}, x, { color: '#2f8fcc' })], [s, s], 360);
+      const svg = ctx.hdChart(x, s, 360), html = ctx.hdBrief(x) + ctx.hdDetail(x) + ctx.hdTable([s, '乙'], { [s]: x, 乙: x }, false);
       const cnt = (t, re) => (t.match(re) || []).length;
       const bars = cnt(svg, /<rect /g), dots = cnt(svg, /<circle /g), ly = cnt(svg, /class="hbLy"/g);
       const want = { bars: x.chart.filter(r => r.v != null).length, dots: x.chart.filter(r => r.c != null).length, ly: x.chart.filter(r => r.p != null).length };
-      if (/NaN|undefined|Infinity/.test(svg + svgM)) bad(`首頁經營看板 ${s}`, '走勢圖出現 NaN／undefined');
+      if (/NaN|undefined|Infinity/.test(svg + html)) bad(`首頁經營看板 ${s}`, '畫面出現 NaN／undefined');
       else if (bars !== want.bars || dots !== want.dots || ly !== want.ly) bad(`首頁經營看板 ${s}`, `長條 ${bars}/${want.bars}、來客點 ${dots}/${want.dots}、去年線 ${ly}/${want.ly}`);
       else ok(`首頁經營看板 ${s}`, `營業額 ${bars} 天、去年 ${ly} 天、來客 ${dots} 天`);
     } catch (e) { bad(`首頁經營看板 ${s}`, e.message); }
