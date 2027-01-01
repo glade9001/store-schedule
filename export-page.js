@@ -440,7 +440,7 @@ async function startExport() {
       setProgress(28+ci*4,`特補休 ${Math.min((ci+1)*6,allEmps.length)}/${allEmps.length}...`);
       await Promise.all(chunks[ci].map(async emp=>{
         try{
-          const lSnap=await window.db.collection('employees').doc(emp.name).collection('leaves').doc(year).get();
+          const lSnap=await lvLeavesSnap(emp.name, year);
           leaveStatMap[emp.name]=lSnap.exists?lSnap.data():{};
           await exportPayAnnual(emp.name, year, month, leaveStatMap);
           const cSnap=await window.db.collection('employees').doc(emp.name).collection('comp').doc(year).get();
@@ -991,7 +991,7 @@ async function startPdfPreview() {
     for(const chunk of chunks) {
       await Promise.all(chunk.map(async emp => {
         try {
-          const lSnap = await window.db.collection('employees').doc(emp.name).collection('leaves').doc(year).get();
+          const lSnap = await lvLeavesSnap(emp.name, year);
           leaveStatMap[emp.name] = lSnap.exists ? lSnap.data() : {};
           await exportPayAnnual(emp.name, year, month, leaveStatMap);
           const cSnap = await window.db.collection('employees').doc(emp.name).collection('comp').doc(year).get();

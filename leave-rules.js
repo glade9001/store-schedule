@@ -146,17 +146,24 @@ function lvCarryExpire(expireDate) {
  * ⚠️ 到職日存在「設定那一年」的文件，跨年後新年度文件沒有 → 直接讀當年度會變成沒到職日，
  *    頁面改用批次倒推就會算錯週年、叫店長多建特休（2026-12-30：某正職因此多了 7 天）。要到職日一律用這支。
  */
+/**
+ * 轉正的人：特休年資從轉正日算（2027-01-01 使用者決定）。
+ * 帳本存兩個日期：hireDate＝最早到職日（不改）、regularDate＝轉正日；讀的時候才換，轉正日還沒到就照原本的。
+ * 換過的資料 hireDate＝轉正日、firstHireDate＝最早到職日。
+ */
+function lvEffHire(d, today) {
+  var r = d && d.regularDate;
+  if (!r || !d.hireDate || r <= d.hireDate || r > (today || lvLocalYmd())) return d;
+  return Object.assign({}, d, { hireDate: r, firstHireDate: d.hireDate });
+}
 async function lvLeavesSnap(empName, year) {
   var ref = window.db.collection('employees').doc(empName).collection('leaves');
   var y = parseInt(year), cur = await ref.doc(String(y)).get();
-  var d = cur.exists ? (cur.data() || {}) : {};
-  if (d.hireDate) return cur;
+  var d = cur.exists ? (cur.data() || {}) : {}, wrap = function (x) { return { exists: true, data: function () { return x; } }; };
+  if (d.hireDate) { var e = lvEffHire(d); return e === d ? cur : wrap(e); }
   for (var i = 1; i <= 5; i++) {
-    var p = await ref.doc(String(y - i)).get();
-    if (p.exists && p.data().hireDate) {
-      var merged = Object.assign({}, d, { hireDate: p.data().hireDate });
-      return { exists: true, data: function () { return merged; } };
-    }
+    var p = await ref.doc(String(y - i)).get(), q = p.exists ? p.data() : {};
+    if (q.hireDate) return wrap(lvEffHire(Object.assign({}, d, { hireDate: q.hireDate }, q.regularDate && !d.regularDate ? { regularDate: q.regularDate } : {})));
   }
   return cur;
 }

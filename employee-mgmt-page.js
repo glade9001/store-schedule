@@ -67,8 +67,56 @@ async function loadSelfHireDate() {
       const es = await window.db.collection('stores').doc(store).collection('employees').doc(emp).get();
       d = (es.exists && es.data().startDate) || '';
     }
-    el.textContent = d ? d.replace(/-/g, '/') : '尚未登記，請洽店長';
+    const first = (lv.exists && lv.data().firstHireDate) || '';
+    el.textContent = d ? d.replace(/-/g, '/') + (first ? `（轉正；最早到職 ${first.replace(/-/g, '/')}）` : '') : '尚未登記，請洽店長';
+    document.getElementById('selfTimelineBtn').style.display = '';
   } catch(e) { console.warn('到職日讀取失敗', e); el.textContent = '讀取失敗，請重新整理'; }
+}
+
+function _opName() { return currentUser?.displayName || currentUser?.empName || ''; }
+
+/** 存轉正日（空字串＝取消還沒生效的轉正）。最早到職日不動，特休年資讀取時才換（leave-rules.js lvEffHire） */
+async function _saveRegular(empName, date, force) {
+  const y = String(new Date().getFullYear()), lv = await lvLeavesSnap(empName, y), d = lv.exists ? lv.data() : {}, old = d.regularDate || '';
+  if(!date && (!old || (old <= lvLocalYmd() && !force))) return;   // 已經生效的轉正，不會因為後來轉回工讀就消失
+  const first = d.firstHireDate || d.hireDate || '', ref = window.db.collection('employees').doc(empName).collection('leaves').doc(y);
+  await ref.set({ ...(first ? { hireDate: first } : {}), regularDate: date || firebase.firestore.FieldValue.delete() }, { merge: true });
+  if(!date) for(let i = 1; i <= 5; i++) {   // 去年以前存的也要清，不然會再被沿用
+    const p = await ref.parent.doc(String(+y - i)).get(); if(p.exists && p.data().regularDate) await p.ref.update({ regularDate: firebase.firestore.FieldValue.delete() });
+  }
+  if(old && old !== date) await etUnlog(empName, 'regular', old);
+  if(date) await etLog(empName, 'regular', date, '轉正', _opName());
+}
+
+// ===== 到職與異動時間軸（emp-timeline.js）=====
+let _tlEmp = null;
+async function openTimeline(empId, dispName) {
+  _tlEmp = { id: empId, name: dispName || empId };
+  const body = document.getElementById('timelineBody'), fix = document.getElementById('timelineFix');
+  document.getElementById('timelineTitle').textContent = `${_tlEmp.name} 的異動紀錄`;
+  body.innerHTML = '<p class="et-empty">讀取中…</p>'; fix.style.display = 'none';
+  openModal('timelineModal');
+  try {
+    const t = await etLoad(empId, (appConfig.stores || []).filter(s => s !== '人力支援'));
+    if(_tlEmp.id !== empId) return;
+    _tlEmp.data = t;
+    body.innerHTML = etHtml(t.list);
+    fix.style.display = canOwner() && (t.regular || (t.role && t.role !== '工讀')) ? '' : 'none';
+    fix.textContent = t.regular ? '修改轉正日' : t.converted ? '⚠️ 補登轉正日（特休才會從轉正日算）' : '補登轉正日';
+  } catch(e) { console.warn('時間軸讀取失敗', e); body.innerHTML = '<p class="et-empty">讀取失敗，請關掉再開一次</p>'; }
+}
+async function fixRegular() {
+  const e = _tlEmp, t = e && e.data; if(!t || !canOwner()) return;
+  const guess = t.regular || ((t.list.filter(x => x.type === 'regular').pop() || {}).date) || lvLocalYmd();
+  const v = await uiPrompt(`${e.name} 的轉正日\n\n特休會改從這天算年資。${t.regular ? '清空＝取消，改回從最早到職日算。' : ''}`, guess);
+  if(v === null || v === t.regular) return;
+  if(v && (!/^\d{4}-\d{2}-\d{2}$/.test(v) || (t.first && v <= t.first))) { showToast(`⚠️ 轉正日要晚於到職日 ${t.first}`); return; }
+  if(!v && !t.regular) return;
+  if(!(await uiConfirm(`${v ? `特休年資改從 ${v} 起算？` : `特休年資改回從 ${t.first} 起算？`}\n已經建立的特休批次不會跟著改，請到「特休管理」確認天數。`, { ok: '儲存' }))) return;
+  showLoading('儲存中...');
+  try { await _saveRegular(e.id, v, true); showToast('✅ 已更新'); await openTimeline(e.id, e.name); }
+  catch(err) { showToast('❌ 儲存失敗：' + err.message); }
+  hideLoading();
 }
 
 // ===== 個人資料視圖 =====
@@ -186,7 +234,7 @@ async function loadEmpAdminList(store) {
       try {
         const snap = await lvLeavesSnap(emp.id, year);
         if(snap.exists && snap.data().hireDate) {
-          hireDateMap[emp.id] = snap.data().hireDate;
+          const h = snap.data(); hireDateMap[emp.id] = h.hireDate + (h.firstHireDate ? ' 轉正' : '');
         }
       } catch(e) {}
     }));
@@ -317,7 +365,7 @@ async function openAccountModal(empName, store) {
     document.getElementById('accountDisplayName').value = existingDoc?.displayName || empName;
     document.getElementById('accountPassword').value = '';
     document.getElementById('accountPasswordConfirm').value = '';
-    document.getElementById('accountStartDate').value = leavesSnap?.exists ? (leavesSnap.data().hireDate || '') : '';
+    { const h = leavesSnap?.exists ? leavesSnap.data() : {}; document.getElementById('accountStartDate').value = (h.hireDate || '') + (h.firstHireDate ? `（轉正，最早 ${h.firstHireDate}）` : ''); }
 
     // 生日（選填）：讀不到就鎖住，免得把原本的資料蓋掉
     const bEl = document.getElementById('accountBirth');
@@ -419,11 +467,14 @@ function applyRoleEffDateMode() {
   const involvesPart = (selected === '工讀' || original === '工讀');
   if (involvesPart) {
     if (el.type !== 'month') { el.type = 'month'; el.value = ''; }
-    el.min = _earliestConvertYM();
+    const toRegular = original === '工讀' && selected !== '工讀';
+    el.min = toRegular ? lvLocalYmd().slice(0,7) : _earliestConvertYM();   // 轉正可以從這個月起（整月照正職算薪）
+    document.getElementById('roleRegularHint').style.display = toRegular ? '' : 'none';
     hint.style.display = '';
   } else {
     if (el.type !== 'date') { el.type = 'date'; el.value = ''; }
     el.removeAttribute('min');
+    document.getElementById('roleRegularHint').style.display = 'none';
     hint.style.display = 'none';
   }
 }
@@ -524,6 +575,7 @@ async function saveAccountSetting() {
   if(pwd && pwd !== pwdC) { showToast('⚠️ 兩次密碼不一致'); return; }
   if(pwd && pwd.length < 6) { showToast('⚠️ 密碼至少6碼'); return; }
   if(!empName) { showToast('⚠️ 請選擇或輸入對應員工名稱'); return; }
+  if(roleOriginal === '工讀' && role !== '工讀' && !roleEffDate) { showToast('⚠️ 請選擇轉正的月份'); return; }
   const bEl = document.getElementById('accountBirth');
   const birthNew = !bEl.disabled && bEl.value && bEl.value !== bEl.dataset.orig ? bEl.value : '';
   if(birthNew && !_birthOk(birthNew)) { showToast('⚠️ 生日的年份不對，請再確認'); return; }
@@ -580,7 +632,7 @@ async function saveAccountSetting() {
       return;
     }
 
-    // 判斷職稱是否延後生效
+    // 判斷職稱是否延後生效（工讀轉正一定要選月份，見上面的檢查）
     const today = new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().split('T')[0];
     const hasFutureRoleDate = roleEffDate && roleEffDate > today && roleOriginal && role !== roleOriginal;
     // 延後生效：保留原職稱，寫入 pendingRole + roleChangeDate
@@ -679,6 +731,7 @@ async function saveAccountSetting() {
       // ⚠️ 也不能只靠 payAsPartTime 那個勾選——用「職稱＋生效日」這條路轉換的不會經過它。
       {
         const wasPart = (empSnap.data()||{}).role === '工讀';
+        if (wasPart) await _saveRegular(empName, role === '工讀' ? '' : roleEffDate);   // 轉正：特休改從這天算；改回工讀＝取消還沒生效的轉正
         if (role === '工讀' && !wasPart) {
           upd.partTimeFrom = hasFutureRoleDate ? roleEffDate
             : `${new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,7)}-01`;
@@ -715,7 +768,11 @@ async function saveAccountSetting() {
       }
       if (Object.keys(upd).length) await empRef.update(upd);
       // 轉工讀與離職走同一支結清摘要（用戶需求：兩種情境一併套用）
-      if (upd.partTimeFrom) {
+      { const oldPt = (empSnap.data()||{}).partTimeFrom;   // 改期或取消還沒生效的轉工讀 → 舊的那筆拿掉
+        if (upd.partTimeFrom !== undefined && oldPt && oldPt > today && oldPt !== upd.partTimeFrom) await etUnlog(empName, 'part', oldPt); }
+      // ⚠️ 要確認是日期：清掉這欄時放的是「刪除」指令，也會被當成有值 → 存任何正職都跳結清（2027-01-01 修）
+      if (typeof upd.partTimeFrom === 'string') {
+        await etLog(empName, 'part', upd.partTimeFrom, '轉工讀', _opName());
         closeModal('accountModal');
         await showSettlePrompt(store, empName, upd.partTimeFrom, '轉工讀');
       }
@@ -886,6 +943,7 @@ async function saveNewEmployee() {
     const _cy = new Date().getFullYear().toString();
     await window.db.collection('employees').doc(sysName).collection('leaves').doc(_cy)
       .set({ hireDate: startDate, store }, { merge: true });
+    await etLog(sysName, 'hire', startDate, `到職 ${store}`, _opName());
 
     // 建立 Firebase Auth 帳號
     const uid = await _createAuthUser(username, password);
@@ -979,9 +1037,9 @@ async function handleRehire(accDoc, form) {
     const curYear = new Date().getFullYear().toString();
     // 1) 封存舊僱傭段（原到職日/離職日/門市），過往年資有紀錄可查
     const oldL = await lvLeavesSnap(existName, curYear).catch(()=>null);
-    const oldHire = (oldL && oldL.exists) ? (oldL.data().hireDate || '') : '';
+    const oldD = (oldL && oldL.exists) ? oldL.data() : {}, oldHire = oldD.firstHireDate || oldD.hireDate || '';
     await window.db.collection('employees').doc(existName).collection('employmentLog').add({
-      store: existStore, hireDate: oldHire, retireDate: retireDate || '', role: acc.role || '',
+      store: existStore, hireDate: oldHire, regularDate: oldD.regularDate || '', retireDate: retireDate || '', role: acc.role || '',
       archivedAt: new Date().toISOString(), archivedBy: currentUser.displayName || currentUser.empName || ''
     });
     // 2) 重用帳號 → 指到新門市
@@ -998,7 +1056,8 @@ async function handleRehire(accDoc, form) {
     if(us && !us.empty && form.birth) await _saveBirth(us.docs[0].id, form.birth, existName).catch(e => console.warn('生日', e));
     // 5) 重設到職日（年資重算）
     await window.db.collection('employees').doc(existName).collection('leaves').doc(curYear)
-      .set({ hireDate: newHire }, { merge:true });
+      .set({ hireDate: newHire, regularDate: firebase.firestore.FieldValue.delete() }, { merge:true });
+    await etLog(existName, 'rehire', newHire, `回歸 ${form.store}`, _opName());
     // 6) 重設登入密碼為新輸入值（Admin SDK）
     try {
       const resetFn = firebase.app().functions('asia-east1').httpsCallable('adminResetPassword');
@@ -1018,6 +1077,7 @@ async function handleRehire(accDoc, form) {
 function openEmpMore(empId, store, isRetired, dispName) {
   document.getElementById('empMoreTitle').textContent = dispName || empId;
   const t = document.getElementById('empMoreTransfer'), r = document.getElementById('empMoreRetire');
+  document.getElementById('empMoreTimeline').onclick = () => { closeModal('empMoreModal'); openTimeline(empId, dispName); };
   t.onclick = () => { closeModal('empMoreModal'); openTransferModal(empId, store, dispName); };
   r.textContent = isRetired ? '↩️ 取消離職' : '⛔ 離職';
   r.onclick = () => { closeModal('empMoreModal'); toggleRetire(empId, store, isRetired, dispName); };
@@ -1063,6 +1123,7 @@ async function confirmRetire() {
     await window.db.collection('stores').doc(store).collection('employees').doc(empId).update({
       status: '離職', retireDate: date
     });
+    await etLog(empId, 'retire', date, `離職 ${store}`, _opName());
     closeModal('retireModal');
     await loadEmpAdminList(store);
     // 離職日（含）起已排的班自動清掉；失敗不影響離職本身（排班頁的鎖死格存檔時仍會清空）
@@ -1200,9 +1261,11 @@ async function _dispNameOf(store, empName) {
 async function reinstateEmp(empName, store) {
   showLoading('復職中...');
   try {
-    await window.db.collection('stores').doc(store).collection('employees').doc(empName).update({
+    const eRef = window.db.collection('stores').doc(store).collection('employees').doc(empName), was = await eRef.get();
+    await eRef.update({
       status: '在職', retireDate: firebase.firestore.FieldValue.delete()
     });
+    await etUnlog(empName, 'retire', was.exists && was.data().retireDate);   // 取消離職登記＝沒有離開過
     closeModal('retiredEmpModal');
     await loadEmpAdminList(store);
     showToast(`✅ 已恢復「${empName}」在職`);
@@ -1382,6 +1445,10 @@ async function confirmTransfer() {
     await window.db.collection('stores').doc(fromStore).collection('employees').doc(empId).update({
       status: '調走', transferDate: date, transferTo: toStore
     });
+
+    await etLog(empId, 'transfer', date, `調店 ${fromStore} → ${toStore}`, _opName());
+    if(fromEmpData.role === '工讀' && newRole !== '工讀') await _saveRegular(empId, date);   // 調店同時轉正
+    else if(fromEmpData.role && fromEmpData.role !== '工讀' && newRole === '工讀') await etLog(empId, 'part', date, '轉工讀', _opName());
 
     // 更新帳號：生效日當天才切換 store，先記錄待生效資訊
     const today = new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().split('T')[0];

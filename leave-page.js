@@ -4,6 +4,7 @@ let currentUser = null, appConfig = { stores:[], shifts:[] };
 let empList = [], batchesAll = {}, leaveLogAll = {}, displayNameMap = {};
 let compDataAll = {}; // empName -> { current: {year, earned, used, remaining}, carried: {year, earned, used, remaining} }
 let annUsageAll = {}, compUsageAll = {}; // 方案C 日期化帳本 empName -> [{date,store,source,savedBy,ts}]
+let hireFirst = {};   // 轉正的人：最早到職日（hireDateAll 是轉正日）
 let hireDateAll = {}, compPrevAll = {};   // 系統到職日（leaves/{今年}.hireDate）、去年 comp 文件原始資料（存摺期初用）
 let pbTab = 'annual', pbShowAll = false;  // 存摺目前看特休還是補休、是否展開全部
 let currentStore = '', currentTab = 'overview', currentViewEmp = '';
@@ -217,6 +218,7 @@ async function _loadEmpBatches(empName) {
   batchesAll[empName] = batches;
 
   hireDateAll[empName] = (leaveSnap?.exists && leaveSnap.data()?.hireDate) || null;
+  hireFirst[empName] = (leaveSnap?.exists && leaveSnap.data()?.firstHireDate) || '';
   if(batches.length===0 && leaveSnap?.exists && leaveSnap.data()?.hireDate) {
     batchesAll[empName] = [{ _legacy: true, hireDate: leaveSnap.data().hireDate, ...leaveSnap.data() }];
   }
@@ -558,7 +560,7 @@ function renderEmpDetail(empName, showBack=true) {
     const setupNote = isHistoricalSetup ? `<div style="font-size:12px;color:#b45309;background:#fff8e1;border-radius:6px;padding:4px 8px;margin-top:6px;display:inline-block;">⚙️ 歷史建檔模式：已到期批次已省略</div>` : '';
     html+=`<details class="law-box pb-law">
       <summary class="law-box-title">📋 特休天數怎麼算（週年制）</summary>
-      <div>到職日：${fmtDate(hireDate)}，目前年資 ${serviceLabel}</div>
+      <div>${hireFirst[empName] ? `轉正日：${fmtDate(hireDate)}（最早到職 ${fmtDate(hireFirst[empName])}，特休從轉正日算）` : `到職日：${fmtDate(hireDate)}`}，目前年資 ${serviceLabel}</div>
       ${setupNote}
       <table class="law-table">
         <tr><th>週年</th><th>發放日</th><th>到期日</th><th>天數</th><th>狀態</th></tr>
@@ -781,6 +783,7 @@ function openHireDateModal(empName) {
   document.getElementById('autoDaysPreview').style.display = 'none';
   const rawBatches = batchesAll[empName]||[];
   const hireDate = getHireDate(empName);   // 系統到職日優先；用批次倒推會把資深員工的日期帶錯
+  document.getElementById('hireDateTitle').textContent = hireFirst[empName] ? '設定轉正日（特休從這天算）' : '設定到職日';
   document.getElementById('hireDateInput').value = hireDate||'';
   document.getElementById('hireDateInput').oninput = ()=>previewHireDate(isPartTime);
   // 僅系統管理員顯示「略過已到期批次」選項
@@ -856,16 +859,18 @@ async function saveHireDate() {
     }
 
     const year = new Date().getFullYear().toString();
-    wb.set(window.db.collection('employees').doc(empName).collection('leaves').doc(year), { hireDate },{ merge:true });
+    // 轉正的人這裡改的是轉正日（特休從那天算），最早到職日不動
+    const isReg = !!(hireFirst[empName]);
+    wb.set(window.db.collection('employees').doc(empName).collection('leaves').doc(year), isReg ? { hireDate: hireFirst[empName], regularDate: hireDate } : { hireDate },{ merge:true });
     await wb.commit();
     if(!keep) await recomputeCountersClient(empName, year);   // 新批次的「已用」依帳本重算
     // 🌟 同步門市員工檔 startDate（供薪資「到職前不顯示」篩選）
     // ⚠️ 調店進來的員工 startDate=調入本店日，不可被到職日覆蓋——到職日(年資)持續累積、與本店薪資起算分離
     const _st = emp.store || currentStore;
     const _isTransferIn = !!(emp.transferDate || emp.transferFrom);
-    if(_st && !_isTransferIn) await window.db.collection('stores').doc(_st).collection('employees').doc(empName).set({ startDate: hireDate }, { merge:true });
+    if(_st && !_isTransferIn && !isReg) await window.db.collection('stores').doc(_st).collection('employees').doc(empName).set({ startDate: hireDate }, { merge:true });
     // 到職前鎖定跟著新的到職日（只動新人帳號：有 preStartUntil 的才改）
-    const _us = await window.db.collection('users').where('empName','==',empName).get().catch(()=>null);
+    const _us = isReg ? null : await window.db.collection('users').where('empName','==',empName).get().catch(()=>null);
     if(_us) for(const u of _us.docs) {
       if(u.data().preStartUntil) await u.ref.update({ preStartUntil: firebase.firestore.Timestamp.fromDate(new Date(`${hireDate}T00:00:00+08:00`)) });
     }

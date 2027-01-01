@@ -254,7 +254,7 @@ function buildSettleCalc(empName) {
     annualUseDates: annualUseMap[empName],   // 特休逐日帳本（reloadLeaveDataFor 讀；讀不到是 undefined → 舊算法並標示）
     compRemaining: comp ? comp.totalRemaining : 0,
     monthWage,
-    hireDate: emp?.startDate || null,
+    hireDate: ((leaveDataMap[emp?.name] || {}).firstHireDate && leaveDataMap[emp.name].hireDate) || emp?.startDate || null,   // 轉正的人從轉正日算
     effectDate: c ? c.effectDate : today(),
   });
 }

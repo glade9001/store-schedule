@@ -113,7 +113,7 @@ async function annualBatches() {
   const over = (await group('leaveBatches')).filter(d => { const g = d.data.grantDate, x = d.data.expireDate; if (!g || !x || d.data.settled) return false;
     return [6, 12].some(m => { const t = new Date(g); t.setMonth(t.getMonth() + m); return t.toISOString().slice(0, 10) === x; }); });
   over.length ? bad('特休批次到期日', `多寫 1 天：${over.map(d => tag(d.path.split('/')[1]) + ' ' + d.data.expireDate).join('、')}`) : ok('特休批次到期日');
-  const hire = {}; (await group('leaves')).sort((a, b) => a.id.localeCompare(b.id)).forEach(d => { if (d.data.hireDate) hire[d.path.split('/')[1]] = d.data.hireDate; });   // 最新年度的為準
+  const hire = {}; (await group('leaves')).sort((a, b) => a.id.localeCompare(b.id)).forEach(d => { if (d.data.hireDate) hire[d.path.split('/')[1]] = d.data.regularDate && d.data.regularDate > d.data.hireDate && d.data.regularDate <= new Date().toISOString().slice(0, 10) ? d.data.regularDate : d.data.hireDate; });   // 最新年度的為準
   const add = (ds, m) => { const d = new Date(ds + 'T00:00:00'); d.setMonth(d.getMonth() + m); return d; };
   const today = new Date(), late = [];
   for (const s of STORES) for (const e of await list(`stores/${s}/employees`)) {

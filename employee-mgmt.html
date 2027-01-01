@@ -15,7 +15,8 @@
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-functions.js"></script>
 <script src="ui-dialog.js?v=20270101zb"></script>
 <script src="firebase-init.js"></script>
-<script src="leave-rules.js"></script>
+<script src="leave-rules.js?v=20270101zc"></script>
+<script src="emp-timeline.js?v=20270101zc"></script>
 <script src="leave-settle.js"></script>
 <script src="shift-utils.js?v=20261231b"></script>
 <script src="salary-calc.js?v=20270101z"></script>
@@ -154,6 +155,7 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
     <div style="font-size:14px; margin-bottom:8px;"><span style="color:var(--text-muted);">職位：</span><strong id="selfRoleInfo">--</strong></div>
     <div style="font-size:14px;"><span style="color:var(--text-muted);">所屬門市：</span><strong id="selfStoreInfo">--</strong></div>
     <div id="selfHireRow" style="font-size:14px; margin-top:8px; display:none;"><span style="color:var(--text-muted);">到職日：</span><strong id="selfHireInfo">讀取中…</strong></div>
+    <button id="selfTimelineBtn" style="display:none;width:100%;min-height:44px;margin-top:12px;border:1.5px solid var(--border);border-radius:12px;background:#fff;color:var(--primary);font-size:14px;font-weight:800;cursor:pointer;" onclick="openTimeline(currentUser.empName, currentUser.displayName)">🕒 到職與異動紀錄</button>
   </div>
 </div>
 
@@ -305,6 +307,7 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
       <label>職稱生效日 <span style="color:var(--text-muted); font-weight:400;">（留空則立即生效）</span></label>
       <input type="date" id="roleEffectiveDate">
       <div id="roleEffDateHint" style="display:none;font-size:12px;color:var(--text-muted);margin-top:4px;">身份轉換<b>以整月為單位</b>（自所選月份 1 號生效）：薪資的計薪模式是整月一個旗標，沒有「前半月薪、後半時薪」的表達能力。<b>不能回溯</b>已經開始的月份。</div>
+      <div id="roleRegularHint" style="display:none; font-size:12px; color:#b45309; font-weight:700; margin-top:4px;">工讀轉正請選月份：到職日會改成那個月 1 號，特休從那天重新算年資；原本的到職日留在異動紀錄。</div>
       <div style="font-size:12px; color:#d97706; margin-top:4px;">⚠️ 設定後員工登入時自動切換，不提前更新</div>
     </div>
     <div class="form-field">
@@ -381,11 +384,30 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
 <div class="modal-overlay" id="empMoreModal" role="dialog" aria-modal="true" aria-labelledby="empMoreTitle" onclick="if(event.target===this)closeModal('empMoreModal')">
   <div class="modal-box" style="max-width:420px;">
     <div id="empMoreTitle" style="font-size:18px;font-weight:900;margin-bottom:14px;"></div>
+    <button class="more-item" id="empMoreTimeline">🕒 到職與異動紀錄</button>
     <button class="more-item" id="empMoreTransfer">🏪 調店</button>
     <button class="more-item danger" id="empMoreRetire"></button>
     <button class="cancel-btn" onclick="closeModal('empMoreModal')">取消</button>
   </div>
 </div>
+
+<!-- ===== 到職與異動時間軸 Modal ===== -->
+<div class="modal-overlay" id="timelineModal" role="dialog" aria-modal="true" aria-labelledby="timelineTitle" onclick="if(event.target===this)closeModal('timelineModal')">
+  <div class="modal-box" style="max-width:420px;max-height:85vh;">
+    <div class="modal-handle"></div>
+    <div id="timelineTitle" style="font-size:18px;font-weight:900;margin-bottom:14px;"></div>
+    <div id="timelineBody"></div>
+    <button id="timelineFix" style="display:none;width:100%;min-height:44px;margin-top:14px;border:1.5px solid #e0a46a;border-radius:12px;background:#fff7ed;color:#b45309;font-size:14px;font-weight:800;cursor:pointer;" onclick="fixRegular()"></button>
+    <button class="cancel-btn" onclick="closeModal('timelineModal')">關閉</button>
+  </div>
+</div>
+<style>
+.et{list-style:none;margin:0;padding:0}.et li{display:flex;gap:12px;position:relative;padding-bottom:18px}.et li:last-child{padding-bottom:0}
+.et li:not(:last-child)::before{content:"";position:absolute;left:17px;top:36px;bottom:0;width:2px;background:#dbe4f0}
+.et i{width:36px;height:36px;border-radius:50%;background:#eef4ff;display:grid;place-items:center;font-size:17px;font-style:normal;flex-shrink:0}.et .regular i,.et .hire i,.et .rehire i{background:#e6f4ea}.et .retire i{background:#fce8e6}
+.et b{display:block;font-size:15px;font-weight:800;padding-top:1px}.et span{font-size:13px;color:var(--text-muted)}.et em{font-style:normal;font-size:12px;color:#b45309;background:#fff3e0;border-radius:8px;padding:1px 7px;margin-left:6px}.et .future{opacity:.75}
+.et-empty{color:var(--text-muted);font-size:14px;text-align:center;padding:18px 0;margin:0}
+</style>
 
 <!-- ===== 離職員工清單 Modal ===== -->
 <div class="modal-overlay" id="retiredEmpModal" onclick="if(event.target===this)closeModal('retiredEmpModal')">
@@ -429,6 +451,6 @@ html, body { min-height: 100%; background: var(--bg); font-family: "Noto Sans TC
 <div class="toast" id="toast"></div>
 
 <script src="min-wage.js"></script>
-<script src="employee-mgmt-page.js?v=20270101zb"></script>
+<script src="employee-mgmt-page.js?v=20270101zc"></script>
 </body>
 </html>
