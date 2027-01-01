@@ -345,53 +345,28 @@ window.SalaryCalc = (function(){
   const holShiftExc = d => typeof holShiftException === 'function' ? holShiftException(d) : null;
 
   /**
-   * 工讀國定假日出勤時數（同一天只算一次）
-   * 2027-01 起（使用者 2026-12-31，三店）：只算國定假日當天 00:00–24:00 的時數，跨夜班切開；前一天跨進來的也算。
-   * 更早的月份照原本：班排在國定假日那格就整班算（已送出、已發布的薪資不變）。
+   * 工讀國定假日出勤逐班明細 [{ ymd, day:'12/31', shift, h, exc:是不是單次特例 }]：班排在國定假日那格就整班算，同一天只算一次。
+   * 2026-12-31 曾改成只算當天 00:00–24:00，使用者 2027-01-01 取消、回到整班算（不要再切）。
    */
-  const HOL_MIDNIGHT_FROM = '2027-01';
-  function calcEmpHolidayHours(empName, ctx){
-    if((ctx.currentMonth || '') >= HOL_MIDNIGHT_FROM) return Math.round(holidayHourParts(empName, ctx).reduce((s, x) => s + x.h, 0) * 100) / 100;
-    let autoH = 0;
-    const counted = new Set(); // 已經算過的日期，避免重複加總
-    monthHolidays(ctx.currentMonth, ctx.holidays).forEach(h => {
-      const hm = Number(h.date.slice(5, 7)), hd = Number(h.date.slice(8, 10));
-      Object.entries(ctx.scheduleData).forEach(([ws, weekRecs]) => {
-        (weekRecs || []).forEach(r => {
-          if(!recBelongsTo(r, empName)) return;
-          const md = recMonthDay(ws, r);
-          if(md && md[0] === hm && md[1] === hd && isWorkShift(r)) {
-            const dayKey = `${md[0]}/${md[1]}`;
-            if(counted.has(dayKey)) return;
-            counted.add(dayKey);
-            autoH += parseFloat(r.actualHours || 0);
-          }
-        });
-      });
-    });
-    return Math.round(autoH * 10) / 10;
-  }
-
-  /** 2027-01 起逐班明細 [{ day:'12/31', shift, h, exc:是不是單次特例 }]（加總與畫面備註同一份） */
   function holidayHourParts(empName, ctx){
     const hols = monthHolidays(ctx.currentMonth, ctx.holidays), counted = new Set(), out = [];
     Object.entries(ctx.scheduleData || {}).forEach(([ws, recs]) => (recs || []).forEach(r => {
       if(!recBelongsTo(r, empName) || !isWorkShift(r)) return;
       const ymd = recYmd(ws, r); if(!ymd || counted.has(ymd)) return;
-      const segs = parseShiftSegs(r.shift), total = segs.reduce((s, x) => s + x.durH, 0), act = parseFloat(r.actualHours || 0);
-      const [y, m, d] = ymd.split('-').map(Number), next = ymdOf(new Date(y, m - 1, d + 1));
-      let h = 0, isExc = false;
+      let hit = false, isExc = false;
       hols.forEach(({ date }) => {
         const exc = holShiftExc(date);
-        if(exc && exc.store === r._store){ if(holShiftCounts(date, r._store, ymd, r.shift)){ h += act; isExc = true; } return; }   // 特例：整班算
-        const from = date === ymd ? 0 : date === next ? 24 : null; if(from === null) return;
-        if(!total){ if(from === 0) h += act; return; }   // 不是時間班別（例：作帳）：沒有時刻可切，照排班那天算
-        const part = segs.reduce((s, x) => s + Math.max(0, Math.min(x.endH, from + 24) - Math.max(x.startH, from)), 0);
-        h += act * part / total;   // 店長改過實際時數的，按比例
+        if(exc && exc.store === r._store){ if(holShiftCounts(date, r._store, ymd, r.shift)) hit = isExc = true; }
+        else if(date === ymd) hit = true;
       });
-      if(h){ counted.add(ymd); out.push({ ymd, day: mdText(ymd), shift: r.shift, h: Math.round(h * 100) / 100, exc: isExc }); }
+      if(!hit) return;
+      counted.add(ymd);
+      out.push({ ymd, day: mdText(ymd), shift: r.shift, h: parseFloat(r.actualHours || 0), exc: isExc });
     }));
     return out.sort((a, b) => a.ymd.localeCompare(b.ymd));
+  }
+  function calcEmpHolidayHours(empName, ctx){
+    return Math.round(holidayHourParts(empName, ctx).reduce((s, x) => s + x.h, 0) * 10) / 10;
   }
 
   // ===== 部分工時月薪（2026-11 新增）=====
@@ -537,6 +512,6 @@ window.SalaryCalc = (function(){
   }
 
   return { ROLE_PART, NIGHT_MODES, calcNightShifts, nightAmount, nightCostOfShift, nightLabel, getWeekDatesFromStr, recBelongsTo, hourlyRate, calcDeduct, calcEmpHours, calcHourlySupportHours, grossFromParts,
-    effSalaryRole, monthHolidays, week1MondayOf, weekStrOfDate, monthWeeks, calcMonthOffDays, REST_V2_FROM, empDayStates, empHolidays, holidayRest, detectHolidayWork, calcEmpHolidayHours, holidayHourParts, HOL_MIDNIGHT_FROM,
+    effSalaryRole, monthHolidays, week1MondayOf, weekStrOfDate, monthWeeks, calcMonthOffDays, REST_V2_FROM, empDayStates, empHolidays, holidayRest, detectHolidayWork, calcEmpHolidayHours, holidayHourParts,
     ptmMonthlyFor, calcPtmParts, ptmBreakdown, insExtraFor, costPartsOf, explainCost };
 })();

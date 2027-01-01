@@ -42,7 +42,7 @@ echo
 echo "⑥-5 預先登記離職：離職日前仍算在職"
 node tools/check/emp-gone-check.js || fail=1
 echo
-echo "⑥-6 國定假日時數（00:00–24:00）與聯鑫元旦特例"
+echo "⑥-6 國定假日時數（整班算）與聯鑫元旦特例"
 node tools/check/holiday-hours-check.js || fail=1
 echo
 # ⑦ 更新紀錄：設定頁直接讀 README「## 更新紀錄」底下的「### 日期」（2026-12-27：曾寫在標題上面 → 畫面兩週沒更新）

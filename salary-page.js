@@ -1301,12 +1301,11 @@ function recBelongsTo(r, empName) { return SalaryCalc.recBelongsTo(r, empName); 
 function calcEmpHours(empName) { return SalaryCalc.calcEmpHours(empName, { scheduleData, currentMonth }); }
 
   // ===== 計算工讀生國定假日出勤時數（含去重機制） =====
-// 國定假日時數怎麼算（2027-01 起三店；聯鑫 2027 元旦是單次特例，規則在 shift-utils.js holShiftException）
+// 單次特例算到哪一班（規則在 shift-utils.js holShiftException）；平常不顯示
 function holHoursNote(empName) {
-  if(currentMonth < SalaryCalc.HOL_MIDNIGHT_FROM) return '';
   const ps = SalaryCalc.holidayHourParts(empName, { scheduleData, currentMonth, holidays: TW_HOLIDAYS });
-  const t = ps.map(p => `${p.day}（${p.shift}）${p.h}h${p.exc ? '・元旦特例，整班計' : ''}`).join('、');
-  return `<div style="font-size:10px;color:var(--text-muted);">${t}${ps.some(p => !p.exc) ? '<br>只算國定假日當天 00:00–24:00' : ''}</div>`;
+  if(!ps.some(p => p.exc)) return '';
+  return `<div style="font-size:10px;color:var(--text-muted);">${ps.map(p => `${p.day}（${p.shift}）${p.h}h${p.exc ? '・元旦特例，整班計' : ''}`).join('、')}</div>`;
 }
 // 有單次特例的門市與月份：月份說明區寫清楚
 function holExceptionHtml() {
@@ -2589,9 +2588,6 @@ async function loadSalaryData() {
     // 讀取當月排班資料（跨所有門市）
     scheduleData = {};
     const monthWeeks = getMonthWeeks(currentMonth);
-    // 1 號是國定假日又是週一（例：2028/5/1）：前一晚跨進來的班在上一週，也要讀
-    { const [y, m] = currentMonth.split('-').map(Number), p = SalaryCalc.weekStrOfDate(new Date(y, m - 1, 0));
-      if(currentMonth >= SalaryCalc.HOL_MIDNIGHT_FROM && TW_HOLIDAYS[currentMonth + '-01'] && !monthWeeks.includes(p)) monthWeeks.push(p); }
     const allStores = appConfig.stores || [currentStore];
 
     await Promise.all(allStores.flatMap(store =>
